@@ -1,32 +1,86 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* shadcn/ui theme variables. Mapped to Pinpoint design tokens in task 14.1. */
+/*
+ * Pinpoint design tokens (Req 30.1, 30.5). The --pp-* block must equal tokensToCssVariables()
+ * from @pinpoint/shared; app/globals-tokens.test.ts fails and prints the expected block when it
+ * drifts. Every shadcn/ui and Tailwind theme value below refers to these variables.
+ */
 :root {
-  --radius: 0.5rem;
-  --background: #ffffff;
-  --foreground: #111827;
-  --card: #ffffff;
-  --card-foreground: #111827;
-  --popover: #ffffff;
-  --popover-foreground: #111827;
-  --primary: #1f4fd8;
-  --primary-foreground: #ffffff;
-  --secondary: #f4f5f7;
-  --secondary-foreground: #111827;
-  --muted: #f4f5f7;
-  --muted-foreground: #4b5563;
-  --accent: #f4f5f7;
-  --accent-foreground: #111827;
-  --destructive: #b91c1c;
-  --border: #d1d5db;
-  --input: #d1d5db;
-  --ring: #1f4fd8;
+  /* design-tokens:start */
+  --pp-color-surface: #ffffff;
+  --pp-color-surface-muted: #f4f5f7;
+  --pp-color-accent: #1f4fd8;
+  --pp-color-accent-fg: #ffffff;
+  --pp-color-text: #111827;
+  --pp-color-text-muted: #4b5563;
+  --pp-color-border: #d1d5db;
+  --pp-color-control-border: #6b7280;
+  --pp-color-focus: #1f4fd8;
+  --pp-color-danger: #b91c1c;
+  --pp-color-danger-fg: #ffffff;
+  --pp-color-inverse: #111827;
+  --pp-color-inverse-fg: #ffffff;
+  --pp-color-highlight-fill: rgba(31, 79, 216, 0.08);
+  --pp-color-shadow: rgba(17, 24, 39, 0.2);
+  --pp-color-badge-fg: #ffffff;
+  --pp-color-status-open: #1f4fd8;
+  --pp-color-status-in-progress: #b45309;
+  --pp-color-status-resolved: #047857;
+  --pp-color-category-bug: #b91c1c;
+  --pp-color-category-design: #7e22ce;
+  --pp-color-category-suggestion: #0e7490;
+  --pp-color-category-accessibility: #4338ca;
+  --pp-color-category-content: #be185d;
+  --pp-color-category-other: #4b5563;
+  --pp-border-width: 1px;
+  --pp-focus-ring-width: 2px;
+  --pp-focus-ring-offset: 2px;
+  --pp-radius-sm: 6px;
+  --pp-radius-md: 8px;
+  --pp-radius-full: 999px;
+  --pp-font-family-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --pp-font-size-xs: 12px;
+  --pp-font-size-sm: 14px;
+  --pp-font-size-base: 16px;
+  --pp-font-size-lg: 18px;
+  --pp-font-size-xl: 24px;
+  --pp-font-size-2xl: 30px;
+  /* design-tokens:end */
+
+  /* shadcn/ui theme variables, mapped to the tokens. */
+  --radius: var(--pp-radius-md);
+  --background: var(--pp-color-surface);
+  --foreground: var(--pp-color-text);
+  --card: var(--pp-color-surface);
+  --card-foreground: var(--pp-color-text);
+  --popover: var(--pp-color-surface);
+  --popover-foreground: var(--pp-color-text);
+  --primary: var(--pp-color-accent);
+  --primary-foreground: var(--pp-color-accent-fg);
+  --secondary: var(--pp-color-surface-muted);
+  --secondary-foreground: var(--pp-color-text);
+  --muted: var(--pp-color-surface-muted);
+  --muted-foreground: var(--pp-color-text-muted);
+  --accent: var(--pp-color-surface-muted);
+  --accent-foreground: var(--pp-color-text);
+  --destructive: var(--pp-color-danger);
+  --destructive-foreground: var(--pp-color-danger-fg);
+  --border: var(--pp-color-border);
+  --input: var(--pp-color-control-border);
+  --ring: var(--pp-color-focus);
+}
+
+/* Only token values exist in the theme: Tailwind's default palette and type scale are removed. */
+@theme {
+  --color-*: initial;
+  --text-*: initial;
 }
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --font-sans: var(--pp-font-family-sans);
+  --radius-sm: var(--pp-radius-sm);
+  --radius-md: var(--pp-radius-md);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --color-background: var(--background);
@@ -44,9 +98,32 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-badge-foreground: var(--pp-color-badge-fg);
+  --color-status-open: var(--pp-color-status-open);
+  --color-status-in-progress: var(--pp-color-status-in-progress);
+  --color-status-resolved: var(--pp-color-status-resolved);
+  --color-category-bug: var(--pp-color-category-bug);
+  --color-category-design: var(--pp-color-category-design);
+  --color-category-suggestion: var(--pp-color-category-suggestion);
+  --color-category-accessibility: var(--pp-color-category-accessibility);
+  --color-category-content: var(--pp-color-category-content);
+  --color-category-other: var(--pp-color-category-other);
+  --text-xs: var(--pp-font-size-xs);
+  --text-xs--line-height: 16px;
+  --text-sm: var(--pp-font-size-sm);
+  --text-sm--line-height: 20px;
+  --text-base: var(--pp-font-size-base);
+  --text-base--line-height: 24px;
+  --text-lg: var(--pp-font-size-lg);
+  --text-lg--line-height: 28px;
+  --text-xl: var(--pp-font-size-xl);
+  --text-xl--line-height: 32px;
+  --text-2xl: var(--pp-font-size-2xl);
+  --text-2xl--line-height: 36px;
 }
 
 @layer base {

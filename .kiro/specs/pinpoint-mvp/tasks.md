@@ -34,8 +34,8 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - _Requirements: 3.9, 4.1, 4.8, 13.4, 22.1, 32.4_
 
   - [x] 2.2 Write property test for email normalization
-    - Property 6: Email normalization is idempotent and case-insensitive**
-    - Validates: Requirements 4.8, 22.1**
+    - **Property 6: Email normalization is idempotent and case-insensitive**
+    - **Validates: Requirements 4.8, 22.1**
 
   - [x] 2.3 Implement the permission matrix
     - `permissions.ts` with `PERMISSIONS` (including `feedback.reattach`, `reviewToken.create`, `membership.list`), `roleRank`, `roleMeets`, `can`
@@ -416,7 +416,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 14. Build the Dashboard, Review_Workspace, Bridge, fallback, reattach and UI polish
-  - [~] 14.1 Implement design tokens and the logo
+  - [x] 14.1 Implement design tokens and the logo
     - `packages/shared/src/design-tokens.ts` and `tokensToCssVariables()`; Tailwind and shadcn/ui theme mapped to the CSS variables; replace the provisional annotation stylesheet with token-based styles; original `pinpoint-logo.svg` used as `apps/web/app/icon.svg` and inlined in the launcher
     - _Requirements: 30.1, 30.2, 30.3, 30.4, 30.5, 30.7_
 

@@ -15,6 +15,7 @@ export default defineConfig({
     include: [
       "src/**/*.test.ts",
       "src/**/*.test.tsx",
+      "app/**/*.test.ts",
       "app/**/*.test.tsx",
       "test/**/*.test.ts",
       "scripts/**/*.test.ts",

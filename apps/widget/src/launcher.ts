@@ -9,6 +9,8 @@
 // `pointer-events: none`, so a pointer event targeting the host always hit the button, and the
 // button is the only focusable element, so a click on the host came from the button.
 
+import { PINPOINT_LOGO, cssVariableDeclarations } from "@pinpoint/shared";
+
 export const LAUNCHER_TAG = "pinpoint-launcher";
 
 export type LauncherState = "signed-out" | "ready" | "reviewing";
@@ -42,9 +44,12 @@ const HOST_DECLARATIONS: ReadonlyArray<readonly [string, string]> = [
   ["z-index", "2147483647"],
 ];
 
-// Provisional values; task 14.1 replaces them with the shared design tokens.
-const STYLES = `
-:host { all: initial; }
+// Colors, border widths and font sizes come only from the shared design tokens (Req 30.7).
+export const LAUNCHER_STYLES = `
+:host {
+${cssVariableDeclarations()}
+  all: initial;
+}
 *, *::before, *::after { box-sizing: border-box; }
 .pp-launcher {
   display: flex;
@@ -52,10 +57,10 @@ const STYLES = `
   align-items: flex-end;
   gap: 8px;
   pointer-events: none;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 14px;
+  font-family: var(--pp-font-family-sans);
+  font-size: var(--pp-font-size-sm);
   line-height: 1.4;
-  color: #111827;
+  color: var(--pp-color-text);
 }
 .pp-launcher-button {
   pointer-events: auto;
@@ -64,53 +69,53 @@ const STYLES = `
   gap: 8px;
   margin: 0;
   padding: 8px 14px 8px 10px;
-  border: 1px solid #2563eb;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #111827;
-  font: 600 14px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  border: var(--pp-border-width) solid var(--pp-color-accent);
+  border-radius: var(--pp-radius-full);
+  background: var(--pp-color-surface);
+  color: var(--pp-color-text);
+  font-family: var(--pp-font-family-sans);
+  font-size: var(--pp-font-size-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  box-shadow: 0 2px 8px var(--pp-color-shadow);
   cursor: pointer;
 }
-.pp-launcher[data-state="reviewing"] .pp-launcher-button { background: #2563eb; color: #ffffff; }
+.pp-launcher[data-state="reviewing"] .pp-launcher-button {
+  background: var(--pp-color-accent);
+  color: var(--pp-color-accent-fg);
+}
 .pp-launcher-button:disabled { opacity: 0.6; cursor: default; }
-.pp-launcher-button:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+.pp-launcher-button:focus-visible {
+  outline: var(--pp-focus-ring-width) solid var(--pp-color-focus);
+  outline-offset: var(--pp-focus-ring-offset);
+}
 .pp-launcher-logo { width: 20px; height: 20px; flex: none; }
 .pp-launcher-message {
   margin: 0;
   max-width: 260px;
   padding: 6px 10px;
-  border-radius: 6px;
-  background: #111827;
-  color: #ffffff;
-  font-size: 13px;
+  border-radius: var(--pp-radius-sm);
+  background: var(--pp-color-inverse);
+  color: var(--pp-color-inverse-fg);
+  font-size: var(--pp-font-size-xs);
 }
 .pp-launcher-message:empty { display: none; }
 `;
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-/** Map pin in the accent color with a white inner circle. Task 14.1 swaps in the shared logo. */
-function createLogo(doc: Document): SVGSVGElement {
+/** The shared Pinpoint logo (Req 30.2, 30.4), built node by node from `PINPOINT_LOGO`. */
+export function createLogo(doc: Document): SVGSVGElement {
   const svg = doc.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("viewBox", PINPOINT_LOGO.viewBox);
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("focusable", "false");
   svg.setAttribute("class", "pp-launcher-logo");
-  const pin = doc.createElementNS(SVG_NS, "path");
-  pin.setAttribute(
-    "d",
-    "M12 1.5a7.5 7.5 0 0 0-7.5 7.5c0 5.6 7.5 13.5 7.5 13.5S19.5 14.6 19.5 9A7.5 7.5 0 0 0 12 1.5z",
-  );
-  pin.setAttribute("fill", "#2563eb");
-  pin.setAttribute("stroke", "#ffffff");
-  pin.setAttribute("stroke-width", "1");
-  const dot = doc.createElementNS(SVG_NS, "circle");
-  dot.setAttribute("cx", "12");
-  dot.setAttribute("cy", "9");
-  dot.setAttribute("r", "3");
-  dot.setAttribute("fill", "#ffffff");
-  svg.append(pin, dot);
+  for (const shape of PINPOINT_LOGO.shapes) {
+    const node = doc.createElementNS(SVG_NS, shape.tag);
+    for (const [name, value] of Object.entries(shape.attributes)) node.setAttribute(name, value);
+    svg.append(node);
+  }
   return svg;
 }
 
@@ -146,7 +151,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   for (const [name, value] of HOST_DECLARATIONS) host.style.setProperty(name, value, "important");
   const shadow = host.attachShadow({ mode: "closed" });
   const style = doc.createElement("style");
-  style.textContent = STYLES;
+  style.textContent = LAUNCHER_STYLES;
   const container = doc.createElement("div");
   container.className = "pp-launcher";
   const message = doc.createElement("p");

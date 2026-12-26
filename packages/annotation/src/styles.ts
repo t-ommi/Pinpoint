@@ -1,10 +1,9 @@
-// Provisional shadow root stylesheet. Task 14.1 replaces these literal values with the shared
-// design tokens. Everything lives inside the shadow root, so host page styles do not change the
-// Pinpoint UI and these rules do not reach host page elements (Req 10.9, 16.8).
-import { STATUSES } from "@pinpoint/shared";
-
-/** The "in progress" Status label, taken from the shared list so it is not duplicated (Req 32.4). */
-const IN_PROGRESS_STATUS = STATUSES[1];
+// Shadow root stylesheet built from the shared design tokens (Req 30.7). The :host rule declares
+// every token as a --pp-* custom property, and the rules below use only those variables for
+// colors, border widths and font sizes. Everything lives inside the shadow root, so host page
+// styles do not change the Pinpoint UI and these rules do not reach host page elements
+// (Req 10.9, 16.8).
+import { STATUSES, cssVariableDeclarations, statusColorVar } from "@pinpoint/shared";
 
 /** Inline declarations on the host element, set with `!important` so host page CSS cannot hide or move it. */
 export const HOST_DECLARATIONS: ReadonlyArray<readonly [string, string]> = [
@@ -19,7 +18,7 @@ export const HOST_DECLARATIONS: ReadonlyArray<readonly [string, string]> = [
 export const OVERLAY_CLASS = "pp-overlay";
 export const INTERACTIVE_CLASS = "pp-interactive";
 export const HIGHLIGHT_CLASS = "pp-highlight";
-/** Highlighter outline width in CSS pixels (Req 11.2). */
+/** Highlighter outline width in CSS pixels (Req 11.2); equals the focus ring token. */
 export const HIGHLIGHT_OUTLINE_PX = 2;
 export const PIN_LAYER_CLASS = "pp-pins";
 export const PIN_CLASS = "pp-pin";
@@ -32,18 +31,27 @@ export const COMPOSER_STATUS_CLASS = "pp-composer-status";
 export const COMPOSER_ACTIONS_CLASS = "pp-composer-actions";
 export const NOTICE_CLASS = "pp-notice";
 
+const BORDER = "var(--pp-border-width) solid";
+const FOCUS_RING = "var(--pp-focus-ring-width) solid var(--pp-color-focus)";
+
+/** One fill rule per Status, keyed by the `data-status` attribute (Req 18.7). */
+const PIN_STATUS_RULES = STATUSES.map(
+  (status) => `.${PIN_CLASS}[data-status="${status}"] { background: ${statusColorVar(status)}; }`,
+).join("\n");
+
 export const BASE_STYLES = `
 :host {
+${cssVariableDeclarations()}
   all: initial;
   display: block;
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 2147483647;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 14px;
+  font-family: var(--pp-font-family-sans);
+  font-size: var(--pp-font-size-sm);
   line-height: 1.4;
-  color: #111827;
+  color: var(--pp-color-text);
 }
 *, *::before, *::after { box-sizing: border-box; }
 .${OVERLAY_CLASS} {
@@ -60,9 +68,9 @@ export const BASE_STYLES = `
   width: 0;
   height: 0;
   pointer-events: none;
-  outline: ${HIGHLIGHT_OUTLINE_PX}px solid #2563eb;
+  outline: var(--pp-focus-ring-width) solid var(--pp-color-accent);
   outline-offset: 0;
-  background: rgba(37, 99, 235, 0.08);
+  background: var(--pp-color-highlight-fill);
   will-change: transform;
 }
 .${HIGHLIGHT_CLASS}[hidden] { display: none; }
@@ -77,18 +85,21 @@ export const BASE_STYLES = `
   min-width: 24px;
   height: 24px;
   padding: 0 6px;
-  border: 2px solid #ffffff;
-  border-radius: 12px;
-  background: #2563eb;
-  color: #ffffff;
-  font: 600 12px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  border: ${BORDER} var(--pp-color-surface);
+  border-radius: var(--pp-radius-full);
+  background: var(--pp-color-status-open);
+  color: var(--pp-color-badge-fg);
+  font-family: var(--pp-font-family-sans);
+  font-size: var(--pp-font-size-xs);
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 1px 3px var(--pp-color-shadow);
   cursor: pointer;
   will-change: transform;
 }
-.${PIN_CLASS}[data-status="${IN_PROGRESS_STATUS}"] { background: #d97706; }
-.${PIN_CLASS}.${PIN_RESOLVED_CLASS} { background: #16a34a; }
-.${PIN_CLASS}:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+${PIN_STATUS_RULES}
+.${PIN_CLASS}.${PIN_RESOLVED_CLASS} { background: ${statusColorVar("Resolved")}; }
+.${PIN_CLASS}:focus-visible { outline: ${FOCUS_RING}; outline-offset: var(--pp-focus-ring-offset); }
 .${PIN_CLASS}[hidden] { display: none; }
 .${COMPOSER_CLASS} {
   position: fixed;
@@ -103,40 +114,52 @@ export const BASE_STYLES = `
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: #ffffff;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  background: var(--pp-color-surface);
+  color: var(--pp-color-text);
+  border: ${BORDER} var(--pp-color-border);
+  border-radius: var(--pp-radius-md);
+  box-shadow: 0 8px 24px var(--pp-color-shadow);
 }
 .${COMPOSER_CLASS}[hidden] { display: none; }
-.${COMPOSER_CLASS} h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.${COMPOSER_CLASS} h2 { margin: 0; font-size: var(--pp-font-size-base); font-weight: 600; }
 .${COMPOSER_FIELD_CLASS} { display: flex; flex-direction: column; gap: 4px; }
 .${COMPOSER_FIELD_CLASS} label { font-weight: 500; }
 .${COMPOSER_CLASS} input, .${COMPOSER_CLASS} textarea, .${COMPOSER_CLASS} select {
-  font: inherit;
+  font-family: inherit;
+  font-size: var(--pp-font-size-sm);
   color: inherit;
   padding: 6px 8px;
-  border: 1px solid #6b7280;
-  border-radius: 6px;
-  background: #ffffff;
+  border: ${BORDER} var(--pp-color-control-border);
+  border-radius: var(--pp-radius-sm);
+  background: var(--pp-color-surface);
 }
 .${COMPOSER_CLASS} textarea { resize: vertical; }
-.${COMPOSER_CLASS} [aria-invalid="true"] { border-color: #b91c1c; }
-.${COMPOSER_ERROR_CLASS}, .${COMPOSER_STATUS_CLASS} { margin: 0; color: #b91c1c; font-size: 13px; }
+.${COMPOSER_CLASS} [aria-invalid="true"] { border-color: var(--pp-color-danger); }
+.${COMPOSER_ERROR_CLASS}, .${COMPOSER_STATUS_CLASS} {
+  margin: 0;
+  color: var(--pp-color-danger);
+  font-size: var(--pp-font-size-xs);
+}
 .${COMPOSER_ERROR_CLASS}:empty, .${COMPOSER_STATUS_CLASS}:empty { display: none; }
 .${COMPOSER_ACTIONS_CLASS} { display: flex; justify-content: flex-end; gap: 8px; }
 .${COMPOSER_ACTIONS_CLASS} button {
-  font: inherit;
+  font-family: inherit;
+  font-size: var(--pp-font-size-sm);
+  font-weight: 500;
   padding: 6px 12px;
-  border-radius: 6px;
-  border: 1px solid #6b7280;
-  background: #ffffff;
-  color: #111827;
+  border-radius: var(--pp-radius-sm);
+  border: ${BORDER} var(--pp-color-control-border);
+  background: var(--pp-color-surface);
+  color: var(--pp-color-text);
   cursor: pointer;
 }
-.${COMPOSER_ACTIONS_CLASS} button[type="submit"] { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+.${COMPOSER_ACTIONS_CLASS} button[type="submit"] {
+  background: var(--pp-color-accent);
+  border-color: var(--pp-color-accent);
+  color: var(--pp-color-accent-fg);
+}
 .${COMPOSER_ACTIONS_CLASS} button:disabled { opacity: 0.6; cursor: default; }
-.${COMPOSER_CLASS} :focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.${COMPOSER_CLASS} :focus-visible { outline: ${FOCUS_RING}; outline-offset: var(--pp-focus-ring-offset); }
 .${NOTICE_CLASS} {
   position: fixed;
   left: 50%;
@@ -144,10 +167,11 @@ export const BASE_STYLES = `
   transform: translateX(-50%);
   max-width: calc(100vw - 32px);
   padding: 8px 12px;
-  border-radius: 6px;
-  background: #111827;
-  color: #ffffff;
+  border-radius: var(--pp-radius-sm);
+  background: var(--pp-color-inverse);
+  color: var(--pp-color-inverse-fg);
+  font-size: var(--pp-font-size-sm);
 }
-.${NOTICE_CLASS}[data-tone="error"] { background: #b91c1c; }
+.${NOTICE_CLASS}[data-tone="error"] { background: var(--pp-color-danger); color: var(--pp-color-danger-fg); }
 .${NOTICE_CLASS}[hidden] { display: none; }
 `;

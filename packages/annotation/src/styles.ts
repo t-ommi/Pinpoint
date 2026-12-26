@@ -3,7 +3,13 @@
 // colors, border widths and font sizes. Everything lives inside the shadow root, so host page
 // styles do not change the Pinpoint UI and these rules do not reach host page elements
 // (Req 10.9, 16.8).
-import { STATUSES, cssVariableDeclarations, statusColorVar } from "@pinpoint/shared";
+import {
+  CATEGORIES,
+  STATUSES,
+  categoryColorVar,
+  cssVariableDeclarations,
+  statusColorVar,
+} from "@pinpoint/shared";
 
 /** Inline declarations on the host element, set with `!important` so host page CSS cannot hide or move it. */
 export const HOST_DECLARATIONS: ReadonlyArray<readonly [string, string]> = [
@@ -18,6 +24,8 @@ export const HOST_DECLARATIONS: ReadonlyArray<readonly [string, string]> = [
 export const OVERLAY_CLASS = "pp-overlay";
 export const INTERACTIVE_CLASS = "pp-interactive";
 export const HIGHLIGHT_CLASS = "pp-highlight";
+/** Outline around the element of the thread selected in the panel (Req 25.4). */
+export const SELECTION_CLASS = "pp-selection";
 /** Highlighter outline width in CSS pixels (Req 11.2); equals the focus ring token. */
 export const HIGHLIGHT_OUTLINE_PX = 2;
 export const PIN_LAYER_CLASS = "pp-pins";
@@ -30,6 +38,29 @@ export const COMPOSER_ERROR_CLASS = "pp-composer-error";
 export const COMPOSER_STATUS_CLASS = "pp-composer-status";
 export const COMPOSER_ACTIONS_CLASS = "pp-composer-actions";
 export const NOTICE_CLASS = "pp-notice";
+/** Pin of the thread selected in the panel (Req 25.4). */
+export const PIN_ACTIVE_CLASS = "pp-pin-active";
+/** Hidden from view, still read by assistive technology. */
+export const VISUALLY_HIDDEN_CLASS = "pp-visually-hidden";
+export const PANEL_CLASS = "pp-panel";
+export const PANEL_TOGGLE_CLASS = "pp-panel-toggle";
+export const PANEL_BODY_CLASS = "pp-panel-body";
+export const PANEL_FILTERS_CLASS = "pp-panel-filters";
+export const PANEL_LIST_CLASS = "pp-panel-list";
+export const PANEL_ITEM_CLASS = "pp-panel-item";
+export const PANEL_PIN_NUMBER_CLASS = "pp-panel-pin-number";
+export const PANEL_BADGES_CLASS = "pp-panel-badges";
+export const PANEL_BADGE_CLASS = "pp-badge";
+export const PANEL_UNLOCATED_CLASS = "pp-badge-unlocated";
+export const PANEL_STATE_CLASS = "pp-panel-state";
+export const PANEL_ERROR_CLASS = "pp-panel-error";
+export const PANEL_THREAD_CLASS = "pp-panel-thread";
+export const PANEL_META_CLASS = "pp-panel-meta";
+export const PANEL_TEXT_CLASS = "pp-panel-text";
+export const PANEL_REPLIES_CLASS = "pp-panel-replies";
+export const PANEL_FIELD_CLASS = "pp-panel-field";
+export const PANEL_BUTTON_CLASS = "pp-panel-button";
+export const PANEL_PRIMARY_CLASS = "pp-panel-primary";
 
 const BORDER = "var(--pp-border-width) solid";
 const FOCUS_RING = "var(--pp-focus-ring-width) solid var(--pp-color-focus)";
@@ -38,6 +69,18 @@ const FOCUS_RING = "var(--pp-focus-ring-width) solid var(--pp-color-focus)";
 const PIN_STATUS_RULES = STATUSES.map(
   (status) => `.${PIN_CLASS}[data-status="${status}"] { background: ${statusColorVar(status)}; }`,
 ).join("\n");
+
+/** One badge color per Status and per Category (Req 30.6, 30.7). */
+const BADGE_RULES = [
+  ...STATUSES.map(
+    (status) =>
+      `.${PANEL_BADGE_CLASS}[data-status="${status}"] { background: ${statusColorVar(status)}; }`,
+  ),
+  ...CATEGORIES.map(
+    (category) =>
+      `.${PANEL_BADGE_CLASS}[data-category="${category}"] { background: ${categoryColorVar(category)}; }`,
+  ),
+].join("\n");
 
 export const BASE_STYLES = `
 :host {
@@ -61,7 +104,7 @@ ${cssVariableDeclarations()}
   pointer-events: none;
 }
 .${INTERACTIVE_CLASS} { pointer-events: auto; }
-.${HIGHLIGHT_CLASS} {
+.${HIGHLIGHT_CLASS}, .${SELECTION_CLASS} {
   position: absolute;
   top: 0;
   left: 0;
@@ -73,7 +116,7 @@ ${cssVariableDeclarations()}
   background: var(--pp-color-highlight-fill);
   will-change: transform;
 }
-.${HIGHLIGHT_CLASS}[hidden] { display: none; }
+.${HIGHLIGHT_CLASS}[hidden], .${SELECTION_CLASS}[hidden] { display: none; }
 .${PIN_CLASS} {
   position: absolute;
   top: 0;
@@ -174,4 +217,149 @@ ${PIN_STATUS_RULES}
 }
 .${NOTICE_CLASS}[data-tone="error"] { background: var(--pp-color-danger); color: var(--pp-color-danger-fg); }
 .${NOTICE_CLASS}[hidden] { display: none; }
+.${PIN_CLASS}.${PIN_ACTIVE_CLASS} {
+  outline: ${FOCUS_RING};
+  outline-offset: var(--pp-focus-ring-offset);
+}
+.${VISUALLY_HIDDEN_CLASS} {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.${PANEL_CLASS} {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  font-family: var(--pp-font-family-sans);
+  font-size: var(--pp-font-size-sm);
+  color: var(--pp-color-text);
+}
+.${PANEL_CLASS}[hidden], .${PANEL_CLASS} [hidden] { display: none; }
+.${PANEL_CLASS} button, .${PANEL_CLASS} select, .${PANEL_CLASS} textarea {
+  font-family: inherit;
+  font-size: var(--pp-font-size-sm);
+  color: inherit;
+}
+.${PANEL_CLASS} :focus-visible { outline: ${FOCUS_RING}; outline-offset: var(--pp-focus-ring-offset); }
+.${PANEL_TOGGLE_CLASS}, .${PANEL_BUTTON_CLASS} {
+  margin: 0;
+  padding: 6px 12px;
+  border: ${BORDER} var(--pp-color-control-border);
+  border-radius: var(--pp-radius-sm);
+  background: var(--pp-color-surface);
+  font-weight: 500;
+  cursor: pointer;
+}
+.${PANEL_TOGGLE_CLASS} {
+  border-color: var(--pp-color-accent);
+  border-radius: var(--pp-radius-full);
+  box-shadow: 0 2px 8px var(--pp-color-shadow);
+  font-weight: 600;
+}
+.${PANEL_TOGGLE_CLASS}[aria-expanded="true"], .${PANEL_PRIMARY_CLASS} {
+  background: var(--pp-color-accent);
+  border-color: var(--pp-color-accent);
+  color: var(--pp-color-accent-fg);
+}
+.${PANEL_BUTTON_CLASS}:disabled { opacity: 0.6; cursor: default; }
+.${PANEL_BODY_CLASS} {
+  align-self: stretch;
+  max-height: calc(100vh - 140px);
+  overflow: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--pp-color-surface);
+  border: ${BORDER} var(--pp-color-border);
+  border-radius: var(--pp-radius-md);
+  box-shadow: 0 8px 24px var(--pp-color-shadow);
+}
+.${PANEL_BODY_CLASS} h2, .${PANEL_BODY_CLASS} h3 {
+  margin: 0;
+  font-size: var(--pp-font-size-base);
+  font-weight: 600;
+}
+.${PANEL_FILTERS_CLASS} { display: flex; gap: 8px; }
+.${PANEL_FIELD_CLASS} { display: flex; flex: 1; flex-direction: column; gap: 4px; }
+.${PANEL_FIELD_CLASS} label { font-weight: 500; }
+.${PANEL_FIELD_CLASS} select, .${PANEL_FIELD_CLASS} textarea {
+  padding: 6px 8px;
+  border: ${BORDER} var(--pp-color-control-border);
+  border-radius: var(--pp-radius-sm);
+  background: var(--pp-color-surface);
+}
+.${PANEL_FIELD_CLASS} textarea { resize: vertical; }
+.${PANEL_FIELD_CLASS} [aria-invalid="true"] { border-color: var(--pp-color-danger); }
+.${PANEL_LIST_CLASS}, .${PANEL_REPLIES_CLASS} {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.${PANEL_ITEM_CLASS} {
+  width: 100%;
+  margin: 0;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  border: ${BORDER} var(--pp-color-border);
+  border-radius: var(--pp-radius-sm);
+  background: var(--pp-color-surface);
+  cursor: pointer;
+}
+.${PANEL_ITEM_CLASS}:hover { background: var(--pp-color-surface-muted); }
+.${PANEL_ITEM_CLASS} strong { font-weight: 600; }
+.${PANEL_PIN_NUMBER_CLASS} { color: var(--pp-color-text-muted); font-size: var(--pp-font-size-xs); }
+.${PANEL_BADGES_CLASS} { display: flex; flex-wrap: wrap; gap: 4px; }
+.${PANEL_BADGE_CLASS} {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--pp-radius-full);
+  background: var(--pp-color-text-muted);
+  color: var(--pp-color-badge-fg);
+  font-size: var(--pp-font-size-xs);
+  font-weight: 600;
+}
+${BADGE_RULES}
+.${PANEL_BADGE_CLASS}.${PANEL_UNLOCATED_CLASS} {
+  background: var(--pp-color-surface-muted);
+  color: var(--pp-color-text);
+  border: ${BORDER} var(--pp-color-control-border);
+}
+.${PANEL_STATE_CLASS} {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--pp-color-text-muted);
+}
+.${PANEL_STATE_CLASS} p { margin: 0; }
+.${PANEL_ERROR_CLASS} { margin: 0; color: var(--pp-color-danger); font-size: var(--pp-font-size-xs); }
+.${PANEL_ERROR_CLASS}:empty { display: none; }
+.${PANEL_THREAD_CLASS} { display: flex; flex-direction: column; gap: 8px; }
+.${PANEL_META_CLASS} { margin: 0; color: var(--pp-color-text-muted); font-size: var(--pp-font-size-xs); }
+.${PANEL_TEXT_CLASS} { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.${PANEL_REPLIES_CLASS} li {
+  padding: 8px;
+  border-radius: var(--pp-radius-sm);
+  background: var(--pp-color-surface-muted);
+}
 `;

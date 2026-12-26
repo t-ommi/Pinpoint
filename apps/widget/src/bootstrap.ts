@@ -7,6 +7,7 @@
 // with the in-page PanelHost; a `handshake.ack` within 3 seconds stores the handed-over
 // Review_Token (no popup) and restarts the Annotation_Package with the Bridge PanelHost.
 import {
+  createInPagePanel,
   initAnnotation,
   type AnnotationHandle,
   type PanelHost,
@@ -25,7 +26,6 @@ import {
 import { createLauncher, type Launcher } from "./launcher";
 import { watchNavigation } from "./navigation";
 import { deriveApiOrigin } from "./origin";
-import { createPanelHostStub } from "./panel";
 import { findWidgetScript, readProjectId, scriptSrc } from "./script";
 import { createBrowserStorage } from "./storage";
 
@@ -190,9 +190,17 @@ export function bootstrap(env: BootstrapEnv): WidgetInstance | null {
         bridge?.requestToken();
       },
     });
-    let panel: PanelHost = createPanelHostStub({
+    // The In_Page_Panel until a Bridge handshake succeeds (Req 26.11, 27.3). It is passed to
+    // initAnnotation unwrapped, so the Annotation_Package mounts it into its UiRoot (Req 27.6).
+    const inPagePanel = createInPagePanel({
+      api,
       onReviewMode: (on) => launcher?.setReviewMode(on),
     });
+    // The panel's empty state offers "Start review" (Req 29.2).
+    inPagePanel.onReviewModeRequested((on) => {
+      if (!destroyed && panel === inPagePanel) setReviewMode(on);
+    });
+    let panel: PanelHost = inPagePanel;
     const startAnnotation = () => init({ projectId, auth, api, storage, panel, document: doc });
 
     // Host_Interfaces are wired before the launcher exists, so it is never interactive

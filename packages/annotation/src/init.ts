@@ -4,10 +4,14 @@ import { isUnlocated, resolveAnchor } from "./anchor-resolver";
 import { createClickInterceptor, type SelectHandler } from "./click-interceptor";
 import { createComposer } from "./composer";
 import { createFeedbackStore, type FeedbackStore } from "./feedback-store";
+import { createHighlighter } from "./highlighter";
 import type { ApiClient, AuthProvider, PanelHost, Storage } from "./hosts";
+import { mountInPagePanel } from "./in-page-panel";
 import { createNotice, SELECTION_ERROR_MESSAGE } from "./notice";
 import { createPinRenderer } from "./pin-renderer";
+import { createPositionLoop } from "./position-loop";
 import { createResolveWatcher } from "./resolve-watcher";
+import { SELECTION_CLASS } from "./styles";
 import { createReviewModeController, type ReviewModeHooks } from "./review-mode";
 import { createUiRoot, isInsideUiRoot, type UiRoot } from "./ui-root";
 
@@ -120,9 +124,59 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
       return isUnlocated(found) ? null : found;
     },
   });
+  const panel = opts.panel as PanelHost;
   // Pins open threads through the PanelHost (Req 18.5) and follow every store change.
-  const pins = createPinRenderer({ ui, panel: opts.panel as PanelHost });
-  const unsubscribePins = store.subscribe(() => pins.render(store.items()));
+  const pins = createPinRenderer({ ui, panel });
+  // A panel from createInPagePanel renders inside this UiRoot (Req 27.6); other PanelHosts
+  // (the Bridge) live elsewhere and get null here.
+  const unmountPanel = mountInPagePanel(panel, {
+    ui,
+    loadState: () => store.loadState,
+    retryList: () => void store.reload(),
+    refreshList: () => void store.reload(),
+    onFeedbackUpdated: (feedback) => void store.update(feedback),
+  });
+  // The thread selected in the panel: outline its element and mark its Pin (Req 25.4).
+  const selection = createHighlighter(ui, SELECTION_CLASS);
+  const selectionLoop = createPositionLoop(doc.defaultView, () => selection.refresh());
+  let selectedTarget: Element | null = null;
+  const clearSelection = () => {
+    if (selectedTarget !== null) selectionLoop.unobserve(selectedTarget);
+    selectedTarget = null;
+    selection.hide();
+    pins.setActive(null);
+  };
+  const selectThread = (feedbackId: string) => {
+    const target = store.located.get(feedbackId);
+    // Unlocated (or unknown) Feedback: no scrolling and no active Pin (Req 25.9).
+    if (target === undefined || !target.isConnected) {
+      clearSelection();
+      return;
+    }
+    clearSelection();
+    if (typeof target.scrollIntoView === "function")
+      target.scrollIntoView({ block: "center", inline: "nearest" });
+    selectedTarget = target;
+    selectionLoop.observe(target);
+    selection.track(target);
+    pins.setActive(feedbackId);
+  };
+  const unsubscribeThreadSelected = panel.onThreadSelected(selectThread);
+  // Reattach requests (`panel.onReattachRequested`) are wired with the reattach flow.
+  const unsubscribeStore = store.subscribe(() => {
+    const items = store.items();
+    pins.render(items);
+    // A selection whose element is gone (Page change, removed element) is cleared.
+    const active = pins.activeId;
+    if (active !== null && store.located.get(active) !== selectedTarget) clearSelection();
+    panel.showFeedbackList(
+      items.map((i) => ({
+        feedback: i.feedback,
+        pinNumber: i.pinNumber,
+        located: i.target !== null,
+      })),
+    );
+  });
   // Host page DOM changes retry unlocated Feedback and drop removed targets; a change in the
   // located set re-renders through the subscription above, and every pass re-measures the Pins
   // because the page layout may have moved (Req 15.9, 15.10, 18.3, 18.4, 18.8).
@@ -132,6 +186,7 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     pass: () => {
       store.reresolve((target) => !target.isConnected);
       pins.refresh();
+      selection.refresh();
     },
   });
   const handle: AnnotationHandle = {
@@ -150,7 +205,11 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
       notice.destroy();
       reviewMode.destroy();
       watcher.destroy();
-      unsubscribePins();
+      unsubscribeStore();
+      unsubscribeThreadSelected();
+      unmountPanel?.();
+      selectionLoop.destroy();
+      selection.destroy();
       pins.destroy();
       store.destroy();
       destroyed = true;

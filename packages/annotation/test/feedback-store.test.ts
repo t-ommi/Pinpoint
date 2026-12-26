@@ -323,3 +323,63 @@ describe("createFeedbackStore", () => {
     expect(changes).toBe(2);
   });
 });
+
+describe("reload and update", () => {
+  const URL = "https://example.test/";
+
+  it("reload keeps the list on a failed background refresh and retries from the error state", async () => {
+    const answers: ApiResult<FeedbackDTO[]>[] = [
+      { ok: true, data: [feedback("a", "2026-01-01T00:00:00.000Z")] },
+      { ok: false, kind: "server", message: "down" },
+      { ok: false, kind: "server", message: "down" },
+      { ok: true, data: [feedback("b", "2026-01-01T00:00:00.000Z")] },
+    ];
+    let notifications = 0;
+    const store = createFeedbackStore<Target>({
+      api: { listPageFeedback: () => Promise.resolve(answers.shift()!) },
+      resolve: resolveExcept(),
+    });
+    expect(store.reload()).toBe(false);
+    store.setPageUrl(URL);
+    await flush();
+    store.subscribe(() => notifications++);
+    expect(store.reload()).toBe(true);
+    await flush();
+    expect(store.loadState.kind).toBe("loaded");
+    expect(store.items().map((i) => i.feedback.id)).toEqual(["a"]);
+    expect(notifications).toBe(0);
+
+    // Force the error state through a Page change that fails, then retry.
+    store.setPageUrl(`${URL}other`);
+    await flush();
+    expect(store.loadState.kind).toBe("error");
+    expect(store.reload()).toBe(true);
+    expect(store.loadState.kind).toBe("loading");
+    await flush();
+    expect(store.loadState.kind).toBe("loaded");
+    store.destroy();
+  });
+
+  it("update replaces the Feedback data and keeps the Pin number and target", async () => {
+    const { api } = recordingApi({
+      [URL]: {
+        ok: true,
+        data: [
+          feedback("a", "2026-01-01T00:00:00.000Z"),
+          feedback("b", "2026-01-02T00:00:00.000Z"),
+        ],
+      },
+    });
+    const store = createFeedbackStore<Target>({ api, resolve: resolveExcept() });
+    store.setPageUrl(URL);
+    await flush();
+    const before = store.items()[1]!;
+    expect(store.update({ ...before.feedback, status: "Resolved" })).toBe(true);
+    const after = store.items()[1]!;
+    expect(after.feedback.status).toBe("Resolved");
+    expect(after.pinNumber).toBe(before.pinNumber);
+    expect(after.target).toBe(before.target);
+    expect(store.update(feedback("zzz", "2026-01-01T00:00:00.000Z"))).toBe(false);
+    store.destroy();
+  });
+});

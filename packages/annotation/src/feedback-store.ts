@@ -88,7 +88,19 @@ export interface FeedbackStore<T> {
    * located set changed.
    */
   reresolve(isDetached: (target: T) => boolean): boolean;
-  /** Called after every state change (clear, load, add, error, reresolve). */
+  /**
+   * Fetches the current Page's list again without clearing it (panel polling and retry,
+   * Req 19.7, 29.3). From the error state it shows `loading` first; a failed reload after a
+   * successful load keeps the list and the `loaded` state. Returns false while a first load is
+   * pending, before any Page and after destroy.
+   */
+  reload(): boolean;
+  /**
+   * Replaces the data of a Feedback already in the store, such as after a Status change, and
+   * keeps its Anchor, target and Pin number. Returns true when it was replaced.
+   */
+  update(feedback: FeedbackDTO): boolean;
+  /** Called after every state change (clear, load, add, error, reresolve, reload, update). */
   subscribe(cb: () => void): Unsubscribe;
   /** Drops all state and listeners; ignores responses still in flight. Idempotent. */
   destroy(): void;
@@ -132,17 +144,23 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
     numbers = assignPinNumbers(entries.map((e) => e.feedback));
   };
 
-  const load = async (url: CanonicalUrl, gen: number) => {
+  // Incremented per request, so only the latest response for a Page applies.
+  let request = 0;
+
+  const load = async (url: CanonicalUrl, gen: number, keepOnError = false) => {
+    const mine = ++request;
     let result: Awaited<ReturnType<typeof api.listPageFeedback>>;
     try {
       result = await api.listPageFeedback(url);
     } catch (e) {
       result = { ok: false, kind: "network", message: e instanceof Error ? e.message : String(e) };
     }
-    if (gen !== generation) return;
+    if (gen !== generation || mine !== request) return;
     if (result.ok) {
       accept(result.data);
       loadState = { kind: "loaded" };
+    } else if (keepOnError) {
+      return;
     } else {
       loadState = { kind: "error", error: result.kind, message: result.message };
     }
@@ -204,6 +222,24 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
       });
       if (!changed) return false;
       located = next;
+      notify();
+      return true;
+    },
+    reload() {
+      if (destroyed || canonicalUrl === null || loadState.kind === "loading") return false;
+      const retry = loadState.kind === "error";
+      if (retry) {
+        loadState = { kind: "loading" };
+        notify();
+      }
+      void load(canonicalUrl, generation, !retry);
+      return true;
+    },
+    update(feedback) {
+      if (destroyed) return false;
+      const index = entries.findIndex((e) => e.feedback.id === feedback.id);
+      if (index < 0) return false;
+      entries = entries.map((e, i) => (i === index ? { ...e, feedback } : e));
       notify();
       return true;
     },

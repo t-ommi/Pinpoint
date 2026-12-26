@@ -428,7 +428,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Loading indicator with accessible name, empty state (item type plus one Role-permitted action), error with retry, filtered-empty state with clear-filters control, live-region announcer, `StatusBadge`, `CategoryBadge`, a `useRequest` hook with a 15-second timeout
     - _Requirements: 29.1, 29.2, 29.3, 29.8, 29.10, 30.6_
 
-  - [~] 14.4 Implement the project list, new project and overview pages
+  - [x] 14.4 Implement the project list, new project and overview pages
     - `/projects` with pure list builder, `filterProjects` search and archived filter; `/projects/new` form keeping values on error; `/projects/[projectId]` with `countByStatus`; dynamic rendering; layout `requireMember` with `notFound()`
     - _Requirements: 5.3, 5.8, 5.10, 24.1, 24.2, 24.3, 24.6, 24.7, 24.8_
 
@@ -436,7 +436,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 43: Project list and search**
     - **Validates: Requirements 5.8, 24.1, 24.2**
 
-  - [~] 14.6 Implement the feedback page and thread view
+  - [x] 14.6 Implement the feedback page and thread view
     - `/projects/[projectId]/feedback` with pure `groupByPage`, `filtersToQuery` and `queryToFilters` with `router.replace`; thread view (plain-text bodies, Status control or read-only text by `can()`, optimistic Status with rollback, Reply composer keeping text on failure, 30-second polling while visible); Review_Workspace link with the Page Canonical_URL and selected thread
     - _Requirements: 6.14, 19.1, 19.5, 19.6, 19.7, 19.8, 20.6, 20.9, 21.3, 21.6, 21.7, 24.4, 24.5_
 
@@ -448,7 +448,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 44: Counts and grouping are consistent**
     - **Validates: Requirements 24.3, 24.4, 25.1**
 
-  - [~] 14.9 Implement the Project settings page
+  - [x] 14.9 Implement the Project settings page
     - Settings form with Allowed_Origins editor and per-entry validation, Widget_Snippet from `APP_URL`, Membership list with Role change and removal, Invite form with Invite_Link copy button and confirmation, pending Invite list without tokens, archive control; Owner-only controls through `can()`
     - _Requirements: 5.4, 5.5, 5.6, 5.9, 6.14, 22.2, 22.9, 23.1_
 
@@ -460,7 +460,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Shared receive filter (origin, source window, schema, protocol version, development-only warning) used by the widget Bridge PanelHost and the workspace Bridge controller; widget sends `handshake.request` to the app origin when framed, waits 3 seconds for `handshake.ack`, then uses the Bridge PanelHost or falls back; workspace records the iframe origin only if `isOriginAllowed` accepts it and never posts with `*`; `token.request` and `token.update` handling
     - _Requirements: 26.2, 26.3, 26.4, 26.5, 26.6, 26.7, 26.8, 26.9, 26.10, 26.11, 27.3_
 
-  - [~] 14.12 Write property test for message filtering
+  - [x] 14.12 Write property test for message filtering
     - **Property 15: Cross-window messages are accepted only from the expected sender**
     - **Validates: Requirements 8.10, 26.5, 26.6, 26.7**
 
@@ -472,7 +472,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `postMessage` spies show no `*` target, handshake sequence and token hand-off, fallback to the In_Page_Panel without ack, disallowed iframe origin refused, fallback timer, late handshake removes the fallback
     - _Requirements: 26.2, 26.3, 26.4, 26.8, 26.9, 26.10, 26.11, 27.1, 27.2, 27.7_
 
-  - [~] 14.15 Implement the In_Page_Panel
+  - [x] 14.15 Implement the In_Page_Panel
     - `packages/annotation/src/in-page-panel.ts` inside the UiRoot: Feedback list with "Unlocated" badges, thread view, Reply composer, Status and Category filters, Status control by `can(role, "feedback.status")`, loading, empty and error states, 30-second polling while visible; wired as the widget's in-page PanelHost
     - _Requirements: 19.1, 19.7, 19.8, 27.3, 27.4, 27.5, 27.6, 28.1, 28.2, 29.1, 29.2, 29.3, 29.8_
 

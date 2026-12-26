@@ -21,6 +21,13 @@ export {
   type FeedbackStoreOptions,
 } from "./feedback-store";
 export {
+  createInPagePanel,
+  POLL_INTERVAL_MS,
+  UNLOCATED_LABEL,
+  type InPagePanel,
+  type InPagePanelOptions,
+} from "./in-page-panel";
+export {
   AnnotationInitError,
   initAnnotation,
   type AnnotationArgument,

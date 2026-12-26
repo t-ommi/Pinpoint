@@ -19,9 +19,10 @@ export interface Highlighter {
   destroy(): void;
 }
 
-export function createHighlighter(ui: UiRoot): Highlighter {
+/** `className` defaults to the Review_Mode outline; the panel selection uses its own class. */
+export function createHighlighter(ui: UiRoot, className: string = HIGHLIGHT_CLASS): Highlighter {
   const view = ui.doc.defaultView;
-  const box = el(ui.doc, "div", { className: HIGHLIGHT_CLASS, attrs: { hidden: "" } });
+  const box = el(ui.doc, "div", { className, attrs: { hidden: "" } });
   ui.overlay.appendChild(box);
   let target: Element | null = null;
   let frame: number | null = null;

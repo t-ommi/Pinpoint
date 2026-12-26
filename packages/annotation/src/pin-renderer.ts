@@ -12,6 +12,7 @@ import {
   INTERACTIVE_CLASS,
   OVERLAY_CLASS,
   PIN_CHECK_CLASS,
+  PIN_ACTIVE_CLASS,
   PIN_CLASS,
   PIN_LAYER_CLASS,
   PIN_RESOLVED_CLASS,
@@ -50,6 +51,10 @@ export interface PinRenderer {
   render(items: readonly FeedbackStoreItem<Element>[]): void;
   /** Re-measures every Pin in the next animation frame. */
   refresh(): void;
+  /** Marks the Pin of `feedbackId` as active and every other Pin as not active (Req 25.4). */
+  setActive(feedbackId: string | null): void;
+  /** The id whose Pin is marked active, or null. */
+  readonly activeId: string | null;
   /** Removes every Pin, listener and observer. Idempotent. */
   destroy(): void;
 }
@@ -78,6 +83,14 @@ export function createPinRenderer(options: PinRendererOptions): PinRenderer {
   const pins = new Map<string, Pin>();
   const loop = createPositionLoop(doc.defaultView, measure);
   let destroyed = false;
+  let activeId: string | null = null;
+
+  function markActive(pin: Pin): void {
+    const active = pin.id === activeId;
+    pin.button.classList.toggle(PIN_ACTIVE_CLASS, active);
+    if (active) pin.button.setAttribute("aria-current", "true");
+    else pin.button.removeAttribute("aria-current");
+  }
 
   function measure(): void {
     for (const pin of pins.values()) {
@@ -159,6 +172,7 @@ export function createPinRenderer(options: PinRendererOptions): PinRenderer {
         if (pin === undefined) {
           pin = create(id, target, anchor);
           pins.set(id, pin);
+          markActive(pin);
           moved = true;
         } else if (pin.target !== target || pin.anchor !== anchor) {
           if (pin.target !== target) {
@@ -176,6 +190,14 @@ export function createPinRenderer(options: PinRendererOptions): PinRenderer {
     },
     refresh() {
       if (!destroyed && pins.size > 0) loop.schedule();
+    },
+    setActive(feedbackId) {
+      if (destroyed) return;
+      activeId = feedbackId;
+      for (const pin of pins.values()) markActive(pin);
+    },
+    get activeId() {
+      return activeId;
     },
     destroy() {
       if (destroyed) return;

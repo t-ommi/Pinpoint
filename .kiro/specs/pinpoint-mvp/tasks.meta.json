@@ -3,6 +3,10 @@
     "2.4 Write property test for the permission matrix": {
       "status": "passed",
       "lastRunTimestamp": 1798309595101
+    },
+    "2.6 Write property test for the canonical form": {
+      "status": "passed",
+      "lastRunTimestamp": 1798310324271
     }
   },
   "executionHistory": {
@@ -117,6 +121,18 @@
         "executionId": "394d35cf-d135-4b76-bf80-48030b20e394",
         "chatSessionId": "sess_272dc1d9-a8bf-494b-a80b-25b44eb2a2a3",
         "timestamp": 1798310030761
+      }
+    ],
+    "2.6 Write property test for the canonical form": [
+      {
+        "executionId": "6bf9979d-63db-44c5-9ebf-753240d714ad",
+        "chatSessionId": "sess_248d4103-4b74-4e38-8fd1-c90707c47e6f",
+        "timestamp": 1798310262112
+      },
+      {
+        "executionId": "6bf9979d-63db-44c5-9ebf-753240d714ad",
+        "chatSessionId": "sess_248d4103-4b74-4e38-8fd1-c90707c47e6f",
+        "timestamp": 1798310350161
       }
     ]
   }

@@ -50,7 +50,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Build URL generators in `packages/shared/test/arbitraries/url.ts` (mixed-case scheme and host, default and custom ports, tracking and near-miss parameters, duplicate names, empty values, percent-encoding, fragments)
     - _Requirements: 5.2, 5.4, 5.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 9.2_
 
-  - [ ]* 2.6 Write property test for the canonical form
+  - [x] 2.6 Write property test for the canonical form
     - **Property 11: Canonical form**
     - **Validates: Requirements 7.1, 7.2, 7.3, 7.4, 7.5**
 

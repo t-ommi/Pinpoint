@@ -33,7 +33,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `packages/shared/src/enums.ts` with `ROLES`, `STATUSES`, `CATEGORIES`, Zod enums and types; `result.ts`; `text.ts` (`collapseWhitespace`, `trimmedLength`); `email.ts` (`normalizeEmail`, `EmailSchema`: at most 254 characters, exactly one `@`, non-empty parts)
     - _Requirements: 3.9, 4.1, 4.8, 13.4, 22.1, 32.4_
 
-  - [ ] 2.2 Write property test for email normalization
+  - [x] 2.2 Write property test for email normalization
     - Property 6: Email normalization is idempotent and case-insensitive**
     - Validates: Requirements 4.8, 22.1**
 

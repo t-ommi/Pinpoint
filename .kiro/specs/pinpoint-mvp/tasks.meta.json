@@ -65,6 +65,18 @@
         "chatSessionId": "sess_d7a70c19-638f-458a-a4e8-f08a4e8deeae",
         "timestamp": 1798309086622
       }
+    ],
+    "2.2 Write property test for email normalization": [
+      {
+        "executionId": "88fe07df-9efc-45c2-b44c-48ad88144397",
+        "chatSessionId": "sess_59680683-ea2a-4538-941c-9c5ac7881b52",
+        "timestamp": 1798309176633
+      },
+      {
+        "executionId": "88fe07df-9efc-45c2-b44c-48ad88144397",
+        "chatSessionId": "sess_59680683-ea2a-4538-941c-9c5ac7881b52",
+        "timestamp": 1798309241617
+      }
     ]
   }
 }

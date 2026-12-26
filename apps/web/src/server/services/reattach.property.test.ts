@@ -16,6 +16,7 @@ import { anchorArb } from "../../../../../packages/shared/test/arbitraries/ancho
 import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import { toDbCategory, toDbStatus } from "../enum-map";
 import type { RouteDeps } from "../http";
+import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { issueReviewToken } from "../review-token";
 import { feedbackItemRoutes } from "../routes/feedback";
 import { applyReattach, toFeedbackDTO } from "./feedback";
@@ -103,6 +104,7 @@ describe("Property 37: Reattach changes only the Anchor", () => {
         const beforeDto = toFeedbackDTO(structuredClone(row));
 
         const deps: Partial<RouteDeps> = {
+          rateLimit: unlimitedRateLimiter,
           now: () => now,
           appUrl: () => appUrl,
           reviewTokenSecret: () => secret,

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { memoryInviteRepo } from "../../../test/helpers/invite-repo";
 import type { MemoryInviteRepo } from "../../../test/helpers/invite-repo";
 import type { RouteDeps } from "../http";
+import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import {
   INVITE_TTL_MS,
   classifyInvite,
@@ -47,6 +48,7 @@ function setup(options: { userId?: string | null } = {}) {
   repo.memberships.push({ projectId, userId: ownerId, role: "OWNER" });
   repo.memberships.push({ projectId: otherProjectId, userId: ownerId, role: "OWNER" });
   const deps: Partial<RouteDeps> = {
+    rateLimit: unlimitedRateLimiter,
     now: () => clock,
     appUrl: () => appUrl,
     sessionUserId: async () => sessionUser,

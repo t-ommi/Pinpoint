@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import type { MembershipRow } from "../guard";
 import type { RouteDeps } from "../http";
+import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { issueReviewToken } from "../review-token";
 import { encodeCursor } from "../cursor";
 import {
@@ -59,6 +60,7 @@ function setup(role: MembershipRow["role"] | null = "REVIEWER") {
     () => new Date(now.getTime() + 1000 * tick++),
   );
   const deps: Partial<RouteDeps> = {
+    rateLimit: unlimitedRateLimiter,
     now: () => now,
     appUrl: () => appUrl,
     reviewTokenSecret: () => secret,

@@ -33,6 +33,7 @@ export function replyRoutes(
     {
       widget: true,
       op: "reply.create",
+      rateLimit: true,
       params: FeedbackParams,
       resource: (params) => ({ kind: "feedback", id: params.feedbackId }),
       body: CreateReplyInput,

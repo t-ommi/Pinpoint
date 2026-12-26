@@ -63,6 +63,7 @@ export function feedbackCollectionRoutes(
     {
       widget: true,
       op: "feedback.create",
+      rateLimit: true,
       params: ProjectParams,
       body: CreateFeedbackBody,
       handler: async ({ params, body, principal }) => {
@@ -109,6 +110,7 @@ export function feedbackItemRoutes(
       // Annotated, so `defineRoute` infers the selector type (Member for `status`, Reviewer for
       // an Anchor only; Req 20.5, 28.5).
       op: ({ body }: { body: PatchFeedbackInput }) => operationForPatch(body),
+      rateLimit: true,
       params: FeedbackParams,
       body: PatchFeedbackInput,
       resource: (params) => ({ kind: "feedback", id: params.feedbackId }),

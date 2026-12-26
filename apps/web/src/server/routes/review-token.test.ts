@@ -3,6 +3,7 @@ import { ReviewTokenResponseSchema } from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
 import type { MembershipRow } from "../guard";
 import type { RouteDeps } from "../http";
+import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { REVIEW_TOKEN_TTL_SECONDS, issueReviewToken, verifyReviewToken } from "../review-token";
 import { reviewTokenRoute } from "./review-token";
 
@@ -15,6 +16,7 @@ const now = new Date("2026-01-01T00:00:00Z");
 function route(opts: { member?: boolean; archived?: boolean; session?: boolean } = {}) {
   const { member = true, archived = false, session = true } = opts;
   const deps: Partial<RouteDeps> = {
+    rateLimit: unlimitedRateLimiter,
     now: () => now,
     appUrl: () => appUrl,
     reviewTokenSecret: () => secret,

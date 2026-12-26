@@ -15,6 +15,7 @@ export function reviewTokenRoute(deps: Partial<RouteDeps> = {}): RouteHandler {
   return defineRoute(
     {
       op: "reviewToken.create",
+      rateLimit: true,
       params: ProjectParams,
       handler: async ({ principal, params, now }) => {
         const issued = await issueReviewToken(principal.userId, params.projectId, now, {

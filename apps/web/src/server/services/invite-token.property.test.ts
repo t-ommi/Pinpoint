@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import { memoryInviteRepo } from "../../../test/helpers/invite-repo";
 import type { MemoryInviteRepo } from "../../../test/helpers/invite-repo";
 import type { RouteDeps } from "../http";
+import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { inviteRoutes } from "../routes/invites";
 import { INVITE_TOKEN_BYTES, generateInviteToken } from "./invites";
 import type { CreatedInviteDTO, InviteDTO } from "./invites";
@@ -84,6 +85,7 @@ function setup(now: Date, tokens: (string | null)[]) {
   repo.memberships.push({ projectId, userId: ownerId, role: "OWNER" });
   const queue = [...tokens];
   const deps: Partial<RouteDeps> = {
+    rateLimit: unlimitedRateLimiter,
     now: () => now,
     appUrl: () => appUrl,
     sessionUserId: async () => ownerId,

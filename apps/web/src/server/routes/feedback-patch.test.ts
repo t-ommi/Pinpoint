@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import type { MembershipRow } from "../guard";
 import type { RouteDeps } from "../http";
+import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { issueReviewToken } from "../review-token";
 import {
   applyReattach,
@@ -47,6 +48,7 @@ async function setup(role: MembershipRow["role"] = "MEMBER", options: { archived
     () => created,
   );
   const deps: Partial<RouteDeps> = {
+    rateLimit: unlimitedRateLimiter,
     now: () => now,
     appUrl: () => appUrl,
     reviewTokenSecret: () => secret,

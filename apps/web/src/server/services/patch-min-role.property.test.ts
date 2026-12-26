@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import { toDbRole, toDbStatus } from "../enum-map";
 import type { RouteDeps } from "../http";
+import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { issueReviewToken } from "../review-token";
 import { feedbackItemRoutes } from "../routes/feedback";
 import { createFeedback, minRoleForPatch, operationForPatch } from "./feedback";
@@ -104,6 +105,7 @@ describe("Property 36: PATCH minimum Role depends on the Status field", () => {
           const before = structuredClone(repo.feedback);
 
           const deps: Partial<RouteDeps> = {
+            rateLimit: unlimitedRateLimiter,
             now: () => now,
             appUrl: () => appUrl,
             reviewTokenSecret: () => secret,

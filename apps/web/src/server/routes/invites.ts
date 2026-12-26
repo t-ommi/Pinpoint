@@ -66,6 +66,7 @@ export function inviteRoutes(
   const create = defineRoute(
     {
       op: "invite.create",
+      rateLimit: true,
       params: ProjectParams,
       body: CreateInviteInput,
       handler: async ({ params, body, now }) => {
@@ -83,6 +84,7 @@ export function inviteRoutes(
   const revoke = defineRoute(
     {
       op: "invite.revoke",
+      rateLimit: true,
       params: InviteParams,
       resource: (params) => ({ kind: "invite", id: params.inviteId }),
       handler: async ({ params }) => {

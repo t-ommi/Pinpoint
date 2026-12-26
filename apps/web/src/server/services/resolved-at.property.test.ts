@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import { toDbStatus } from "../enum-map";
 import type { RouteDeps } from "../http";
+import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { issueReviewToken } from "../review-token";
 import { feedbackItemRoutes } from "../routes/feedback";
 import { applyStatusChange, createFeedback } from "./feedback";
@@ -106,6 +107,7 @@ describe("Property 35: resolvedAt is set exactly when Resolved", () => {
           () => start,
         );
         const deps: Partial<RouteDeps> = {
+          rateLimit: unlimitedRateLimiter,
           now: () => clock,
           appUrl: () => appUrl,
           reviewTokenSecret: () => secret,

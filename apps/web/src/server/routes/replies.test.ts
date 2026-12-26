@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { memoryReplyRepo } from "../../../test/helpers/reply-repo";
 import type { MembershipRow } from "../guard";
 import type { RouteDeps } from "../http";
+import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { issueReviewToken } from "../review-token";
 import { listReplies, orderThread } from "../services/replies";
 import { replyRoutes } from "./replies";
@@ -29,6 +30,7 @@ function setup(
     [otherUser]: "Olga Owner",
   });
   const deps: Partial<RouteDeps> = {
+    rateLimit: unlimitedRateLimiter,
     now: options.clock ?? (() => now),
     appUrl: () => appUrl,
     reviewTokenSecret: () => secret,

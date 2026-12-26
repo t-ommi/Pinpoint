@@ -13,6 +13,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { memoryReplyRepo } from "../../../test/helpers/reply-repo";
 import type { RouteDeps } from "../http";
+import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { issueReviewToken } from "../review-token";
 import { replyRoutes } from "../routes/replies";
 import { createReply } from "./replies";
@@ -84,6 +85,7 @@ describe("Property 10: Author always comes from the principal (Replies)", () => 
         async (who, body, author, other) => {
           const repo = memoryReplyRepo([feedbackId], { [who.userId]: who.name });
           const deps: Partial<RouteDeps> = {
+            rateLimit: unlimitedRateLimiter,
             now: () => now,
             appUrl: () => appUrl,
             reviewTokenSecret: () => secret,

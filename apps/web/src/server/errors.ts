@@ -18,9 +18,13 @@ export type ApiErrorCode =
   | "project_not_created"
   | "invite_invalid"
   | "last_owner"
+  | "rate_limited"
   | "internal";
 
 export class ApiError extends Error {
+  /** Extra response headers, such as `Retry-After`. */
+  readonly headers: Readonly<Record<string, string>> = {};
+
   constructor(
     readonly status: number,
     readonly code: ApiErrorCode,
@@ -136,6 +140,23 @@ export class InviteEmailMismatch extends ApiError {
 export class LastOwner extends ApiError {
   constructor() {
     super(409, "last_owner", "A project must keep at least one owner.");
+  }
+}
+
+/**
+ * More than 30 writes by one User in the rolling 60-second window (Req 31.4). `Retry-After` gives
+ * the whole seconds, 1 to 60, until the next write is allowed; nothing was saved.
+ */
+export class RateLimited extends ApiError {
+  override readonly headers: Readonly<Record<string, string>>;
+
+  constructor(readonly retryAfterSeconds: number) {
+    super(
+      429,
+      "rate_limited",
+      `Too many changes. Try again in ${retryAfterSeconds} second${retryAfterSeconds === 1 ? "" : "s"}.`,
+    );
+    this.headers = { "Retry-After": String(retryAfterSeconds) };
   }
 }
 

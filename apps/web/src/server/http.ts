@@ -12,7 +12,8 @@
 //   6. Referenced resource not in the path Project      -> 404 (fixed body)
 //   7. Role below the operation minimum                 -> 403
 //   8. Write on an archived Project                     -> 409
-//   9. Handler
+//   9. Rate-limited write over the User's limit         -> 429 + Retry-After
+//  10. Handler (for a rate-limited write, in the rate-limit transaction)
 //
 // Steps 5 to 8 are the Permission_Guard (`authorize` in guard.ts, ordered by `decideAccess`).
 // The credential comes from `selectCredential`: a cross-origin request is authenticated only by
@@ -22,8 +23,8 @@
 // Allowed Widget origins are echoed byte for byte in `Access-Control-Allow-Origin`, with
 // `Vary: Origin`, on every response after step 2, errors included, so the Widget can read them.
 // `*` and `Access-Control-Allow-Credentials` are never sent (Req 9.5). `definePreflight` gives
-// every Widget route its `OPTIONS` handler. The header rules live in cors.ts; rate limits are
-// added by tasks 13.x.
+// every Widget route its `OPTIONS` handler. The header rules live in cors.ts; the rate limit
+// lives in rate-limit.ts.
 import { randomUUID } from "node:crypto";
 import {
   PERMISSIONS,
@@ -45,6 +46,8 @@ import {
 } from "./cors";
 import type { CorsDecision, ProjectOrigins } from "./cors";
 import { getEnv } from "./env";
+import { prismaRateLimiter } from "./rate-limit";
+import type { WriteRateLimiter } from "./rate-limit";
 import {
   ApiError,
   NotFound,
@@ -90,7 +93,7 @@ export function toErrorResponse(err: unknown): Response {
   if (err instanceof ApiError) {
     const body: ErrorResponse = { error: { code: err.code, message: err.publicMessage } };
     if (err.fields !== undefined) body.error.fields = [...err.fields];
-    return json(body, { status: err.status });
+    return json(body, { status: err.status, headers: err.headers });
   }
   return json(INTERNAL, { status: 500 });
 }
@@ -260,6 +263,12 @@ export type RouteConfig<
    * after Membership and before the Role check (Req 6.7, 6.8). Needs `op`.
    */
   resource?: (params: Parsed<PS>) => ResourceRef | null;
+  /**
+   * Counts the request against the principal's write limit (Req 31.4): checked after the
+   * Permission_Guard, 429 with `Retry-After` when over, and the handler runs inside the
+   * rate-limit transaction. Needs authentication.
+   */
+  rateLimit?: boolean;
   params?: PS;
   query?: QS;
   body?: BS;
@@ -278,6 +287,8 @@ export type RouteDeps = {
   readResource: ResourceReader;
   /** User ID of an active Session (cookie plus Session row), or null. */
   sessionUserId: (req: Request) => Promise<string | null>;
+  /** Write limit for routes with `rateLimit: true`. */
+  rateLimit: WriteRateLimiter;
   logError: (requestId: string, err: unknown) => void;
 };
 
@@ -303,6 +314,7 @@ export const defaultRouteDeps: RouteDeps = {
     const { getCurrentUser } = await import("./auth");
     return (await getCurrentUser())?.id ?? null;
   },
+  rateLimit: prismaRateLimiter,
   // The full error and request ID go to the server log; the request body never does (Req 31.7).
   logError: (requestId, err) => console.error(`[api] request ${requestId} failed`, err),
 };
@@ -383,6 +395,9 @@ export function defineRoute<
   }
   if (config.resource !== undefined && config.op === undefined) {
     throw new Error("defineRoute: a resource check needs an operation");
+  }
+  if (config.rateLimit === true && !authRequired) {
+    throw new Error("defineRoute: a rate limit needs authentication");
   }
 
   return async (req, context) => {
@@ -482,7 +497,13 @@ export function defineRoute<
         principal,
         member,
       } as RouteContext<Parsed<PS>, Parsed<QS>, Parsed<BS>, Op, A>;
-      const res = await config.handler(ctx);
+      // 9 and 10. Rate limit (429), then the handler. A rate-limited handler runs in the
+      // rate-limit transaction, so a rejected or failed request writes nothing (Req 31.4, 31.8).
+      const run = async () => config.handler(ctx);
+      const res =
+        config.rateLimit === true && principal !== null
+          ? await d.rateLimit(principal.userId, now, run)
+          : await run();
       return finalizeResponse(res, requestId, widget, corsOrigin);
     } catch (err) {
       if (!(err instanceof ApiError)) d.logError(requestId, err);

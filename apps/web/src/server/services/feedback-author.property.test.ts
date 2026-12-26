@@ -14,6 +14,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import type { RouteDeps } from "../http";
+import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { issueReviewToken } from "../review-token";
 import { feedbackCollectionRoutes } from "../routes/feedback";
 import { createFeedback } from "./feedback";
@@ -110,6 +111,7 @@ describe("Property 10: Author always comes from the principal", () => {
         async (who, base, author, other) => {
           const repo = repoFor(who.userId, who.name);
           const deps: Partial<RouteDeps> = {
+            rateLimit: unlimitedRateLimiter,
             now: () => now,
             appUrl: () => appUrl,
             reviewTokenSecret: () => secret,

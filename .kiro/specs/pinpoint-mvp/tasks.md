@@ -156,7 +156,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Add a fixture test that lints a file containing each forbidden use and expects each violation reported with its line
     - _Requirements: 32.1, 32.2, 32.3_
 
-  - [~] 6.3 Write property test for the handle lifecycle
+  - [x] 6.3 Write property test for the handle lifecycle
     - **Property 20: Handle lifecycle is idempotent and destroy is complete**
     - **Validates: Requirements 32.5, 32.7, 32.8**
 

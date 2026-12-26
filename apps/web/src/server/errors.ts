@@ -14,6 +14,7 @@ export type ApiErrorCode =
   | "forbidden"
   | "project_archived"
   | "registration_failed"
+  | "project_not_created"
   | "internal";
 
 export class ApiError extends Error {
@@ -97,6 +98,13 @@ export class Forbidden extends ApiError {
 export class ProjectArchived extends ApiError {
   constructor() {
     super(409, "project_archived", "This project is archived.");
+  }
+}
+
+/** The Project and Owner Membership transaction failed; nothing was saved (Req 5.10). */
+export class ProjectNotCreated extends ApiError {
+  constructor() {
+    super(500, "project_not_created", "The project was not created. Please try again.");
   }
 }
 

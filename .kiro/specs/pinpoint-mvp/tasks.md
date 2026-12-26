@@ -114,7 +114,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `apps/web/src/server/enum-map.ts` as the only Prisma-to-shared enum mapping
     - _Requirements: 2.3, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 20.4, 22.10, 23.5_
 
-  - [~] 4.2 Implement environment loading and the database client
+  - [x] 4.2 Implement environment loading and the database client
     - `apps/web/src/server/env.ts` (`loadEnv` returning `Result`, logs names only, `process.exit(1)` on failure), called from `instrumentation.ts` and `next.config.ts`
     - `apps/web/src/server/db.ts` Prisma client singleton with the PostgreSQL driver adapter on `DATABASE_URL`
     - Add a check that every key read by `env.ts` is listed in `.env.example`
@@ -132,7 +132,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Foreign key and uniqueness rejections, `resolvedAt` and Invite Role CHECKs, `prisma migrate diff --exit-code` returns 0, seed run twice gives identical row counts
     - _Requirements: 3.3, 3.4, 3.5, 3.6, 3.11, 3.12, 3.13, 20.4, 23.5_
 
-- [ ] 5. Build the demo site
+- [x] 5. Build the demo site
   - [x] 5.1 Implement the Vite multi-page Demo_Site
     - `apps/demo`: `index.html` and `about.html` with nav bar, footer and the Widget_Snippet injected at build time from `VITE_PINPOINT_PROJECT_ID` and `VITE_PINPOINT_WIDGET_URL`; a visible notice naming a missing value and no snippet when either is absent
     - Hero CTA `a[data-review-id="hero-cta"]` with a click handler writing to `#click-log` and a `sessionStorage` flag; a form whose submit handler prevents reload and shows `#form-confirmation`
@@ -140,7 +140,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `apps/demo/vercel.json` with `Content-Security-Policy: frame-ancestors 'self' <APP_ORIGIN>` from environment configuration and no `X-Frame-Options`
     - _Requirements: 33.1, 33.2, 33.3, 33.4, 33.5, 33.6, 33.7, 33.8, 33.10, 2.6_
 
-  - [~] 5.2 Write unit tests for the Demo_Site
+  - [x] 5.2 Write unit tests for the Demo_Site
     - Snippet injection and missing-config notice, CTA click log, form confirmation, test switch on and off
     - _Requirements: 33.3, 33.4, 33.5, 33.6, 33.7, 33.8_
 
@@ -151,7 +151,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `ui-root.ts`: `<pinpoint-root>` host with closed shadow root, fixed `pointer-events: none` overlay, `isInsideUiRoot`; `dom.ts` with an `el()` helper that only sets `textContent`; `styles.ts` with a provisional stylesheet (replaced by design tokens in task 14.1)
     - _Requirements: 10.9, 11.3, 16.8, 18.10, 31.6, 32.1, 32.5, 32.6, 32.7, 32.8_
 
-  - [~] 6.2 Enforce annotation package boundaries in ESLint
+  - [x] 6.2 Enforce annotation package boundaries in ESLint
     - `no-restricted-globals`, `no-restricted-properties`, `no-restricted-syntax` (`innerHTML`, `outerHTML`, `insertAdjacentHTML`) and `no-restricted-imports` (`apps/*`) for `packages/annotation`
     - Add a fixture test that lints a file containing each forbidden use and expects each violation reported with its line
     - _Requirements: 32.1, 32.2, 32.3_
@@ -160,7 +160,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 20: Handle lifecycle is idempotent and destroy is complete**
     - **Validates: Requirements 32.5, 32.7, 32.8**
 
-  - [~] 6.4 Implement the ReviewModeController and Highlighter
+  - [x] 6.4 Implement the ReviewModeController and Highlighter
     - States `off`, `select`, `reattach(feedbackId)`; one capture-phase listener set held in one `AbortController`; `enable` while on is a no-op
     - Highlighter outline (2 px) updated in one `requestAnimationFrame` on pointer move, focus, scroll and resize; hidden for UiRoot targets and on pointer leave; Escape with no Composer turns Review_Mode off
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 12.4_
@@ -177,7 +177,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Escape behavior, events inside the UiRoot untouched, Enter on focused element, outline hidden for UiRoot targets and on pointer leave
     - _Requirements: 11.4, 11.6, 11.8, 12.2, 12.6_
 
-  - [~] 6.8 Implement the Anchor_Generator
+  - [x] 6.8 Implement the Anchor_Generator
     - `readVisibleText`, `computeTextExcerpt`, `ariaLabel` rule, pure `computeRelative`, `buildUniqueSelector` (stable-attribute candidates, then `nth-of-type` chain, `CSS.escape`, 1,024-character cap), `generateAnchor` with `parseAnchor(printAnchor(...))` validation and a `SelectorError` result
     - Build random document generators in `packages/annotation/test/arbitraries/dom.ts` (at most 40 elements, depth at most 6, unique, duplicated and generated-looking IDs, duplicated subtrees)
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9_

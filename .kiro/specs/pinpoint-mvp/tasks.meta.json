@@ -106,6 +106,18 @@
         "chatSessionId": "sess_16fce24d-91fe-48ce-aaa9-2f2440af5f3c",
         "timestamp": 1798309610105
       }
+    ],
+    "2.5 Implement the URL_Normalizer and origin helpers": [
+      {
+        "executionId": "394d35cf-d135-4b76-bf80-48030b20e394",
+        "chatSessionId": "sess_272dc1d9-a8bf-494b-a80b-25b44eb2a2a3",
+        "timestamp": 1798309690832
+      },
+      {
+        "executionId": "394d35cf-d135-4b76-bf80-48030b20e394",
+        "chatSessionId": "sess_272dc1d9-a8bf-494b-a80b-25b44eb2a2a3",
+        "timestamp": 1798310030761
+      }
     ]
   }
 }

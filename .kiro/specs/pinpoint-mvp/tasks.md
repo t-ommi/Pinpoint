@@ -45,7 +45,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 8: Permission matrix follows the Role order**
     - **Validates: Requirements 6.1, 6.2, 6.3, 6.11, 6.12**
 
-  - [ ] 2.5 Implement the URL_Normalizer and origin helpers
+  - [x] 2.5 Implement the URL_Normalizer and origin helpers
     - `url.ts`: `normalizePageUrl` (steps 1 to 8 of the design, including userinfo removal and raw-segment stable sort), `normalizeOrigin`, `originOf`, `isOriginAllowed`, typed `InvalidPageUrl` and `InvalidOrigin` errors
     - Build URL generators in `packages/shared/test/arbitraries/url.ts` (mixed-case scheme and host, default and custom ports, tracking and near-miss parameters, duplicate names, empty values, percent-encoding, fragments)
     - _Requirements: 5.2, 5.4, 5.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 9.2_

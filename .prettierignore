@@ -10,5 +10,6 @@ playwright-report
 test-results
 apps/web/public/widget.js
 prisma/migrations
+apps/web/src/generated
 ignore
 .kiro

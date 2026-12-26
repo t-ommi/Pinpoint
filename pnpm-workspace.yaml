@@ -6,6 +6,8 @@ packages:
   - packages/shared
 
 onlyBuiltDependencies:
+  - "@prisma/engines"
   - esbuild
+  - prisma
   - sharp
   - unrs-resolver

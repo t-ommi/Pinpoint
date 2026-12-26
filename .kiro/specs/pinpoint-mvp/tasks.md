@@ -107,7 +107,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 4. Create the database schema, migrations and seed
-  - [~] 4.1 Write the Prisma schema and initial migration
+  - [x] 4.1 Write the Prisma schema and initial migration
     - `prisma/schema.prisma` with User, Project, Membership, Page, Feedback, Reply, Invite, RateLimitHit and the Auth.js adapter models (UUID ids, `createdAt`, `updatedAt`), enums with `@map` labels matching the Glossary, unique and foreign key constraints from the design
     - `prisma.config.ts` pointing the CLI at `DIRECT_URL`
     - Initial migration plus hand-written SQL: Feedback `resolvedAt` CHECK, Anchor `version` CHECK, Invite `role <> 'Owner'` CHECK
@@ -133,7 +133,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - _Requirements: 3.3, 3.4, 3.5, 3.6, 3.11, 3.12, 3.13, 20.4, 23.5_
 
 - [ ] 5. Build the demo site
-  - [~] 5.1 Implement the Vite multi-page Demo_Site
+  - [x] 5.1 Implement the Vite multi-page Demo_Site
     - `apps/demo`: `index.html` and `about.html` with nav bar, footer and the Widget_Snippet injected at build time from `VITE_PINPOINT_PROJECT_ID` and `VITE_PINPOINT_WIDGET_URL`; a visible notice naming a missing value and no snippet when either is absent
     - Hero CTA `a[data-review-id="hero-cta"]` with a click handler writing to `#click-log` and a `sessionStorage` flag; a form whose submit handler prevents reload and shows `#form-confirmation`
     - `?pinpoint-test=remove-cta` switch that removes the CTA before first paint, and a `window.__demo.removeCta()` test hook
@@ -145,7 +145,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - _Requirements: 33.3, 33.4, 33.5, 33.6, 33.7, 33.8_
 
 - [ ] 6. Build the annotation package core
-  - [~] 6.1 Implement Host_Interfaces, initialization, UiRoot and the handle
+  - [x] 6.1 Implement Host_Interfaces, initialization, UiRoot and the handle
     - `packages/annotation/src/hosts.ts` with `AuthProvider`, `ApiClient`, `Storage`, `PanelHost`, `ApiResult`
     - `init.ts` with `initAnnotation` validating all arguments before touching the DOM (`AnnotationInitError` naming each missing one), returning `AnnotationHandle` with idempotent `enable`, `disable`, `destroy`, `setPageUrl`
     - `ui-root.ts`: `<pinpoint-root>` host with closed shadow root, fixed `pointer-events: none` overlay, `isInsideUiRoot`; `dom.ts` with an `el()` helper that only sets `textContent`; `styles.ts` with a provisional stylesheet (replaced by design tokens in task 14.1)

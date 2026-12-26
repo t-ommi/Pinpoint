@@ -11,6 +11,8 @@ build/
 *.tsbuildinfo
 next-env.d.ts
 
+# generated Prisma Client (`pnpm db:generate`, also runs on install)
+apps/web/src/generated/
 # tests
 coverage/
 playwright-report/

@@ -17,6 +17,7 @@ export default tseslint.config(
       "**/out/**",
       "**/next-env.d.ts",
       "apps/web/public/widget.js",
+      "apps/web/src/generated/**",
       "playwright-report/**",
       "test-results/**",
       "ignore/**",

@@ -1,0 +1,214 @@
+// Pinpoint database schema (Prisma ORM 7).
+//
+// Connection URLs are not set here. The Prisma CLI reads DIRECT_URL from prisma.config.ts
+// (Req 2.3), and the app runtime connects through the PostgreSQL driver adapter on
+// DATABASE_URL (Req 2.2).
+//
+// Hand-written CHECK constraints live in the migration SQL (Req 3.7, 20.4, 22.10). They are
+// invisible to Prisma, so they never show up as schema drift.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../apps/web/src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Database labels match the Glossary exactly (Req 3.9). Map Prisma keys to shared values only
+// through apps/web/src/server/enum-map.ts.
+enum Role {
+  OWNER    @map("Owner")
+  MEMBER   @map("Member")
+  REVIEWER @map("Reviewer")
+}
+
+enum Status {
+  OPEN        @map("Open")
+  IN_PROGRESS @map("In progress")
+  RESOLVED    @map("Resolved")
+}
+
+enum Category {
+  BUG           @map("Bug")
+  DESIGN        @map("Design")
+  SUGGESTION    @map("Suggestion")
+  ACCESSIBILITY @map("Accessibility")
+  CONTENT       @map("Content")
+  OTHER         @map("Other")
+}
+
+model User {
+  id            String       @id @default(uuid()) @db.Uuid
+  name          String       @db.VarChar(100)
+  /// Normalized with normalizeEmail before every write and lookup.
+  email         String       @unique @db.VarChar(254)
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @default(now()) @updatedAt
+  accounts      Account[]
+  sessions      Session[]
+  memberships   Membership[]
+  ownedProjects Project[]    @relation("ProjectOwner")
+  feedback      Feedback[]
+  replies       Reply[]
+}
+
+model Project {
+  id             String       @id @default(uuid()) @db.Uuid
+  ownerId        String       @db.Uuid
+  owner          User         @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  name           String       @db.VarChar(100)
+  baseUrl        String       @db.VarChar(2048)
+  allowedOrigins String[]
+  archivedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  memberships    Membership[]
+  pages          Page[]
+  invites        Invite[]
+
+  @@index([ownerId])
+}
+
+model Membership {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @db.Uuid
+  userId    String   @db.Uuid
+  role      Role
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+model Page {
+  id           String     @id @default(uuid()) @db.Uuid
+  projectId    String     @db.Uuid
+  canonicalUrl String     @db.VarChar(2048)
+  title        String?    @db.VarChar(300)
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  feedback     Feedback[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @default(now()) @updatedAt
+
+  @@unique([projectId, canonicalUrl])
+}
+
+model Feedback {
+  id         String    @id @default(uuid()) @db.Uuid
+  pageId     String    @db.Uuid
+  authorId   String    @db.Uuid
+  title      String    @db.VarChar(120)
+  body       String    @db.VarChar(5000)
+  category   Category
+  status     Status    @default(OPEN)
+  /// Anchor v1, validated by the Anchor_Parser. A CHECK requires an integer `version`.
+  anchor     Json
+  /// Non-null exactly when status is Resolved (CHECK in migration).
+  resolvedAt DateTime?
+  page       Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  author     User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  replies    Reply[]
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @default(now()) @updatedAt
+
+  @@index([pageId, createdAt])
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+  @@index([authorId])
+}
+
+model Reply {
+  id         String   @id @default(uuid()) @db.Uuid
+  feedbackId String   @db.Uuid
+  authorId   String   @db.Uuid
+  body       String   @db.VarChar(5000)
+  feedback   Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([feedbackId, createdAt, id])
+  @@index([authorId])
+}
+
+model Invite {
+  id           String    @id @default(uuid()) @db.Uuid
+  projectId    String    @db.Uuid
+  /// Normalized with normalizeEmail.
+  invitedEmail String    @db.VarChar(254)
+  /// Member or Reviewer only. Enforced by the API and by a CHECK in migration.
+  role         Role
+  /// Hex SHA-256 of the Invite token. The plaintext token is never stored (Req 3.10).
+  tokenHash    String    @unique @db.Char(64)
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  project      Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now()) @updatedAt
+
+  @@index([projectId])
+}
+
+model RateLimitHit {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+// Auth.js Prisma adapter models (@auth/prisma-adapter 2.x) with UUID ids, createdAt and
+// updatedAt added. Compound uniques keep the adapter's `provider_providerAccountId` and
+// `identifier_token` lookups working.
+model Account {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @db.Uuid
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?  @db.Text
+  access_token      String?  @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?  @db.Text
+  session_state     String?
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @default(now()) @updatedAt
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(uuid()) @db.Uuid
+  /// Holds the JWT `sid` claim; the row is the revocation record for a sign-in.
+  sessionToken String   @unique
+  userId       String   @db.Uuid
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  id         String   @id @default(uuid()) @db.Uuid
+  identifier String
+  token      String
+  expires    DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@unique([identifier, token])
+}

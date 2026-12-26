@@ -1,6 +1,7 @@
 // Unit tests for `PATCH /api/projects/:projectId/feedback/:feedbackId` and its pure helpers
 // (Req 20.1 to 20.5, 20.7, 20.8, 28.5, 28.8). Requests run through the real `defineRoute`
 // pipeline with a real Review_Token; Memberships and Feedback come from in-memory stores.
+import { STATUSES } from "@pinpoint/shared";
 import type { Anchor } from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
 import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
@@ -37,6 +38,7 @@ const anchor: Anchor = {
   viewportHeight: 800,
 };
 const newAnchor: Anchor = { ...anchor, selector: "main > a.signup", relativeX: 0.1 };
+const IN_PROGRESS = STATUSES[1];
 
 async function setup(role: MembershipRow["role"] = "MEMBER", options: { archived?: boolean } = {}) {
   const repo = memoryFeedbackRepo(
@@ -104,9 +106,9 @@ describe("PATCH feedback: Status changes", () => {
     });
     expect(repo.updates[0]?.expectedStatus).toBe("OPEN");
 
-    const reopened = await patch(routes.PATCH, feedback.id, { status: "In progress" });
+    const reopened = await patch(routes.PATCH, feedback.id, { status: IN_PROGRESS });
     expect(reopened.status).toBe(200);
-    expect(await reopened.json()).toMatchObject({ status: "In progress", resolvedAt: null });
+    expect(await reopened.json()).toMatchObject({ status: IN_PROGRESS, resolvedAt: null });
     expect(repo.feedback[0]).toMatchObject({ status: "IN_PROGRESS", resolvedAt: null });
   });
 
@@ -236,8 +238,8 @@ describe("PATCH feedback pure helpers", () => {
     const resolved = { status: "Resolved" as const, resolvedAt: created };
     expect(applyStatusChange(resolved, "Resolved", t)).toBe(resolved);
     expect(applyStatusChange(resolved, "Open", t)).toEqual({ status: "Open", resolvedAt: null });
-    expect(applyStatusChange(open, "In progress", t)).toEqual({
-      status: "In progress",
+    expect(applyStatusChange(open, IN_PROGRESS, t)).toEqual({
+      status: IN_PROGRESS,
       resolvedAt: null,
     });
   });

@@ -8,7 +8,7 @@
 //
 // Replies do not exist yet (task 12.4), so this covers Feedback only. The route half runs the
 // real `defineRoute` pipeline with a real Review_Token; Memberships and Feedback are in memory.
-import type { Anchor, Category, FeedbackDTO } from "@pinpoint/shared";
+import { CATEGORIES, type Anchor, type FeedbackDTO } from "@pinpoint/shared";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
@@ -37,8 +37,6 @@ const anchor: Anchor = {
   viewportHeight: 800,
 };
 
-const categories: Category[] = ["Bug", "Design", "Suggestion", "Accessibility", "Content", "Other"];
-
 /** Values a client might put in an author field: other User IDs, objects, junk. */
 const authorValue = fc.oneof(
   fc.uuid(),
@@ -60,7 +58,7 @@ const baseBody = fc.record({
   pageUrl: fc.constantFrom(`${site}/`, `${site}/pricing?utm_source=x#top`, `${site}/a/b`),
   title: fc.string({ minLength: 1, maxLength: 40 }).filter((s) => s.trim().length > 0),
   body: fc.string({ minLength: 1, maxLength: 80 }).filter((s) => s.trim().length > 0),
-  category: fc.constantFrom(...categories),
+  category: fc.constantFrom(...CATEGORIES),
 });
 
 const principal = fc.record({

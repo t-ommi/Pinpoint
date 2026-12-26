@@ -255,7 +255,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Fields and default Category, focus on open and return on close, payload with raw URL and trimmed values, success and every failure kind, moving to a new selection, generation failure
     - _Requirements: 13.9, 16.3, 16.4, 16.5, 16.6, 16.7, 16.9, 16.10_
 
-- [ ] 8. Ship widget.js with the first Feedback API slice
+- [x] 8. Ship widget.js with the first Feedback API slice
   - [x] 8.1 Implement the widget bootstrap and Host_Interface wiring
     - `apps/widget/src/main.ts`: find the script, pure `deriveApiOrigin`, read and trim `data-project-id`, `Symbol.for("pinpoint.widget")` instance guard, `sessionStorage` Storage with key `pinpoint:token:<projectId>` and in-memory fallback, `fetch` ApiClient (`credentials: "omit"`, Bearer header, `AbortSignal.timeout`, `ApiResult` mapping, 401 clears token), an AuthProvider that reads the stored token (popup sign-in added in task 10.10), the InPagePanel-less PanelHost stub, SPA navigation detection, launcher states, try/catch cleanup
     - esbuild IIFE build, `scripts/check-widget-size.ts` (150 KB gzip limit), copy to `apps/web/public/widget.js`
@@ -291,7 +291,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Serve `/widget.js` from `apps/web/public`, add the `widget` build to the web build, point the local Demo_Site env at the local `widget.js` and seeded Project, connect the Annotation_Package Composer and PinRenderer to the widget ApiClient
     - _Requirements: 10.6, 16.4, 16.5, 18.1, 33.5_
 
-  - [~] 8.9 Write the slice end-to-end test
+  - [x] 8.9 Write the slice end-to-end test
     - Playwright: with a dev Review_Token in `sessionStorage`, enable Review_Mode on the Demo_Site, click the hero CTA, submit Feedback, reload, and assert the Pin is inside the CTA rectangle
     - _Requirements: 34.3, 34.4_
 

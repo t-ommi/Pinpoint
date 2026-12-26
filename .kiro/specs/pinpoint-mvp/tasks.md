@@ -66,7 +66,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 14: Invalid page URLs give a typed error**
     - **Validates: Requirements 7.8, 7.10**
 
-  - [ ]* 2.10 Write property test for origin normalization and comparison
+  - [x] 2.10 Write property test for origin normalization and comparison
     - **Property 7: Origin normalization and comparison**
     - **Validates: Requirements 5.2, 5.4, 5.5, 7.9, 9.2**
 

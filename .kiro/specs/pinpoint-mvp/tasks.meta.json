@@ -19,6 +19,10 @@
     "2.9 Write property test for invalid page URLs": {
       "status": "passed",
       "lastRunTimestamp": 1798310829148
+    },
+    "2.10 Write property test for origin normalization and comparison": {
+      "status": "passed",
+      "lastRunTimestamp": 1798311086057
     }
   },
   "executionHistory": {
@@ -181,6 +185,18 @@
         "executionId": "76e029b9-9041-4e39-9a3f-b74d6fa3b392",
         "chatSessionId": "sess_ad1c0b60-6462-4e93-b934-7e7e9ed96b9d",
         "timestamp": 1798310856458
+      }
+    ],
+    "2.10 Write property test for origin normalization and comparison": [
+      {
+        "executionId": "f3879709-81d7-4145-a2e4-1d6747b75dc2",
+        "chatSessionId": "sess_cef99352-4b93-4ae7-811c-0f851d3c80f3",
+        "timestamp": 1798310954796
+      },
+      {
+        "executionId": "f3879709-81d7-4145-a2e4-1d6747b75dc2",
+        "chatSessionId": "sess_cef99352-4b93-4ae7-811c-0f851d3c80f3",
+        "timestamp": 1798311098105
       }
     ]
   }

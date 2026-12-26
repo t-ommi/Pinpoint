@@ -28,7 +28,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Fixture files with a hard-coded domain and a duplicated Status list must make the scripts exit non-zero and name the file and line
     - _Requirements: 1.5, 1.6, 2.6, 32.4_
 
-- [ ] 2. Build the shared package contracts
+- [x] 2. Build the shared package contracts
   - [x] 2.1 Implement enums, Result type, text and email helpers
     - `packages/shared/src/enums.ts` with `ROLES`, `STATUSES`, `CATEGORIES`, Zod enums and types; `result.ts`; `text.ts` (`collapseWhitespace`, `trimmedLength`); `email.ts` (`normalizeEmail`, `EmailSchema`: at most 254 characters, exactly one `@`, non-empty parts)
     - _Requirements: 3.9, 4.1, 4.8, 13.4, 22.1, 32.4_
@@ -87,11 +87,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `api-schemas.ts`: `RegisterInput`, `CreateProjectInput`, `UpdateProjectInput`, `CreateFeedbackInput` (ignored `authorId`/`author` keys), `PatchFeedbackInput`, `CreateReplyInput`, `FeedbackListQuery` (single-occurrence check), `CreateInviteInput`, `ChangeRoleInput`, `ComposerInputSchema`; `FeedbackDTO`, `ReplyDTO`, `ListResponse`, `ErrorResponse`; a `fieldErrors()` helper that returns invalid field names
     - _Requirements: 4.1, 4.10, 5.1, 5.3, 5.4, 5.5, 6.9, 16.2, 17.6, 19.2, 19.3, 20.7, 21.4, 22.10, 23.6, 31.1_
 
-  - [~] 2.15 Write property test for bounded text inputs
+  - [x] 2.15 Write property test for bounded text inputs
     - **Property 3: Bounded text inputs are accepted exactly within their limits**
     - **Validates: Requirements 4.1, 4.9, 4.10, 4.11, 5.1, 5.3, 16.2, 16.9, 19.2, 19.3**
 
-  - [~] 2.16 Write property test for invalid field reporting
+  - [x] 2.16 Write property test for invalid field reporting
     - **Property 4: Invalid request fields are reported by name**
     - **Validates: Requirements 17.6, 20.7, 21.4, 22.10, 23.6, 31.1, 31.2**
 

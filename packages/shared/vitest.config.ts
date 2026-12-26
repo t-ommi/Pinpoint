@@ -4,5 +4,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "test/**/*.test.ts"],
+    // Property tests run at least 100 cases, and `pnpm test` runs several workspaces' worker
+    // pools at once. The 5 s default times out under that contention.
+    testTimeout: 30000,
   },
 });

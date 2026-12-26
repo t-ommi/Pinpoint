@@ -1,8 +1,9 @@
 // Unit tests for build-time Widget_Snippet injection (Req 33.5, 33.6).
-// HTML files are read relative to the working directory (apps/demo), because import.meta.url
-// is not a file: URL under jsdom.
-import { readFileSync } from "node:fs";
+// The page HTML comes in through Vite `?raw` imports, so the tests need neither a Node builtin
+// in the jsdom environment nor a particular working directory.
 import { describe, expect, it } from "vitest";
+import ABOUT_HTML from "../about.html?raw";
+import INDEX_HTML from "../index.html?raw";
 import {
   CONFIG_NOTICE_ID,
   PROJECT_ID_VAR,
@@ -14,8 +15,9 @@ import {
   resolveWidgetConfig,
 } from "./widget-config";
 
-const PAGES = ["index.html", "about.html"] as const;
-const readPage = (name: string) => readFileSync(name, "utf8");
+const PAGE_HTML = { "index.html": INDEX_HTML, "about.html": ABOUT_HTML } as const;
+const PAGES = Object.keys(PAGE_HTML) as (keyof typeof PAGE_HTML)[];
+const readPage = (name: keyof typeof PAGE_HTML) => PAGE_HTML[name];
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html");
 
 const PROJECT_ID = "proj_123";

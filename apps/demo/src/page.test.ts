@@ -1,8 +1,8 @@
 // Unit tests for Demo_Site page behavior (Req 33.3, 33.4, 33.7, 33.8).
-// HTML files are read relative to the working directory (apps/demo), because import.meta.url
-// is not a file: URL under jsdom.
-import { readFileSync } from "node:fs";
+// The page HTML comes in through Vite `?raw` imports, so the tests need neither a Node builtin
+// in the jsdom environment nor a particular working directory.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import INDEX_HTML from "../index.html?raw";
 import {
   CLICK_LOG_ID,
   CTA_CLICK_FLAG,
@@ -22,7 +22,6 @@ import {
   showStoredCtaClick,
 } from "./page";
 
-const INDEX_HTML = readFileSync("index.html", "utf8");
 const SWITCH_ON = `?${TEST_SWITCH_PARAM}=${REMOVE_CTA_VALUE}`;
 
 /** Loads index.html into the jsdom document. Inline scripts are not run by innerHTML. */

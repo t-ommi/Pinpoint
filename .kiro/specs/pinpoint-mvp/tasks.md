@@ -295,7 +295,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Playwright: with a dev Review_Token in `sessionStorage`, enable Review_Mode on the Demo_Site, click the hero CTA, submit Feedback, reload, and assert the Pin is inside the CTA rectangle
     - _Requirements: 34.3, 34.4_
 
-- [~] 9. Checkpoint - Ensure all tests pass
+- [x] 9. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 10. Add authentication, the full Permission_Guard, projects, review tokens and CORS

@@ -8,7 +8,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
 
 ## Tasks
 
-- [ ] 1. Set up the monorepo and tooling
+- [x] 1. Set up the monorepo and tooling
   - [x] 1.1 Scaffold the pnpm workspace and root tooling
     - Create `pnpm-workspace.yaml` registering `apps/web`, `apps/demo`, `apps/widget`, `packages/annotation`, `packages/shared`; create the root `prisma/` directory and the `e2e/` directory
     - Create minimal `package.json` per workspace, `tsconfig.base.json` with `strict: true` extended by every workspace, `eslint.config.mjs` (flat config covering all workspaces), `.prettierrc` and `.prettierignore`
@@ -18,7 +18,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Create `.env.example` with placeholder values for `APP_URL`, `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `DEMO_URL`, `VITE_PINPOINT_PROJECT_ID`, `VITE_PINPOINT_WIDGET_URL`
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8_
 
-  - [ ] 1.2 Add repository static check scripts
+  - [x] 1.2 Add repository static check scripts
     - `scripts/check-no-domains.ts`: fail with file and line when `pinpoint.t-cheung.com` or `pinpoint-demo.vercel.app` appears in source files (excluding env files, deployment config and test fixtures)
     - `scripts/check-no-duplicates.ts`: fail when `"In progress"`, `"Accessibility"` or a URL normalization function is declared outside `packages/shared` and generated Prisma code
     - Wire both into the root `lint` script

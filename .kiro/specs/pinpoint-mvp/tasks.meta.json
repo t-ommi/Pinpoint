@@ -22,6 +22,25 @@
         "chatSessionId": "sess_5f8af313-039b-4d99-9976-87b0f71baf8d",
         "timestamp": 1798308222525
       }
+    ],
+    "1.2 Add repository static check scripts": [
+      {
+        "executionId": "5d2a3658-4b38-4020-97a7-cf6b76e82387",
+        "chatSessionId": "sess_dfbe5c83-7351-4997-b216-e3112713e563",
+        "timestamp": 1798308310945
+      },
+      {
+        "executionId": "5d2a3658-4b38-4020-97a7-cf6b76e82387",
+        "chatSessionId": "sess_dfbe5c83-7351-4997-b216-e3112713e563",
+        "timestamp": 1798308577907
+      }
+    ],
+    "1. Set up the monorepo and tooling": [
+      {
+        "executionId": "5d2a3658-4b38-4020-97a7-cf6b76e82387",
+        "chatSessionId": "sess_dfbe5c83-7351-4997-b216-e3112713e563",
+        "timestamp": 1798308578016
+      }
     ]
   }
 }

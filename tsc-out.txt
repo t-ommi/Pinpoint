@@ -1,0 +1,5 @@
+TSC=0  
+ESLINT=0  
+Checking formatting...
+All matched files use Prettier code style!
+PRETTIER=0  

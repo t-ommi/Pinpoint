@@ -4,7 +4,8 @@
   "type": "module",
   "packageManager": "pnpm@10.34.10",
   "scripts": {
-    "lint": "pnpm -r --if-present run lint",
+    "lint": "pnpm run lint:repo && pnpm -r --if-present run lint",
+    "lint:repo": "tsx scripts/check-no-domains.ts && tsx scripts/check-no-duplicates.ts",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "format": "prettier --write .",
@@ -20,6 +21,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.1",
     "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.77.0"
   }

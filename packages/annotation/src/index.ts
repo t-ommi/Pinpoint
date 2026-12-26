@@ -27,6 +27,7 @@ export {
   type InPagePanel,
   type InPagePanelOptions,
 } from "./in-page-panel";
+export { REATTACH_TIMEOUT_MS } from "./reattach";
 export {
   AnnotationInitError,
   initAnnotation,

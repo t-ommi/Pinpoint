@@ -9,7 +9,13 @@
 // If no valid handshake arrives within 10 seconds of setting the iframe `src`, a fallback
 // message offers to open the site in a new tab, where the Widget uses its In_Page_Panel. A
 // handshake that arrives later removes the message again (Req 27.7).
-import type { FeedbackDTO, ListResponse, ReplyDTO, Role } from "@pinpoint/shared";
+import {
+  can,
+  type FeedbackDTO,
+  type ListResponse,
+  type ReplyDTO,
+  type Role,
+} from "@pinpoint/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ThreadView } from "@/components/feedback/thread-view";
@@ -84,6 +90,8 @@ export function ReviewWorkspace({
   const [fallbackVisible, setFallbackVisible] = useState(false);
   const [bridgeError, setBridgeError] = useState<string | null>(null);
   const [reviewMode, setReviewMode] = useState(false);
+  // The Feedback the Widget is reattaching, from `reviewMode.changed` (Req 28.3).
+  const [reattachingId, setReattachingId] = useState<string | null>(null);
   const [widgetState, setWidgetState] = useState<WidgetFeedbackState | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(initialThreadId);
   const [preset, setPreset] = useState<ViewportPresetId>("full");
@@ -125,6 +133,7 @@ export function ReviewWorkspace({
     setCurrentUrl(canonical);
     setSelectedId(null);
     setWidgetState(null);
+    setReattachingId(null);
     pendingSelect.current = null;
   };
 
@@ -140,6 +149,7 @@ export function ReviewWorkspace({
         setConnected(false);
         // A new document starts with Review_Mode off.
         setReviewMode(false);
+        setReattachingId(null);
         changePage(pageUrl);
       },
       onConnected: () => setConnected(true),
@@ -155,7 +165,10 @@ export function ReviewWorkspace({
         }
       },
       onPinActivated: (feedbackId) => setSelectedId(feedbackId),
-      onReviewModeChanged: ({ on }) => setReviewMode(on),
+      onReviewModeChanged: ({ on, reattachFeedbackId }) => {
+        setReviewMode(on);
+        setReattachingId(on ? (reattachFeedbackId ?? null) : null);
+      },
       onFeedbackCreated: () => void loadList(currentUrl),
       onFeedbackReattached: () => void loadList(currentUrl),
     };
@@ -201,6 +214,7 @@ export function ReviewWorkspace({
   const reloadFrame = () => {
     setConnected(false);
     setReviewMode(false);
+    setReattachingId(null);
     setBridgeError(null);
     setFallbackVisible(false);
     setFrameKey((key) => key + 1);
@@ -215,7 +229,20 @@ export function ReviewWorkspace({
   const toggleReviewMode = () => {
     const next = !reviewMode;
     setReviewMode(next);
+    if (!next) setReattachingId(null);
     controllerRef.current?.setReviewMode(next);
+  };
+
+  /** Asks the Widget to enter reattach mode; it confirms with `reviewMode.changed` (Req 28.3). */
+  const startReattach = (feedbackId: string) => {
+    controllerRef.current?.startReattach(feedbackId);
+  };
+
+  /** Leaves reattach mode without a request, like Escape in the site (Req 28.6). */
+  const cancelReattach = () => {
+    setReviewMode(false);
+    setReattachingId(null);
+    controllerRef.current?.setReviewMode(false);
   };
 
   const selectThread = (feedbackId: string) => {
@@ -236,6 +263,10 @@ export function ReviewWorkspace({
   const loaded = list !== null && list.url === currentUrl ? list : null;
   const failed = listError !== null && listError.url === currentUrl ? listError : null;
   const entries = loaded === null ? [] : buildSidebarEntries(loaded.items, widgetState);
+  const reattaching =
+    reattachingId === null ? null : (entries.find((e) => e.feedback.id === reattachingId) ?? null);
+  // Reattach needs the Widget on this Page; Reviewers and up may reattach (Req 28.3, 28.5).
+  const canReattach = connected && can(role, "feedback.reattach");
   const width = VIEWPORT_PRESETS.find((p) => p.id === preset)?.width ?? null;
   const openUrl = fallbackUrl(currentUrl, baseUrl);
 
@@ -319,6 +350,21 @@ export function ReviewWorkspace({
           <h2 id="sidebar-heading" className="text-lg font-semibold">
             Feedback on this page
           </h2>
+          {reattaching === null ? null : (
+            <div
+              role="status"
+              data-testid="reattach-indicator"
+              className="flex flex-col items-start gap-2 rounded-lg border border-primary p-3"
+            >
+              <p className="break-words text-sm">
+                Reattaching “{reattaching.feedback.title}”. Select the element for this Feedback in
+                the site, or press Escape in the site to cancel.
+              </p>
+              <Button type="button" size="sm" variant="outline" onClick={cancelReattach}>
+                Cancel reattach
+              </Button>
+            </div>
+          )}
           {failed !== null ? (
             <ErrorState
               message={`The Feedback could not be loaded. ${failed.message}`}
@@ -351,6 +397,12 @@ export function ReviewWorkspace({
                   entry={entry}
                   selected={entry.feedback.id === selectedId}
                   onSelect={() => selectThread(entry.feedback.id)}
+                  onReattach={
+                    canReattach && entry.located === false
+                      ? () => startReattach(entry.feedback.id)
+                      : undefined
+                  }
+                  reattaching={entry.feedback.id === reattachingId}
                   itemRef={(node) => {
                     if (node === null) entryRefs.current.delete(entry.feedback.id);
                     else entryRefs.current.set(entry.feedback.id, node);
@@ -380,12 +432,18 @@ function SidebarItem({
   entry,
   selected,
   onSelect,
+  onReattach,
+  reattaching = false,
   itemRef,
   children,
 }: {
   entry: SidebarEntry;
   selected: boolean;
   onSelect: () => void;
+  /** Present when the User may reattach this Unlocated_Feedback (Req 28.3). */
+  onReattach?: () => void;
+  /** True while the Widget is in reattach mode for this Feedback. */
+  reattaching?: boolean;
   itemRef: (node: HTMLLIElement | null) => void;
   children: ReactNode;
 }) {
@@ -418,6 +476,19 @@ function SidebarItem({
           {located === false ? <Badge variant="outline">Unlocated</Badge> : null}
         </span>
       </button>
+      {onReattach === undefined ? null : (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="self-start"
+          disabled={reattaching}
+          aria-label={`Reattach “${feedback.title}” to an element`}
+          onClick={onReattach}
+        >
+          {reattaching ? "Reattaching…" : "Reattach"}
+        </Button>
+      )}
       {children}
     </li>
   );

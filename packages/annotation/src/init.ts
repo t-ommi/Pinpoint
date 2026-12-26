@@ -10,6 +10,7 @@ import { mountInPagePanel } from "./in-page-panel";
 import { createNotice, SELECTION_ERROR_MESSAGE } from "./notice";
 import { createPinRenderer } from "./pin-renderer";
 import { createPositionLoop } from "./position-loop";
+import { createReattachFlow } from "./reattach";
 import { createResolveWatcher } from "./resolve-watcher";
 import { SELECTION_CLASS } from "./styles";
 import { createReviewModeController, type ReviewModeHooks } from "./review-mode";
@@ -85,6 +86,11 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
   // A selection opens or moves the Composer; a failed Anchor shows an error and keeps it closed
   // with Review_Mode on (Req 13.9, 16.1, 16.10).
   const onSelect: SelectHandler = (target, clientX, clientY) => {
+    // In reattach mode the selection sends only a new Anchor, without the Composer (Req 28.4).
+    if (reviewMode.state.kind === "reattach") {
+      reattach.select(target, clientX, clientY);
+      return;
+    }
     if (reviewMode.state.kind !== "select") return;
     const anchor = generateAnchor(target, clientX, clientY, { isExcluded });
     if (!anchor.ok) {
@@ -103,16 +109,21 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     closeComposer: () => composer.close(),
   };
   // Every on/off transition, including Escape inside the page, is reported to the PanelHost so
-  // the integration's own controls stay in sync. `select` and `reattach` both count as on.
-  let reportedOn = false;
+  // the integration's own controls stay in sync. `select` and `reattach` both count as on; the
+  // reattach target is reported too (Req 28.3).
+  let reported = "off";
   const reviewMode = createReviewModeController({
     ui,
     hooks: reviewHooks,
     onChange: (state) => {
-      const on = state.kind !== "off";
-      if (on === reportedOn) return;
-      reportedOn = on;
-      (opts.panel as PanelHost).notifyReviewMode(on);
+      // Transitions only happen after setup, so the flow below exists by then.
+      reattach.sync();
+      const key = state.kind === "reattach" ? `reattach:${state.feedbackId}` : state.kind;
+      if (key === reported) return;
+      reported = key;
+      const panelHost = opts.panel as PanelHost;
+      if (state.kind === "reattach") panelHost.notifyReviewMode(true, state.feedbackId);
+      else panelHost.notifyReviewMode(state.kind === "select");
     },
   });
   const isExcluded = (node: Node) => isInsideUiRoot(ui, node);
@@ -162,7 +173,23 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     pins.setActive(feedbackId);
   };
   const unsubscribeThreadSelected = panel.onThreadSelected(selectThread);
-  // Reattach requests (`panel.onReattachRequested`) are wired with the reattach flow.
+  // Reattach from the workspace sidebar (`reattach.start`) or the In_Page_Panel (Req 28.3).
+  const reattach = createReattachFlow({
+    ui,
+    api: opts.api as ApiClient,
+    panel,
+    store,
+    reviewMode,
+    notice,
+    isExcluded,
+    beforeStart: () => {
+      composer.close();
+      clearSelection();
+    },
+  });
+  const unsubscribeReattach = panel.onReattachRequested((id) => {
+    if (!destroyed) reattach.start(id);
+  });
   const unsubscribeStore = store.subscribe(() => {
     const items = store.items();
     pins.render(items);
@@ -207,6 +234,8 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
       watcher.destroy();
       unsubscribeStore();
       unsubscribeThreadSelected();
+      unsubscribeReattach();
+      reattach.destroy();
       unmountPanel?.();
       selectionLoop.destroy();
       selection.destroy();
@@ -217,7 +246,8 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     },
     setPageUrl(rawUrl: string) {
       if (destroyed) return;
-      store.setPageUrl(rawUrl);
+      // The Feedback being reattached belongs to the previous Page.
+      if (store.setPageUrl(rawUrl) && reviewMode.state.kind === "reattach") reviewMode.disable();
     },
   };
   return handle;

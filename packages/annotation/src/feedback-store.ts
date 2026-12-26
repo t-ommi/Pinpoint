@@ -100,6 +100,12 @@ export interface FeedbackStore<T> {
    * keeps its Anchor, target and Pin number. Returns true when it was replaced.
    */
   update(feedback: FeedbackDTO): boolean;
+  /**
+   * Applies a confirmed reattach (Req 28.7): replaces the Feedback data and its Anchor with the
+   * returned ones and resolves the new Anchor. The Pin number stays the one defined by creation
+   * order. Returns true when the Feedback was in the store.
+   */
+  reattach(feedback: FeedbackDTO): boolean;
   /** Called after every state change (clear, load, add, error, reresolve, reload, update). */
   subscribe(cb: () => void): Unsubscribe;
   /** Drops all state and listeners; ignores responses still in flight. Idempotent. */
@@ -240,6 +246,19 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
       const index = entries.findIndex((e) => e.feedback.id === feedback.id);
       if (index < 0) return false;
       entries = entries.map((e, i) => (i === index ? { ...e, feedback } : e));
+      notify();
+      return true;
+    },
+    reattach(feedback) {
+      if (destroyed) return false;
+      const index = entries.findIndex((e) => e.feedback.id === feedback.id);
+      if (index < 0) return false;
+      const entry = toEntry(feedback);
+      entries = entries.map((e, i) => (i === index ? entry : e));
+      const next = new Map(located);
+      if (entry.target === null) next.delete(feedback.id);
+      else next.set(feedback.id, entry.target);
+      located = next;
       notify();
       return true;
     },

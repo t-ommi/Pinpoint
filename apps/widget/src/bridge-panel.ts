@@ -168,8 +168,11 @@ function createBridgePanel(options: ConnectBridgeOptions): BridgePanelHost {
     onThreadSelected: threadSelected.add,
     onReattachRequested: reattach.add,
     onReviewModeRequested: reviewMode.add,
-    notifyReviewMode(on) {
-      send("reviewMode.changed", { on });
+    notifyReviewMode(on, reattachFeedbackId) {
+      send(
+        "reviewMode.changed",
+        on && reattachFeedbackId !== undefined ? { on, reattachFeedbackId } : { on },
+      );
     },
     notifyFeedbackChanged(ev: FeedbackChangeEvent) {
       // Status changes and Replies happen in the workspace sidebar in bridge mode.

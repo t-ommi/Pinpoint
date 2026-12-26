@@ -76,6 +76,7 @@ export interface PanelHost {
   onThreadSelected(cb: (feedbackId: string) => void): Unsubscribe;
   onReattachRequested(cb: (feedbackId: string) => void): Unsubscribe;
   onReviewModeRequested(cb: (on: boolean) => void): Unsubscribe;
-  notifyReviewMode(on: boolean): void;
+  /** `reattachFeedbackId` is set while Review_Mode is in reattach mode for that Feedback. */
+  notifyReviewMode(on: boolean, reattachFeedbackId?: string): void;
   notifyFeedbackChanged(ev: FeedbackChangeEvent): void;
 }

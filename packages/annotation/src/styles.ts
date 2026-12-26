@@ -38,6 +38,8 @@ export const COMPOSER_ERROR_CLASS = "pp-composer-error";
 export const COMPOSER_STATUS_CLASS = "pp-composer-status";
 export const COMPOSER_ACTIONS_CLASS = "pp-composer-actions";
 export const NOTICE_CLASS = "pp-notice";
+/** Indicator shown while Review_Mode is in reattach mode (Req 28.3). */
+export const REATTACH_INDICATOR_CLASS = "pp-reattach-indicator";
 /** Pin of the thread selected in the panel (Req 25.4). */
 export const PIN_ACTIVE_CLASS = "pp-pin-active";
 /** Hidden from view, still read by assistive technology. */
@@ -217,6 +219,21 @@ ${PIN_STATUS_RULES}
 }
 .${NOTICE_CLASS}[data-tone="error"] { background: var(--pp-color-danger); color: var(--pp-color-danger-fg); }
 .${NOTICE_CLASS}[hidden] { display: none; }
+.${REATTACH_INDICATOR_CLASS} {
+  position: fixed;
+  left: 50%;
+  top: 16px;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  padding: 8px 12px;
+  border-radius: var(--pp-radius-sm);
+  background: var(--pp-color-surface);
+  color: var(--pp-color-text);
+  border: ${BORDER} var(--pp-color-border);
+  font-size: var(--pp-font-size-sm);
+  overflow-wrap: anywhere;
+}
+.${REATTACH_INDICATOR_CLASS}[hidden] { display: none; }
 .${PIN_CLASS}.${PIN_ACTIVE_CLASS} {
   outline: ${FOCUS_RING};
   outline-offset: var(--pp-focus-ring-offset);

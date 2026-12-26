@@ -1,6 +1,6 @@
 // Basic Review_Workspace helper behavior (Req 24.5, 25.1, 25.2, 25.6, 27.2). Bridge and
 // workspace tests are in task 14.14.
-import type { FeedbackDTO } from "@pinpoint/shared";
+import { STATUSES, type FeedbackDTO } from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
 import {
   VIEWPORT_PRESETS,
@@ -78,7 +78,7 @@ describe("buildSidebarEntries", () => {
 
 describe("toolbar and fallback helpers", () => {
   it("counts Open Feedback only", () => {
-    expect(countOpen([{ status: "Open" }, { status: "In progress" }, { status: "Open" }])).toBe(2);
+    expect(countOpen([{ status: "Open" }, { status: STATUSES[1] }, { status: "Open" }])).toBe(2);
     expect(countOpen([])).toBe(0);
   });
 

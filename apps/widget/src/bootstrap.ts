@@ -241,8 +241,8 @@ export function bootstrap(env: BootstrapEnv): WidgetInstance | null {
       bridge = bridgePanel;
       panel = {
         ...bridgePanel,
-        notifyReviewMode(on) {
-          bridgePanel.notifyReviewMode(on);
+        notifyReviewMode(on, reattachFeedbackId) {
+          bridgePanel.notifyReviewMode(on, reattachFeedbackId);
           launcher?.setReviewMode(on);
         },
       };

@@ -1,0 +1,11 @@
+packages:
+  - apps/web
+  - apps/demo
+  - apps/widget
+  - packages/annotation
+  - packages/shared
+
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - unrs-resolver

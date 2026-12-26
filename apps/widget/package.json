@@ -1,0 +1,22 @@
+{
+  "name": "@pinpoint/widget",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@pinpoint/annotation": "workspace:*",
+    "@pinpoint/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "fast-check": "^4.11.1",
+    "jsdom": "^26.1.0",
+    "typescript": "~6.0.3",
+    "vitest": "^3.2.7"
+  }
+}

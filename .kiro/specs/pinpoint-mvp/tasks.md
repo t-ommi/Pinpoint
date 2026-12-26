@@ -9,7 +9,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
 ## Tasks
 
 - [ ] 1. Set up the monorepo and tooling
-  - [ ] 1.1 Scaffold the pnpm workspace and root tooling
+  - [x] 1.1 Scaffold the pnpm workspace and root tooling
     - Create `pnpm-workspace.yaml` registering `apps/web`, `apps/demo`, `apps/widget`, `packages/annotation`, `packages/shared`; create the root `prisma/` directory and the `e2e/` directory
     - Create minimal `package.json` per workspace, `tsconfig.base.json` with `strict: true` extended by every workspace, `eslint.config.mjs` (flat config covering all workspaces), `.prettierrc` and `.prettierignore`
     - Add root scripts: `lint`, `typecheck`, `test` (all `pnpm -r --if-present run <task>`), `format:check` (`prettier --check .`), `test:e2e` (Playwright, Chromium project only)

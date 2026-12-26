@@ -1,0 +1,27 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Scaffold the pnpm workspace and root tooling": [
+      {
+        "executionId": "88d9ee3c-20ac-40c2-ad07-4d7d1889ced8",
+        "chatSessionId": "sess_5f8af313-039b-4d99-9976-87b0f71baf8d",
+        "timestamp": 1798306742440
+      },
+      {
+        "executionId": "88d9ee3c-20ac-40c2-ad07-4d7d1889ced8",
+        "chatSessionId": "sess_5f8af313-039b-4d99-9976-87b0f71baf8d",
+        "timestamp": 1798307992427
+      },
+      {
+        "executionId": "3ff9e4b7-e5a3-48e3-b515-35541a9151b7",
+        "chatSessionId": "sess_5f8af313-039b-4d99-9976-87b0f71baf8d",
+        "timestamp": 1798308182695
+      },
+      {
+        "executionId": "3ff9e4b7-e5a3-48e3-b515-35541a9151b7",
+        "chatSessionId": "sess_5f8af313-039b-4d99-9976-87b0f71baf8d",
+        "timestamp": 1798308222525
+      }
+    ]
+  }
+}

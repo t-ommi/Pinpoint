@@ -210,7 +210,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 29: The resolver never guesses**
     - **Validates: Requirements 15.2, 15.3, 15.5**
 
-- [ ] 7. Build Pins, the feedback store, the watcher and the Composer
+- [x] 7. Build Pins, the feedback store, the watcher and the Composer
   - [x] 7.1 Implement the FeedbackStore and Pin numbering
     - Current Canonical_URL, Feedback list, `located` map; `setPageUrl` fetches only on Canonical_URL change and clears previous Pins; stored Anchors through `parseAnchorValue` (invalid ones become unlocated); pure `assignPinNumbers` by `(createdAt, id)`
     - _Requirements: 7.11, 7.12, 14.9, 18.2_
@@ -239,7 +239,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `MutationObserver` on the document element ignoring UiRoot records, 250 ms leading and trailing throttle, retry unlocated Feedback, detect disconnected located elements and move them to unlocated with Pin removal
     - _Requirements: 15.9, 15.10, 18.4, 18.8_
 
-  - [~] 7.8 Write unit tests for the watcher and Pin semantics
+  - [x] 7.8 Write unit tests for the watcher and Pin semantics
     - Fake timers prove at most one pass per 250 ms and retries stop after resolution; Pin button semantics, `aria-label`, resolved style, activation keys, Status update in place
     - _Requirements: 15.9, 15.10, 18.4, 18.5, 18.6, 18.7, 18.9_
 
@@ -256,7 +256,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - _Requirements: 13.9, 16.3, 16.4, 16.5, 16.6, 16.7, 16.9, 16.10_
 
 - [ ] 8. Ship widget.js with the first Feedback API slice
-  - [~] 8.1 Implement the widget bootstrap and Host_Interface wiring
+  - [x] 8.1 Implement the widget bootstrap and Host_Interface wiring
     - `apps/widget/src/main.ts`: find the script, pure `deriveApiOrigin`, read and trim `data-project-id`, `Symbol.for("pinpoint.widget")` instance guard, `sessionStorage` Storage with key `pinpoint:token:<projectId>` and in-memory fallback, `fetch` ApiClient (`credentials: "omit"`, Bearer header, `AbortSignal.timeout`, `ApiResult` mapping, 401 clears token), an AuthProvider that reads the stored token (popup sign-in added in task 10.10), the InPagePanel-less PanelHost stub, SPA navigation detection, launcher states, try/catch cleanup
     - esbuild IIFE build, `scripts/check-widget-size.ts` (150 KB gzip limit), copy to `apps/web/public/widget.js`
     - _Requirements: 2.4, 2.5, 7.11, 8.6, 8.7, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10_
@@ -269,7 +269,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Missing or whitespace project ID, non-http `src`, second script tag, init failure cleanup, hosts wired before the launcher is interactive, sign-in state in the launcher, `sessionStorage` key and no other storage writes, 401 handling
     - _Requirements: 2.5, 8.6, 8.7, 10.2, 10.4, 10.5, 10.7, 10.8, 10.10_
 
-  - [~] 8.4 Implement the route pipeline skeleton and Review_Tokens
+  - [x] 8.4 Implement the route pipeline skeleton and Review_Tokens
     - `apps/web/src/server/http.ts`: `defineRoute()` with the 64 KB body cap (413), Zod validation with field names (400), `toErrorResponse`, `notFound()` with the fixed body, CORS echo for allowed origins using `isOriginAllowed` with `Vary: Origin`
     - `review-token.ts`: `issueReviewToken` and `verifyReviewToken` with `jose` HS256, HKDF-derived key, claims `{ typ, sub, pid, iat, exp, jti }`, 60-minute expiry
     - Minimal `guard.ts` `requireMember` for Bearer principals; `scripts/dev-review-token.ts` that mints a token for a seeded User in development only

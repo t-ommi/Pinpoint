@@ -8,6 +8,7 @@
     "lint:repo": "tsx scripts/check-no-domains.ts && tsx scripts/check-no-duplicates.ts",
     "lint:prisma": "eslint prisma prisma.config.ts",
     "typecheck": "pnpm run typecheck:prisma && pnpm -r --if-present run typecheck",
+    "build:widget": "pnpm --filter @pinpoint/widget run build",
     "typecheck:prisma": "tsc --noEmit -p prisma/tsconfig.json",
     "test": "pnpm run test:scripts && pnpm run test:prisma && pnpm -r --if-present run test",
     "test:scripts": "vitest run",

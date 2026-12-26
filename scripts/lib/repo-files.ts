@@ -28,6 +28,9 @@ const SKIPPED_DIRS = new Set([
   "test-results",
 ]);
 
+/** Build output copied into source directories (gitignored); never hand-written. */
+const GENERATED_FILES = new Set(["apps/web/public/widget.js"]);
+
 /** Converts a path to a repo-relative path with forward slashes. */
 export function toRepoPath(root: string, absolute: string): string {
   return relative(root, absolute).split(sep).join("/");
@@ -41,7 +44,8 @@ export function listRepoFiles(root: string): string[] {
       if (entry.isDirectory()) {
         if (!SKIPPED_DIRS.has(entry.name)) walk(join(dir, entry.name));
       } else if (entry.isFile()) {
-        files.push(toRepoPath(root, join(dir, entry.name)));
+        const file = toRepoPath(root, join(dir, entry.name));
+        if (!GENERATED_FILES.has(file)) files.push(file);
       }
     }
   };

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "esbuild src/main.ts --bundle --format=iife --platform=browser --target=es2020 --minify --legal-comments=none --outfile=dist/widget.js && tsx ../../scripts/check-widget-size.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
@@ -13,6 +14,7 @@
     "@pinpoint/shared": "workspace:*"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "fast-check": "^4.11.1",
     "jsdom": "^26.1.0",

@@ -13,6 +13,8 @@ next-env.d.ts
 
 # generated Prisma Client (`pnpm db:generate`, also runs on install)
 apps/web/src/generated/
+# widget.js copied from apps/widget/dist by scripts/check-widget-size.ts
+apps/web/public/widget.js
 # tests
 coverage/
 playwright-report/

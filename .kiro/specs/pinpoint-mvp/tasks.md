@@ -404,7 +404,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `services/memberships.ts` and routes: list, change Role, remove; Project row `FOR UPDATE` lock and pure `wouldLeaveNoOwner` (409); foreign Membership IDs give the Not_Found_Response; Feedback and Replies kept on removal
     - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8_
 
-  - [~] 12.14 Write property test for last-Owner protection
+  - [x] 12.14 Write property test for last-Owner protection
     - **Property 42: A Project always keeps an Owner**
     - **Validates: Requirements 23.4**
 

@@ -155,6 +155,10 @@
     "12.12 Write property test for Invite acceptance": {
       "status": "passed",
       "lastRunTimestamp": 1798324742054
+    },
+    "12.14 Write property test for last-Owner protection": {
+      "status": "passed",
+      "lastRunTimestamp": 1798324914199
     }
   },
   "executionHistory": {
@@ -1642,6 +1646,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313486263
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798324823174
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798324927118
       }
     ],
     "12.15 Write database integration tests for collaboration": [

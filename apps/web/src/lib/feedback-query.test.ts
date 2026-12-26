@@ -1,5 +1,6 @@
 // Pure feedback page helpers (Req 21.3, 21.7, 24.4, 24.5). Properties 39 and 44 are covered by
 // separate property tests.
+import { STATUSES } from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
 import {
   filtersToQuery,
@@ -15,8 +16,9 @@ const PAGE = "0b9d1c2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
 
 describe("filtersToQuery / queryToFilters", () => {
   it("writes set filters under the API parameter names and omits cleared ones", () => {
-    expect(filtersToQuery({ status: "In progress", pageId: PAGE })).toBe(
-      `status=In+progress&pageId=${PAGE}`,
+    const inProgress = STATUSES[1];
+    expect(filtersToQuery({ status: inProgress, pageId: PAGE })).toBe(
+      `status=${inProgress.replaceAll(" ", "+")}&pageId=${PAGE}`,
     );
     expect(filtersToQuery({})).toBe("");
   });

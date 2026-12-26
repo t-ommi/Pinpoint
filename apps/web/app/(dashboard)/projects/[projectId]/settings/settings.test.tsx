@@ -31,8 +31,8 @@ afterEach(() => {
 
 describe("widgetSnippet", () => {
   it("builds the script tag from APP_URL and the Project ID", () => {
-    expect(widgetSnippet("https://pinpoint.t-cheung.com/", PROJECT_ID)).toBe(
-      `<script src="https://pinpoint.t-cheung.com/widget.js" data-project-id="${PROJECT_ID}" defer></script>`,
+    expect(widgetSnippet("https://app.example.test/", PROJECT_ID)).toBe(
+      `<script src="https://app.example.test/widget.js" data-project-id="${PROJECT_ID}" defer></script>`,
     );
     expect(widgetSnippet("http://localhost:3000", PROJECT_ID)).toContain(
       'src="http://localhost:3000/widget.js"',

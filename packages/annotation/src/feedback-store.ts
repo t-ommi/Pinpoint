@@ -75,7 +75,13 @@ export interface FeedbackStore<T> {
    * when the Page changed. Invalid URLs are ignored.
    */
   setPageUrl(rawUrl: string): boolean;
-  /** Called after every state change (clear, load, error). */
+  /**
+   * Adds a newly created Feedback of the current Page, resolves its Anchor and renumbers the
+   * Pins (Req 16.5, 18.2). Ignores duplicates, Feedback of another Page and calls after destroy.
+   * Returns true when it was added.
+   */
+  add(feedback: FeedbackDTO): boolean;
+  /** Called after every state change (clear, load, add, error). */
   subscribe(cb: () => void): Unsubscribe;
   /** Drops all state and listeners; ignores responses still in flight. Idempotent. */
   destroy(): void;
@@ -99,6 +105,12 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
     for (const cb of [...listeners]) cb();
   };
 
+  const toEntry = (feedback: FeedbackDTO): Entry<T> => {
+    const parsed = parseAnchorValue(feedback.anchor);
+    const anchor = parsed.ok ? parsed.value : null;
+    return { feedback, anchor, target: anchor === null ? null : resolve(anchor) };
+  };
+
   const accept = (list: readonly FeedbackDTO[]) => {
     const seen = new Set<string>();
     entries = [];
@@ -106,11 +118,9 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
     for (const feedback of list) {
       if (seen.has(feedback.id)) continue;
       seen.add(feedback.id);
-      const parsed = parseAnchorValue(feedback.anchor);
-      const anchor = parsed.ok ? parsed.value : null;
-      const target = anchor === null ? null : resolve(anchor);
-      entries.push({ feedback, anchor, target });
-      if (target !== null) located.set(feedback.id, target);
+      const entry = toEntry(feedback);
+      entries.push(entry);
+      if (entry.target !== null) located.set(feedback.id, entry.target);
     }
     numbers = assignPinNumbers(entries.map((e) => e.feedback));
   };
@@ -159,6 +169,17 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
       loadState = { kind: "loading" };
       notify();
       void load(result.value, generation);
+      return true;
+    },
+    add(feedback) {
+      if (destroyed || canonicalUrl === null || feedback.canonicalUrl !== canonicalUrl)
+        return false;
+      if (entries.some((e) => e.feedback.id === feedback.id)) return false;
+      const entry = toEntry(feedback);
+      entries = [...entries, entry];
+      if (entry.target !== null) located = new Map(located).set(feedback.id, entry.target);
+      numbers = assignPinNumbers(entries.map((e) => e.feedback));
+      notify();
       return true;
     },
     subscribe(cb) {

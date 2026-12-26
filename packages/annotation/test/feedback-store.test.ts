@@ -252,4 +252,28 @@ describe("createFeedbackStore", () => {
     expect(store.setPageUrl("https://example.test/other")).toBe(false);
     expect(calls).toHaveLength(1);
   });
+
+  it("add resolves a created Feedback, renumbers and notifies; ignores duplicates and other Pages", async () => {
+    const url = "https://example.test/";
+    const { api } = recordingApi({
+      [url]: { ok: true, data: [feedback("f1", "2026-01-01T00:00:00.000Z")] },
+    });
+    const store = createFeedbackStore({ api, resolve: resolveExcept() });
+    store.setPageUrl(url);
+    await flush();
+    let changes = 0;
+    store.subscribe(() => changes++);
+    expect(store.add(feedback("f2", "2026-01-02T00:00:00.000Z"))).toBe(true);
+    expect(store.items().map((i) => [i.feedback.id, i.pinNumber])).toEqual([
+      ["f1", 1],
+      ["f2", 2],
+    ]);
+    expect(store.located.get("f2")).toEqual({ anchorId: "f2" });
+    expect(changes).toBe(1);
+    expect(store.add(feedback("f2", "2026-01-02T00:00:00.000Z"))).toBe(false);
+    expect(store.add({ ...feedback("f3", "2026-01-03T00:00:00.000Z"), canonicalUrl: "x" })).toBe(
+      false,
+    );
+    expect(changes).toBe(1);
+  });
 });

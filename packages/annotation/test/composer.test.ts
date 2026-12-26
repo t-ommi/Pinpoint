@@ -1,0 +1,215 @@
+// Composer basics (Req 16.1 to 16.7, 16.9, 16.10, 29.9). Full coverage is task 7.11 and the
+// placement property is task 7.10.
+import type { Anchor, CreateFeedbackInput, FeedbackDTO } from "@pinpoint/shared";
+import { afterEach, describe, expect, it } from "vitest";
+import { COMPOSER_MARGIN_PX, createComposer, placeBeside } from "../src/composer";
+import type { ApiResult } from "../src/hosts";
+import { createUiRoot, type UiRoot } from "../src/ui-root";
+
+const anchor = (selector: string): Anchor => ({
+  version: 1,
+  tagName: "button",
+  selector,
+  stableAttributes: {},
+  ariaLabel: null,
+  textExcerpt: "Buy",
+  relativeX: 0.5,
+  relativeY: 0.5,
+  viewportWidth: 1024,
+  viewportHeight: 768,
+});
+
+const created = (input: CreateFeedbackInput): FeedbackDTO => ({
+  id: "f1",
+  projectId: "p",
+  pageId: "page",
+  canonicalUrl: "http://localhost/",
+  authorId: "u",
+  authorName: "U",
+  title: input.title,
+  body: input.body,
+  category: input.category,
+  status: "Open",
+  anchor: input.anchor,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  resolvedAt: null,
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+let ui: UiRoot | null = null;
+afterEach(() => {
+  ui?.remove();
+  ui = null;
+  document.body.replaceChildren();
+});
+
+function setup(respond?: (input: CreateFeedbackInput) => Promise<ApiResult<FeedbackDTO>>) {
+  ui = createUiRoot(document);
+  const root = ui;
+  const target = document.createElement("button");
+  target.textContent = "Buy";
+  document.body.appendChild(target);
+  const calls: CreateFeedbackInput[] = [];
+  const createdList: FeedbackDTO[] = [];
+  const composer = createComposer({
+    ui: root,
+    api: {
+      createFeedback: (input) => {
+        calls.push(input);
+        return respond ? respond(input) : Promise.resolve({ ok: true, data: created(input) });
+      },
+    },
+    onCreated: (f) => createdList.push(f),
+  });
+  const q = <E extends Element>(sel: string) => root.shadow.querySelector<E>(sel)!;
+  const form = () => q<HTMLFormElement>('[role="dialog"]');
+  const title = () => q<HTMLInputElement>('[name="title"]');
+  const body = () => q<HTMLTextAreaElement>('[name="body"]');
+  const category = () => q<HTMLSelectElement>('[name="category"]');
+  const submit = () => q<HTMLButtonElement>('button[type="submit"]');
+  const cancel = () => q<HTMLButtonElement>('button[type="button"]');
+  return {
+    root,
+    target,
+    composer,
+    calls,
+    createdList,
+    form,
+    title,
+    body,
+    category,
+    submit,
+    cancel,
+  };
+}
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+describe("placeBeside", () => {
+  const viewport = { width: 1000, height: 800 };
+  const size = { width: 300, height: 200 };
+
+  it("prefers the right side with an 8 px gap", () => {
+    const pos = placeBeside({ left: 100, top: 100, width: 50, height: 20 }, size, viewport);
+    expect(pos).toEqual({ left: 158, top: 100 });
+  });
+
+  it("falls back to the left side and clamps into the viewport", () => {
+    const pos = placeBeside({ left: 800, top: 700, width: 150, height: 20 }, size, viewport);
+    expect(pos.left).toBe(800 - COMPOSER_MARGIN_PX - 300);
+    expect(pos.top).toBe(800 - COMPOSER_MARGIN_PX - 200);
+  });
+});
+
+describe("Composer", () => {
+  it("opens as a dialog with fields, default Other, and focus on the title", () => {
+    const t = setup();
+    t.composer.open(t.target, anchor("button"));
+    expect(t.composer.isOpen).toBe(true);
+    expect(t.form().hidden).toBe(false);
+    expect([...t.category().options].map((o) => o.value)).toHaveLength(6);
+    expect(t.category().value).toBe("Other");
+    expect(t.root.shadow.activeElement).toBe(t.title());
+  });
+
+  it("shows per-field errors, sends nothing and focuses the first invalid field", async () => {
+    const t = setup();
+    t.composer.open(t.target, anchor("button"));
+    t.title().value = "  ok  ";
+    t.body().value = "   ";
+    t.submit().click();
+    await flush();
+    expect(t.calls).toHaveLength(0);
+    expect(t.body().getAttribute("aria-invalid")).toBe("true");
+    expect(t.title().hasAttribute("aria-invalid")).toBe(false);
+    expect(t.root.shadow.getElementById("pp-composer-body-error")!.textContent).toMatch(/5000/);
+    expect(t.root.shadow.activeElement).toBe(t.body());
+    expect(t.title().value).toBe("  ok  ");
+  });
+
+  it("sends the raw URL and trimmed values, disables submit until the response, then closes", async () => {
+    const pending = deferred<ApiResult<FeedbackDTO>>();
+    const t = setup(() => pending.promise);
+    t.composer.open(t.target, anchor("button"));
+    t.title().value = "  Broken  ";
+    t.body().value = " Details ";
+    t.category().value = "Bug";
+    t.submit().click();
+    expect(t.submit().disabled).toBe(true);
+    expect(t.calls).toEqual([
+      {
+        pageUrl: document.location.href,
+        title: "Broken",
+        body: "Details",
+        category: "Bug",
+        anchor: anchor("button"),
+      },
+    ]);
+    pending.resolve({ ok: true, data: created(t.calls[0]!) });
+    await flush();
+    expect(t.composer.isOpen).toBe(false);
+    expect(t.createdList.map((f) => f.id)).toEqual(["f1"]);
+  });
+
+  it("keeps values and shows the reason when the request fails", async () => {
+    const t = setup(() => Promise.resolve({ ok: false, kind: "timeout", message: "timeout" }));
+    t.composer.open(t.target, anchor("button"));
+    t.title().value = "Title";
+    t.body().value = "Body";
+    t.category().value = "Design";
+    t.submit().click();
+    await flush();
+    expect(t.composer.isOpen).toBe(true);
+    expect([t.title().value, t.body().value, t.category().value]).toEqual([
+      "Title",
+      "Body",
+      "Design",
+    ]);
+    expect(t.submit().disabled).toBe(false);
+    expect(t.root.shadow.querySelector('[role="status"]')!.textContent).toMatch(/timed out/);
+  });
+
+  it("cancel discards values and returns focus to the selected element", () => {
+    const t = setup();
+    t.composer.open(t.target, anchor("button"));
+    t.title().value = "Draft";
+    t.cancel().click();
+    expect(t.composer.isOpen).toBe(false);
+    expect(t.calls).toHaveLength(0);
+    expect(document.activeElement).toBe(t.target);
+    t.composer.open(t.target, anchor("button"));
+    expect(t.title().value).toBe("");
+  });
+
+  it("a new selection keeps the values and submits with the new Anchor", async () => {
+    const t = setup();
+    const other = document.createElement("a");
+    document.body.appendChild(other);
+    t.composer.open(t.target, anchor("button"));
+    t.title().value = "Title";
+    t.body().value = "Body";
+    t.composer.open(other, anchor("a"));
+    expect(t.composer.target).toBe(other);
+    expect(t.title().value).toBe("Title");
+    t.submit().click();
+    await flush();
+    expect(t.calls[0]!.anchor).toEqual(anchor("a"));
+  });
+
+  it("traps Tab focus inside the dialog", () => {
+    const t = setup();
+    t.composer.open(t.target, anchor("button"));
+    t.submit().focus();
+    t.submit().dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    expect(t.root.shadow.activeElement).toBe(t.title());
+    t.title().dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }),
+    );
+    expect(t.root.shadow.activeElement).toBe(t.submit());
+  });
+});

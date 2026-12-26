@@ -1,8 +1,12 @@
 // initAnnotation: the single entry point of the Annotation_Package (Req 32.5 to 32.8).
+import { generateAnchor } from "./anchor-generator";
 import { isUnlocated, resolveAnchor } from "./anchor-resolver";
 import { createClickInterceptor, type SelectHandler } from "./click-interceptor";
+import { createComposer } from "./composer";
 import { createFeedbackStore, type FeedbackStore } from "./feedback-store";
 import type { ApiClient, AuthProvider, PanelHost, Storage } from "./hosts";
+import { createNotice, SELECTION_ERROR_MESSAGE } from "./notice";
+import { createPinRenderer } from "./pin-renderer";
 import { createReviewModeController, type ReviewModeHooks } from "./review-mode";
 import { createUiRoot, isInsideUiRoot, type UiRoot } from "./ui-root";
 
@@ -62,13 +66,36 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
   // createUiRoot appends the host as its last step, so a failure leaves nothing in the page.
   const ui: UiRoot = createUiRoot(doc);
   let destroyed = false;
-  // Selection target for the ClickInterceptor. The Composer (task 7.9) replaces this no-op.
-  const onSelect: SelectHandler = () => undefined;
+  const notice = createNotice(ui);
+  const composer = createComposer({
+    ui,
+    api: opts.api as ApiClient,
+    onCreated: (feedback) => {
+      // The store notifies its subscribers, so the Pin renders (Req 16.5).
+      store.add(feedback);
+      (opts.panel as PanelHost).notifyFeedbackChanged({ kind: "created", feedbackId: feedback.id });
+      notice.show("Feedback added.");
+    },
+  });
+  // A selection opens or moves the Composer; a failed Anchor shows an error and keeps it closed
+  // with Review_Mode on (Req 13.9, 16.1, 16.10).
+  const onSelect: SelectHandler = (target, clientX, clientY) => {
+    if (reviewMode.state.kind !== "select") return;
+    const anchor = generateAnchor(target, clientX, clientY, { isExcluded });
+    if (!anchor.ok) {
+      composer.close();
+      notice.show(SELECTION_ERROR_MESSAGE, "error");
+      return;
+    }
+    notice.hide();
+    composer.open(target, anchor.value);
+  };
   const interceptor = createClickInterceptor({ ui, onSelect });
-  // Hook points: the Composer (task 7.9) sets isComposerOpen/closeComposer on this object.
   const reviewHooks: ReviewModeHooks = {
     onPointerEvent: interceptor.onPointerEvent,
     onKeydown: interceptor.onKeydown,
+    isComposerOpen: () => composer.isOpen,
+    closeComposer: () => composer.close(),
   };
   const reviewMode = createReviewModeController({ ui, hooks: reviewHooks });
   const isExcluded = (node: Element) => isInsideUiRoot(ui, node);
@@ -80,6 +107,9 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
       return isUnlocated(found) ? null : found;
     },
   });
+  // Pins open threads through the PanelHost (Req 18.5) and follow every store change.
+  const pins = createPinRenderer({ ui, panel: opts.panel as PanelHost });
+  const unsubscribePins = store.subscribe(() => pins.render(store.items()));
 
   const handle: AnnotationHandle = {
     enable() {
@@ -88,11 +118,16 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     },
     disable() {
       if (destroyed) return;
+      composer.close();
       reviewMode.disable();
     },
     destroy() {
       if (destroyed) return;
+      composer.destroy();
+      notice.destroy();
       reviewMode.destroy();
+      unsubscribePins();
+      pins.destroy();
       store.destroy();
       destroyed = true;
       ui.remove();

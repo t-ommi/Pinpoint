@@ -276,4 +276,50 @@ describe("createFeedbackStore", () => {
     );
     expect(changes).toBe(1);
   });
+
+  it("reresolve locates retried Feedback and unlocates detached targets, keeping Pin numbers", async () => {
+    const url = "https://example.test/";
+    const { api } = recordingApi({
+      [url]: {
+        ok: true,
+        data: [
+          feedback("f1", "2026-01-01T00:00:00.000Z"),
+          feedback("f2", "2026-01-02T00:00:00.000Z"),
+          feedback("bad", "2026-01-03T00:00:00.000Z", { broken: true }),
+        ],
+      },
+    });
+    const missing = new Set(["f2"]);
+    const store = createFeedbackStore<Target>({
+      api,
+      resolve: (anchor) => {
+        const id = anchor.stableAttributes.id ?? "";
+        return missing.has(id) ? null : { anchorId: id };
+      },
+    });
+    store.setPageUrl(url);
+    await flush();
+    let changes = 0;
+    store.subscribe(() => changes++);
+    const numbers = () => store.items().map((i) => [i.feedback.id, i.pinNumber]);
+    const before = numbers();
+
+    // Nothing changed: no notification.
+    expect(store.reresolve(() => false)).toBe(false);
+    expect(changes).toBe(0);
+
+    // f2's element appears.
+    missing.delete("f2");
+    expect(store.reresolve(() => false)).toBe(true);
+    expect([...store.located.keys()].sort()).toEqual(["f1", "f2"]);
+    expect(changes).toBe(1);
+
+    // f1's element is removed and no replacement exists.
+    missing.add("f1");
+    expect(store.reresolve((t) => t.anchorId === "f1")).toBe(true);
+    expect([...store.located.keys()]).toEqual(["f2"]);
+    expect(store.items().find((i) => i.feedback.id === "f1")!.target).toBeNull();
+    expect(numbers()).toEqual(before);
+    expect(changes).toBe(2);
+  });
 });

@@ -7,6 +7,7 @@ import { createFeedbackStore, type FeedbackStore } from "./feedback-store";
 import type { ApiClient, AuthProvider, PanelHost, Storage } from "./hosts";
 import { createNotice, SELECTION_ERROR_MESSAGE } from "./notice";
 import { createPinRenderer } from "./pin-renderer";
+import { createResolveWatcher } from "./resolve-watcher";
 import { createReviewModeController, type ReviewModeHooks } from "./review-mode";
 import { createUiRoot, isInsideUiRoot, type UiRoot } from "./ui-root";
 
@@ -98,7 +99,7 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     closeComposer: () => composer.close(),
   };
   const reviewMode = createReviewModeController({ ui, hooks: reviewHooks });
-  const isExcluded = (node: Element) => isInsideUiRoot(ui, node);
+  const isExcluded = (node: Node) => isInsideUiRoot(ui, node);
   const store: FeedbackStore<Element> = createFeedbackStore({
     // Validated above.
     api: opts.api as ApiClient,
@@ -110,7 +111,17 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
   // Pins open threads through the PanelHost (Req 18.5) and follow every store change.
   const pins = createPinRenderer({ ui, panel: opts.panel as PanelHost });
   const unsubscribePins = store.subscribe(() => pins.render(store.items()));
-
+  // Host page DOM changes retry unlocated Feedback and drop removed targets; a change in the
+  // located set re-renders through the subscription above, and every pass re-measures the Pins
+  // because the page layout may have moved (Req 15.9, 15.10, 18.3, 18.4, 18.8).
+  const watcher = createResolveWatcher({
+    doc,
+    isExcluded,
+    pass: () => {
+      store.reresolve((target) => !target.isConnected);
+      pins.refresh();
+    },
+  });
   const handle: AnnotationHandle = {
     enable() {
       if (destroyed) return;
@@ -126,6 +137,7 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
       composer.destroy();
       notice.destroy();
       reviewMode.destroy();
+      watcher.destroy();
       unsubscribePins();
       pins.destroy();
       store.destroy();

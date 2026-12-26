@@ -81,7 +81,14 @@ export interface FeedbackStore<T> {
    * Returns true when it was added.
    */
   add(feedback: FeedbackDTO): boolean;
-  /** Called after every state change (clear, load, add, error). */
+  /**
+   * One retry pass (Req 15.9, 15.10, 18.4, 18.8): a located Feedback whose target satisfies
+   * `isDetached` becomes unlocated, then every unlocated Feedback with a valid Anchor is resolved
+   * again. Pin numbers and Feedback data stay unchanged. Notifies and returns true only when the
+   * located set changed.
+   */
+  reresolve(isDetached: (target: T) => boolean): boolean;
+  /** Called after every state change (clear, load, add, error, reresolve). */
   subscribe(cb: () => void): Unsubscribe;
   /** Drops all state and listeners; ignores responses still in flight. Idempotent. */
   destroy(): void;
@@ -179,6 +186,24 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
       entries = [...entries, entry];
       if (entry.target !== null) located = new Map(located).set(feedback.id, entry.target);
       numbers = assignPinNumbers(entries.map((e) => e.feedback));
+      notify();
+      return true;
+    },
+    reresolve(isDetached) {
+      if (destroyed) return false;
+      let changed = false;
+      const next = new Map<string, T>();
+      entries = entries.map((entry) => {
+        let target = entry.target;
+        if (target !== null && isDetached(target)) target = null;
+        if (target === null && entry.anchor !== null) target = resolve(entry.anchor);
+        if (target !== null) next.set(entry.feedback.id, target);
+        if (target === entry.target) return entry;
+        changed = true;
+        return { ...entry, target };
+      });
+      if (!changed) return false;
+      located = next;
       notify();
       return true;
     },

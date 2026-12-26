@@ -231,11 +231,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - One `<button>` per located Feedback in the fixed overlay, pure `pinPosition`, `aria-label` with number, title and Status, resolved color plus check glyph, activation by click, Enter and Space through `panel.openThread`; re-measure on capture `scroll`, `resize`, `ResizeObserver` in one `requestAnimationFrame`; in-place Status updates
     - _Requirements: 18.1, 18.3, 18.5, 18.6, 18.7, 18.9, 18.10_
 
-  - [~] 7.6 Write property test for Pin position
+  - [x] 7.6 Write property test for Pin position
     - **Property 33: Pin position**
     - **Validates: Requirements 18.1, 18.3**
 
-  - [~] 7.7 Implement the ResolveWatcher
+  - [x] 7.7 Implement the ResolveWatcher
     - `MutationObserver` on the document element ignoring UiRoot records, 250 ms leading and trailing throttle, retry unlocated Feedback, detect disconnected located elements and move them to unlocated with Pin removal
     - _Requirements: 15.9, 15.10, 18.4, 18.8_
 
@@ -247,11 +247,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `role="dialog"` form inside the UiRoot with title, body, Category (default Other), submit and cancel; pure `placeBeside` with 8 px margin; validation through `ComposerInputSchema` with per-field messages and focus on the first invalid field; submit disabled until response; success closes and adds the Pin; failure keeps values and shows the reason; cancel and Escape return focus to the selected element; a new selection moves the Composer and swaps the Anchor; focus trap; Anchor generation error message with Composer closed
     - _Requirements: 13.9, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.9, 16.10, 29.9_
 
-  - [~] 7.10 Write property test for Composer placement
+  - [x] 7.10 Write property test for Composer placement
     - **Property 30: Composer placement stays in the viewport**
     - **Validates: Requirements 16.1**
 
-  - [~] 7.11 Write unit tests for the Composer
+  - [x] 7.11 Write unit tests for the Composer
     - Fields and default Category, focus on open and return on close, payload with raw URL and trimmed values, success and every failure kind, moving to a new selection, generation failure
     - _Requirements: 13.9, 16.3, 16.4, 16.5, 16.6, 16.7, 16.9, 16.10_
 

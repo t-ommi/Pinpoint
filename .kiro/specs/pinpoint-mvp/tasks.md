@@ -186,11 +186,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 21: Generated Anchors are valid and their selector is unique**
     - **Validates: Requirements 13.1, 13.2, 13.3, 13.8**
 
-  - [~] 6.10 Write property test for text excerpt and label rules
+  - [x] 6.10 Write property test for text excerpt and label rules
     - **Property 22: Text excerpt and label rules**
     - **Validates: Requirements 13.4, 13.5, 13.7**
 
-  - [~] 6.11 Write property test for relative click position
+  - [x] 6.11 Write property test for relative click position
     - **Property 23: Relative click position**
     - **Validates: Requirements 13.6**
 

@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { LiveRegionProvider } from "@/components/ui-state/live-region";
 import { REQUEST_PATH_HEADER, loginPathFor } from "@/lib/auth-paths";
 import { signOutAction } from "@/server/auth-actions";
 import { getCurrentUser } from "@/server/auth";
@@ -41,7 +42,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           </form>
         </nav>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 p-6">{children}</main>
+      <main className="mx-auto w-full max-w-5xl flex-1 p-6">
+        <LiveRegionProvider>{children}</LiveRegionProvider>
+      </main>
     </div>
   );
 }

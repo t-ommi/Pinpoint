@@ -13,6 +13,7 @@ import {
   json,
   notFound,
   readBodyCapped,
+  selectCredential,
   sessionAllowed,
   toErrorResponse,
 } from "./http";
@@ -140,6 +141,30 @@ describe("sessionAllowed", () => {
     expect(sessionAllowed(null, appUrl)).toBe(true);
     expect(sessionAllowed("https://APP.example.test:443", appUrl)).toBe(true);
     expect(sessionAllowed(siteOrigin, appUrl)).toBe(false);
+  });
+});
+
+describe("selectCredential", () => {
+  const base = { widget: true, pathProjectId: projectId, appUrl };
+
+  it("uses Bearer only on Widget routes with a path Project", () => {
+    expect(selectCredential({ ...base, authorization: "Bearer x", origin: siteOrigin })).toBe(
+      "bearer",
+    );
+    expect(selectCredential({ ...base, authorization: "Bearer x", origin: appUrl })).toBe("bearer");
+    expect(selectCredential({ ...base, authorization: "Bearer x", origin: null })).toBe("bearer");
+    expect(
+      selectCredential({ ...base, widget: false, authorization: "Bearer x", origin: appUrl }),
+    ).toBe("session");
+  });
+
+  it("uses the Session only without Origin or from the app origin", () => {
+    expect(selectCredential({ ...base, authorization: null, origin: null })).toBe("session");
+    expect(selectCredential({ ...base, authorization: null, origin: appUrl })).toBe("session");
+    expect(selectCredential({ ...base, authorization: null, origin: siteOrigin })).toBe("none");
+    expect(
+      selectCredential({ ...base, widget: false, authorization: "Bearer x", origin: siteOrigin }),
+    ).toBe("none");
   });
 });
 
@@ -286,6 +311,100 @@ describe("defineRoute", () => {
     const low = await statusRoute(post("", { authorization: auth }), ctx());
     expect(low.status).toBe(403);
     expect((await errorOf(low)).error.code).toBe("forbidden");
+  });
+
+  it("accepts a same-origin Session and a same-origin Bearer token", async () => {
+    const route = defineRoute(
+      {
+        widget: true,
+        op: "feedback.view",
+        params: ProjectParams,
+        handler: ({ principal }) => json({ via: principal.via }),
+      },
+      { ...makeDeps(), sessionUserId: async () => userId },
+    );
+    const session = await route(post("", { origin: appUrl }), ctx());
+    expect(await session.json()).toEqual({ via: "session" });
+    const token = await route(post("", { origin: appUrl, authorization: await bearer() }), ctx());
+    expect(await token.json()).toEqual({ via: "review-token" });
+    const badToken = await route(post("", { origin: appUrl, authorization: "Bearer x" }), ctx());
+    expect(badToken.status).toBe(401);
+  });
+
+  describe("resource and archived checks", () => {
+    const feedbackId = "44444444-4444-4444-8444-444444444444";
+    const params = z.strictObject({ projectId: UuidSchema, feedbackId: UuidSchema });
+    const fctx = (fid: string) => ({ params: Promise.resolve({ projectId, feedbackId: fid }) });
+
+    function feedbackRoute(
+      op: "feedback.status" | "feedback.view",
+      deps: Partial<RouteDeps>,
+      calls: Calls,
+    ) {
+      return defineRoute(
+        {
+          widget: true,
+          op,
+          params,
+          resource: (p) => ({ kind: "feedback", id: p.feedbackId }),
+          handler: () => {
+            calls.handler += 1;
+            return json({});
+          },
+        },
+        {
+          ...deps,
+          readResource: async (pid, kind, id) =>
+            pid === projectId && kind === "feedback" && id === feedbackId,
+        },
+      );
+    }
+
+    it("gives the fixed 404 for a resource outside the Project, before the Role check", async () => {
+      const calls = { origins: 0, memberships: 0, handler: 0 };
+      const route = feedbackRoute("feedback.status", makeDeps("REVIEWER", calls), calls);
+      const auth = await bearer();
+      const foreign = await route(post("", { authorization: auth }), fctx(otherProject));
+      expect(foreign.status).toBe(404);
+      expect(await foreign.json()).toEqual({ error: { code: "not_found", message: "Not found" } });
+      const low = await route(post("", { authorization: auth }), fctx(feedbackId));
+      expect(low.status).toBe(403);
+      expect(calls.handler).toBe(0);
+    });
+
+    it("gives 409 for a write on an archived Project and still serves reads", async () => {
+      const calls = { origins: 0, memberships: 0, handler: 0 };
+      const deps: Partial<RouteDeps> = {
+        ...makeDeps("OWNER", calls),
+        readMembership: async () => ({
+          role: "OWNER",
+          project: { id: projectId, archivedAt: now },
+        }),
+      };
+      const auth = await bearer();
+      const write = await feedbackRoute(
+        "feedback.status",
+        deps,
+        calls,
+      )(post("", { authorization: auth }), fctx(feedbackId));
+      expect(write.status).toBe(409);
+      expect((await errorOf(write)).error.code).toBe("project_archived");
+      expect(calls.handler).toBe(0);
+
+      const read = await feedbackRoute(
+        "feedback.view",
+        deps,
+        calls,
+      )(post("", { authorization: auth }), fctx(feedbackId));
+      expect(read.status).toBe(200);
+      expect(calls.handler).toBe(1);
+
+      const create = await widgetRoute(deps)(
+        post('{"title":"Hi"}', { authorization: auth }),
+        ctx(),
+      );
+      expect(create.status).toBe(409);
+    });
   });
 
   it("does not accept a Bearer token on a non-Widget route", async () => {

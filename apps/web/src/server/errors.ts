@@ -12,6 +12,7 @@ export type ApiErrorCode =
   | "invalid_anchor"
   | "not_found"
   | "forbidden"
+  | "project_archived"
   | "registration_failed"
   | "internal";
 
@@ -89,6 +90,13 @@ export class NotFound extends ApiError {
 export class Forbidden extends ApiError {
   constructor() {
     super(403, "forbidden", "You do not have permission to do this.");
+  }
+}
+
+/** A write on an archived Project, such as Feedback, Reply or Review_Token creation (Req 5.7). */
+export class ProjectArchived extends ApiError {
+  constructor() {
+    super(409, "project_archived", "This project is archived.");
   }
 }
 

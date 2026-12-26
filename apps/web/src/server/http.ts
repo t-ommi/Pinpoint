@@ -9,21 +9,27 @@
 //   3. No valid credential                              -> 401
 //   4. Zod validation of path, query and body           -> 400 + field names
 //   5. Not a member of the path Project                 -> 404 (fixed body)
-//   6. Role below the operation minimum                 -> 403
-//   7. Handler
+//   6. Referenced resource not in the path Project      -> 404 (fixed body)
+//   7. Role below the operation minimum                 -> 403
+//   8. Write on an archived Project                     -> 409
+//   9. Handler
+//
+// Steps 5 to 8 are the Permission_Guard (`authorize` in guard.ts, ordered by `decideAccess`).
+// The credential comes from `selectCredential`: a cross-origin request is authenticated only by
+// a Bearer Review_Token on a Widget route; a same-origin request (or one without `Origin`) by a
+// Bearer Review_Token on a Widget route when the header is present, otherwise by the Session.
 //
 // Allowed Widget origins are echoed byte for byte in `Access-Control-Allow-Origin`, with
 // `Vary: Origin`, on every response after step 2, errors included, so the Widget can read them.
 // `*` and `Access-Control-Allow-Credentials` are never sent (Req 9.5). `definePreflight` gives
-// Widget routes a minimal `OPTIONS` handler; the full CORS module, full principal selection, resource checks, archived-Project 409 and rate limits are added by later
-// tasks (10.5, 10.7, 13.x).
+// Widget routes a minimal `OPTIONS` handler; the full CORS module and rate limits are added by
+// later tasks (10.7, 13.x).
 import { randomUUID } from "node:crypto";
 import {
   PERMISSIONS,
   UuidSchema,
   fieldErrors,
   isOriginAllowed,
-  roleMeets,
   searchParamsToRecord,
 } from "@pinpoint/shared";
 import type { ErrorResponse, Operation } from "@pinpoint/shared";
@@ -31,15 +37,26 @@ import type { z } from "zod";
 import { getEnv } from "./env";
 import {
   ApiError,
-  Forbidden,
   NotFound,
   OriginNotAllowed,
   PayloadTooLarge,
   Unauthorized,
   ValidationFailed,
 } from "./errors";
-import { prismaMembershipReader, principalFromBearer, requireMember } from "./guard";
-import type { MemberContext, MembershipReader, Principal } from "./guard";
+import {
+  ARCHIVED_READ_ONLY_OPERATIONS,
+  authorize,
+  prismaMembershipReader,
+  prismaResourceReader,
+  principalFromBearer,
+} from "./guard";
+import type {
+  MemberContext,
+  MembershipReader,
+  Principal,
+  ResourceReader,
+  ResourceRef,
+} from "./guard";
 
 /** Largest accepted request body: 65,536 bytes (Req 31.3). */
 export const MAX_BODY_BYTES = 65_536;
@@ -159,6 +176,29 @@ export function sessionAllowed(origin: string | null, appUrl: string): boolean {
   return origin === null || isOriginAllowed(origin, appUrl, []);
 }
 
+export type CredentialSource = "bearer" | "session" | "none";
+
+/**
+ * Which credential authenticates the request (Req 6.10, 8.3, 9.8):
+ * - a Widget route with a path Project and an `Authorization` header uses the Bearer
+ *   Review_Token, from any origin;
+ * - otherwise a request without `Origin` or from the Pinpoint_App origin uses the Session;
+ * - otherwise (cross-origin, no Bearer) there is no credential, and Session cookies are ignored.
+ * A present but invalid Bearer header gives 401; it never falls back to the Session.
+ */
+export function selectCredential(input: {
+  widget: boolean;
+  pathProjectId: string | null;
+  authorization: string | null;
+  origin: string | null;
+  appUrl: string;
+}): CredentialSource {
+  if (input.widget && input.pathProjectId !== null && input.authorization !== null) {
+    return "bearer";
+  }
+  return sessionAllowed(input.origin, input.appUrl) ? "session" : "none";
+}
+
 // ---------------------------------------------------------------------------------------------
 // defineRoute
 
@@ -192,8 +232,16 @@ export type RouteConfig<
   widget?: boolean;
   /** Defaults to "required". */
   auth?: A;
-  /** Requires Membership of `params.projectId` with at least `PERMISSIONS[op]`. */
+  /**
+   * Requires Membership of `params.projectId` with at least `PERMISSIONS[op]`. Operations in
+   * `ARCHIVED_READ_ONLY_OPERATIONS` also get 409 on an archived Project (Req 5.7).
+   */
   op?: Op;
+  /**
+   * The Page, Feedback, Reply or Invite named by the path, checked against the path Project
+   * after Membership and before the Role check (Req 6.7, 6.8). Needs `op`.
+   */
+  resource?: (params: Parsed<PS>) => ResourceRef | null;
   params?: PS;
   query?: QS;
   body?: BS;
@@ -209,6 +257,7 @@ export type RouteDeps = {
   reviewTokenSecret: () => string;
   readProjectOrigins: (projectId: string) => Promise<ProjectOrigins | null>;
   readMembership: MembershipReader;
+  readResource: ResourceReader;
   /** User ID of an active Session (cookie plus Session row), or null. */
   sessionUserId: (req: Request) => Promise<string | null>;
   logError: (requestId: string, err: unknown) => void;
@@ -229,6 +278,7 @@ export const defaultRouteDeps: RouteDeps = {
   reviewTokenSecret: () => getEnv().AUTH_SECRET,
   readProjectOrigins: prismaProjectOrigins,
   readMembership: prismaMembershipReader,
+  readResource: prismaResourceReader,
   sessionUserId: async () => {
     // Imported lazily so tests and pure modules do not load next-auth. `auth()` reads the
     // cookie of the current request through `next/headers`.
@@ -321,6 +371,9 @@ export function defineRoute<
   if (config.op !== undefined && !authRequired) {
     throw new Error("defineRoute: an operation check needs authentication");
   }
+  if (config.resource !== undefined && config.op === undefined) {
+    throw new Error("defineRoute: a resource check needs an operation");
+  }
 
   return async (req, context) => {
     const requestId = randomUUID();
@@ -347,11 +400,18 @@ export function defineRoute<
       let principal: Principal | null = null;
       if (authRequired) {
         const authorization = req.headers.get("authorization");
-        if (widget && pathProjectId !== null && authorization !== null) {
+        const source = selectCredential({
+          widget,
+          pathProjectId,
+          authorization,
+          origin,
+          appUrl: d.appUrl(),
+        });
+        if (source === "bearer" && pathProjectId !== null) {
           principal = await principalFromBearer(authorization, pathProjectId, now, {
             secret: d.reviewTokenSecret(),
           });
-        } else if (sessionAllowed(origin, d.appUrl())) {
+        } else if (source === "session") {
           const userId = await d.sessionUserId(req);
           if (userId !== null) principal = { userId, via: "session" };
         }
@@ -375,16 +435,24 @@ export function defineRoute<
       }
       if (fields.length > 0) throw new ValidationFailed([...new Set(fields)]);
 
-      // 5 and 6. Membership (404) then Role (403), read at request time (Req 6.5, 6.6, 8.5).
+      // 5 to 8. Permission_Guard: Membership (404), resource (404), Role (403), archived (409),
+      // with Membership read at request time (Req 5.7, 6.4 to 6.8, 6.13, 8.5).
       let member: MemberContext | null = null;
       if (config.op !== undefined && principal !== null) {
         const projectId = (params as { projectId?: unknown } | undefined)?.projectId;
         if (typeof projectId !== "string") {
           throw new Error("defineRoute: an operation check needs a projectId path parameter");
         }
-        member = await requireMember(principal, projectId, "Reviewer", d.readMembership);
-        // Task 10.5 inserts the referenced-resource check (404) here, before the Role check.
-        if (!roleMeets(member.role, PERMISSIONS[config.op])) throw new Forbidden();
+        member = await authorize(
+          principal,
+          projectId,
+          {
+            minRole: PERMISSIONS[config.op],
+            resource: config.resource?.(params as Parsed<PS>) ?? null,
+            write: ARCHIVED_READ_ONLY_OPERATIONS.has(config.op),
+          },
+          { readMembership: d.readMembership, readResource: d.readResource },
+        );
       }
 
       const ctx = {

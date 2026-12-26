@@ -2,8 +2,21 @@
 // table so the check order can be tested without a database.
 import { describe, expect, it } from "vitest";
 import { Forbidden, NotFound, Unauthorized } from "./errors";
-import { bearerToken, principalFromBearer, requireMember } from "./guard";
-import type { MembershipReader, MembershipRow, Principal } from "./guard";
+import {
+  authorize,
+  bearerToken,
+  decideAccess,
+  principalFromBearer,
+  requireMember,
+  requireResource,
+} from "./guard";
+import type {
+  AccessFacts,
+  MembershipReader,
+  MembershipRow,
+  Principal,
+  ResourceReader,
+} from "./guard";
 import { issueReviewToken } from "./review-token";
 
 const secret = "guard-test-secret";
@@ -98,5 +111,107 @@ describe("requireMember", () => {
       role: "Owner",
       archived: true,
     });
+  });
+});
+
+describe("decideAccess", () => {
+  const ok: AccessFacts = {
+    authenticated: true,
+    role: "Member",
+    resourceInProject: true,
+    minRole: "Member",
+  };
+
+  it("allows a member whose Role meets the minimum", () => {
+    expect(decideAccess(ok)).toBe("allowed");
+    expect(decideAccess({ ...ok, role: "Owner" })).toBe("allowed");
+  });
+
+  it("reports only the first failure in the order 401, 404, 403, 409", () => {
+    const allBad: AccessFacts = {
+      authenticated: false,
+      role: null,
+      resourceInProject: false,
+      minRole: "Owner",
+      write: true,
+      archived: true,
+    };
+    expect(decideAccess(allBad)).toBe("unauthorized");
+    expect(decideAccess({ ...allBad, authenticated: true })).toBe("not_found");
+    expect(decideAccess({ ...allBad, authenticated: true, role: "Reviewer" })).toBe("not_found");
+    expect(
+      decideAccess({ ...allBad, authenticated: true, role: "Reviewer", resourceInProject: true }),
+    ).toBe("forbidden");
+    expect(
+      decideAccess({ ...allBad, authenticated: true, role: "Owner", resourceInProject: true }),
+    ).toBe("project_archived");
+  });
+
+  it("allows reads on an archived Project", () => {
+    expect(decideAccess({ ...ok, archived: true, write: false })).toBe("allowed");
+  });
+});
+
+describe("authorize and requireResource", () => {
+  const feedbackId = "44444444-4444-4444-8444-444444444444";
+  const resources: ResourceReader = async (pid, kind, id) =>
+    pid === projectId && kind === "feedback" && id === feedbackId;
+
+  it("reads the resource only for members and gives 404 for another Project's resource", async () => {
+    let resourceReads = 0;
+    const counting: ResourceReader = async (...args) => {
+      resourceReads += 1;
+      return resources(...args);
+    };
+    const readers = { readMembership: table({}), readResource: counting };
+    const check = {
+      minRole: "Reviewer" as const,
+      resource: { kind: "feedback" as const, id: feedbackId },
+    };
+    await expect(authorize(principal, projectId, check, readers)).rejects.toBeInstanceOf(NotFound);
+    expect(resourceReads).toBe(0);
+
+    const member = { ...readers, readMembership: table({ [`${projectId}:${userId}`]: reviewer }) };
+    await expect(authorize(principal, projectId, check, member)).resolves.toMatchObject({
+      role: "Reviewer",
+    });
+    const missing = { ...check, resource: { kind: "feedback" as const, id: userId } };
+    await expect(authorize(principal, projectId, missing, member)).rejects.toBeInstanceOf(NotFound);
+  });
+
+  it("gives 404 for a foreign resource before 403 for a low Role", async () => {
+    const readers = {
+      readMembership: table({ [`${projectId}:${userId}`]: reviewer }),
+      readResource: resources,
+    };
+    const check = {
+      minRole: "Owner" as const,
+      resource: { kind: "feedback" as const, id: userId },
+    };
+    await expect(authorize(principal, projectId, check, readers)).rejects.toBeInstanceOf(NotFound);
+  });
+
+  it("gives 409 for a write on an archived Project and allows reads", async () => {
+    const readers = {
+      readMembership: table({
+        [`${projectId}:${userId}`]: { role: "MEMBER", project: { id: projectId, archivedAt: now } },
+      }),
+      readResource: resources,
+    };
+    await expect(
+      authorize(principal, projectId, { minRole: "Reviewer", write: true }, readers),
+    ).rejects.toMatchObject({ status: 409, code: "project_archived" });
+    await expect(
+      authorize(principal, projectId, { minRole: "Reviewer" }, readers),
+    ).resolves.toEqual({ projectId, role: "Member", archived: true });
+  });
+
+  it("requireResource throws the Not_Found_Response for a miss", async () => {
+    await expect(
+      requireResource(projectId, "feedback", feedbackId, resources),
+    ).resolves.toBeUndefined();
+    await expect(
+      requireResource(otherProject, "feedback", feedbackId, resources),
+    ).rejects.toBeInstanceOf(NotFound);
   });
 });

@@ -75,7 +75,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Build Anchor generators in `packages/shared/test/arbitraries/anchor.ts` (boundary lengths, nulls, multi-byte strings, 0 and 1 fractions)
     - _Requirements: 3.7, 13.8, 14.1, 14.2, 14.3, 14.4, 14.5, 14.6_
 
-  - [ ]* 2.12 Write property test for the Anchor round trip
+  - [x] 2.12 Write property test for the Anchor round trip
     - **Property 24: Anchor print and parse round trip**
     - **Validates: Requirements 14.1, 14.2, 14.3, 14.5, 14.6**
 

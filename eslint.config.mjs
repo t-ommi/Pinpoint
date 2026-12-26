@@ -138,6 +138,69 @@ const annotationBoundaries = {
   },
 };
 
+// apps/web safe text (Req 19.8, 31.6). User strings are React text, usually through
+// `src/components/text.tsx`; no code in apps/web may hand React or the DOM an HTML string.
+const DANGEROUS_HTML_MESSAGE =
+  "dangerouslySetInnerHTML is banned in apps/web; render user strings with <Text>.";
+const WEB_HTML_SINK_MESSAGE =
+  "HTML string sinks are banned in apps/web; render user strings with <Text> or set textContent.";
+
+const WEB_DANGEROUS_HTML_SELECTORS = [
+  {
+    selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+    message: DANGEROUS_HTML_MESSAGE,
+  },
+  // createElement(tag, { dangerouslySetInnerHTML }) and prop objects spread into JSX.
+  {
+    selector: "ObjectExpression > Property[key.name='dangerouslySetInnerHTML']",
+    message: DANGEROUS_HTML_MESSAGE,
+  },
+  {
+    selector: "ObjectExpression > Property[key.value='dangerouslySetInnerHTML']",
+    message: DANGEROUS_HTML_MESSAGE,
+  },
+];
+
+// Applies to every apps/web file, tests included.
+const webSafeTextEverywhere = {
+  files: ["apps/web/**/*.{ts,tsx}"],
+  rules: { "no-restricted-syntax": ["error", ...WEB_DANGEROUS_HTML_SELECTORS] },
+};
+
+// Shipped source only, like annotationBoundaries: tests may read `innerHTML` to assert that a
+// user string created no elements. Replaces the rule above for these files, so it repeats the
+// dangerouslySetInnerHTML selectors.
+const webSafeTextSource = {
+  files: [
+    "apps/web/app/**/*.{ts,tsx}",
+    "apps/web/src/**/*.{ts,tsx}",
+    "apps/web/test/fixtures/**/*.{ts,tsx}",
+  ],
+  ignores: ["**/*.test.ts", "**/*.test.tsx"],
+  rules: {
+    "no-restricted-syntax": [
+      "error",
+      ...WEB_DANGEROUS_HTML_SELECTORS,
+      {
+        selector: "MemberExpression[property.name=/^(innerHTML|outerHTML|insertAdjacentHTML)$/]",
+        message: WEB_HTML_SINK_MESSAGE,
+      },
+      {
+        selector: "MemberExpression[property.value=/^(innerHTML|outerHTML|insertAdjacentHTML)$/]",
+        message: WEB_HTML_SINK_MESSAGE,
+      },
+      {
+        selector: "MemberExpression[object.name='document'][property.name=/^(write|writeln)$/]",
+        message: WEB_HTML_SINK_MESSAGE,
+      },
+      {
+        selector: "MemberExpression[object.name='document'][property.value=/^(write|writeln)$/]",
+        message: WEB_HTML_SINK_MESSAGE,
+      },
+    ],
+  },
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -199,4 +262,6 @@ export default tseslint.config(
     },
     languageOptions: { globals: { ...globals.node } },
   },
+  webSafeTextEverywhere,
+  webSafeTextSource,
 );

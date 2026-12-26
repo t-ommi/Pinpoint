@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 
 import { FormField } from "@/components/form-field";
+import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { loginPathFor } from "@/lib/auth-paths";
 
@@ -66,11 +67,9 @@ export function AccountForm({ initialName, email }: { initialName: string; email
     <div className="flex flex-col gap-6">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Name</dt>
-        <dd data-testid="account-name" className="break-words">
-          {savedName}
-        </dd>
+        <Text as="dd" data-testid="account-name" value={savedName} className="break-words" />
         <dt className="text-muted-foreground">Email</dt>
-        <dd className="break-words">{email}</dd>
+        <Text as="dd" value={email} className="break-words" />
       </dl>
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <FormField

@@ -8,6 +8,7 @@ import type { FeedbackDTO, ListResponse, Role } from "@pinpoint/shared";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import {
   CategoryBadge,
@@ -167,12 +168,12 @@ export function FeedbackBrowser({
                     href={threadHref(projectId, item.id)}
                     className="font-medium wrap-anywhere hover:underline"
                   >
-                    {item.title}
+                    <Text value={item.title} />
                   </Link>
                   <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                     <CategoryBadge category={item.category} />
                     <StatusBadge status={item.status} />
-                    <span>{item.authorName}</span>
+                    <Text value={item.authorName} />
                     <time dateTime={item.createdAt}>{formatTimestamp(item.createdAt)}</time>
                   </div>
                 </li>

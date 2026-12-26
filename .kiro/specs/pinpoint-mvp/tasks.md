@@ -492,11 +492,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 16. Harden validation, rate limits and safe rendering
-  - [~] 16.1 Implement write rate limiting
+  - [x] 16.1 Implement write rate limiting
     - `rate-limit.ts` with pure `decideRateLimit` and `checkWriteRateLimit` (advisory lock, rolling 60-second window, insert hit, prune old hits) inside the write transaction; wired into `defineRoute` for `POST`/`PATCH` Feedback, `POST` Replies, `POST`/`DELETE` Invites and `POST` review-token; 429 with `Retry-After`
     - _Requirements: 31.4, 31.5_
 
-  - [~] 16.2 Add a safe-text rendering guard to the web app
+  - [x] 16.2 Add a safe-text rendering guard to the web app
     - ESLint rule banning `dangerouslySetInnerHTML` in `apps/web`; a `Text` component for user strings; audit Project names, User names, Feedback titles and bodies, Reply bodies, `textExcerpt` and Invite emails
     - _Requirements: 19.8, 31.6_
 

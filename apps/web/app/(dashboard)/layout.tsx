@@ -9,6 +9,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { LiveRegionProvider } from "@/components/ui-state/live-region";
 import { REQUEST_PATH_HEADER, loginPathFor } from "@/lib/auth-paths";
@@ -32,9 +33,10 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           <Link href="/projects" className="text-sm text-muted-foreground hover:text-foreground">
             Projects
           </Link>
-          <span className="ml-auto min-w-0 truncate text-sm text-muted-foreground">
-            {user.name}
-          </span>
+          <Text
+            value={user.name}
+            className="ml-auto min-w-0 truncate text-sm text-muted-foreground"
+          />
           <Link href="/account" className="text-sm text-muted-foreground hover:text-foreground">
             Account
           </Link>

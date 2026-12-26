@@ -7,6 +7,7 @@ import type { Role } from "@pinpoint/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import {
   ErrorState,
@@ -131,8 +132,12 @@ export function MembersSection({
               <li key={item.id} className="flex flex-col gap-2 p-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{item.name}</p>
-                    <p className="truncate text-sm text-muted-foreground">{item.email}</p>
+                    <Text as="p" value={item.name} className="truncate font-medium" />
+                    <Text
+                      as="p"
+                      value={item.email}
+                      className="truncate text-sm text-muted-foreground"
+                    />
                   </div>
                   {canChangeRole ? (
                     <>

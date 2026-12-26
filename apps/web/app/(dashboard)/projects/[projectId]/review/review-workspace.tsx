@@ -19,6 +19,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ThreadView } from "@/components/feedback/thread-view";
+import { Text } from "@/components/text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -287,7 +288,7 @@ export function ReviewWorkspace({
     <div data-layout="wide" className="flex min-w-0 flex-col gap-4">
       <header className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="truncate text-xl font-semibold">{projectName}</h1>
+          <Text as="h1" value={projectName} className="truncate text-xl font-semibold" />
           <p className="break-all text-sm text-muted-foreground" data-testid="current-url">
             {currentUrl}
           </p>
@@ -488,7 +489,7 @@ function SidebarItem({
           >
             {pinNumber}
           </span>
-          <span className="min-w-0 font-medium wrap-anywhere">{feedback.title}</span>
+          <Text value={feedback.title} className="min-w-0 font-medium wrap-anywhere" />
         </span>
         <span className="flex flex-wrap items-center gap-2">
           <CategoryBadge category={feedback.category} />

@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import { FormField } from "@/components/form-field";
+import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -186,7 +187,7 @@ export function InvitesSection({ projectId, role }: { projectId: string; role: R
                 <li key={item.id} className="flex flex-col gap-1 p-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{item.email}</p>
+                      <Text as="p" value={item.email} className="truncate font-medium" />
                       <p className="text-sm text-muted-foreground">
                         {`${item.role} · Expires ${formatExpiry(item.expiresAt)}`}
                       </p>

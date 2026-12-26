@@ -8,6 +8,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { Text } from "@/components/text";
 import { loginPathFor } from "@/lib/auth-paths";
 import { getCurrentUser } from "@/server/auth";
 import { InviteInvalid } from "@/server/errors";
@@ -46,10 +47,12 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       ) : (
         <>
           <p>
-            You are invited to join <strong>{preview.projectName}</strong> as{" "}
+            You are invited to join <Text as="strong" value={preview.projectName} /> as{" "}
             <strong>{preview.role}</strong>.
           </p>
-          <p className="text-sm text-muted-foreground">Signed in as {user.email}</p>
+          <p className="text-sm text-muted-foreground">
+            Signed in as <Text value={user.email} />
+          </p>
           <AcceptInvite token={token} />
         </>
       )}

@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 
+import { Text } from "@/components/text";
 import { StatusBadge } from "@/components/ui-state";
 import { Button } from "@/components/ui/button";
 import { getProjectContext } from "@/server/project-context";
@@ -27,7 +28,7 @@ export default async function ProjectOverviewPage({ params }: Props) {
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="break-words text-2xl font-semibold">{project.name}</h1>
+        <Text as="h1" value={project.name} className="break-words text-2xl font-semibold" />
         <p className="break-all text-sm text-muted-foreground">{project.baseUrl}</p>
         <p className="text-sm text-muted-foreground">{`Your role: ${role}`}</p>
         {project.archivedAt === null ? null : (

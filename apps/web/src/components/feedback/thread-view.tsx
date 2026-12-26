@@ -7,6 +7,7 @@ import type { FeedbackDTO, ListResponse, ReplyDTO, Role, Status } from "@pinpoin
 import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import {
   CategoryBadge,
@@ -143,7 +144,7 @@ export function ThreadView({
     <article className="flex flex-col gap-6">
       <header className="flex flex-col gap-3">
         {inSidebar ? (
-          <h3 className="break-words text-lg font-semibold">{feedback.title}</h3>
+          <Text as="h3" value={feedback.title} className="break-words text-lg font-semibold" />
         ) : (
           <>
             <Link
@@ -152,12 +153,12 @@ export function ThreadView({
             >
               Back to Feedback
             </Link>
-            <h1 className="break-words text-2xl font-semibold">{feedback.title}</h1>
+            <Text as="h1" value={feedback.title} className="break-words text-2xl font-semibold" />
           </>
         )}
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <CategoryBadge category={feedback.category} />
-          <span>{feedback.authorName}</span>
+          <Text value={feedback.authorName} />
           <time dateTime={feedback.createdAt}>{formatTimestamp(feedback.createdAt)}</time>
         </div>
         <p className="break-all text-sm text-muted-foreground">{feedback.canonicalUrl}</p>
@@ -202,7 +203,7 @@ export function ThreadView({
         )}
       </header>
 
-      <p className="whitespace-pre-wrap break-words">{feedback.body}</p>
+      <Text as="p" multiline value={feedback.body} />
 
       {refreshError === null ? null : (
         <ErrorState message={refreshError} onRetry={() => void refresh()} />
@@ -225,12 +226,13 @@ export function ThreadView({
             {replies.map((reply) => (
               <li key={reply.id} className="flex flex-col gap-1 rounded-lg border p-3">
                 <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
-                  <span className="min-w-0 font-medium text-foreground wrap-anywhere">
-                    {reply.authorName}
-                  </span>
+                  <Text
+                    value={reply.authorName}
+                    className="min-w-0 font-medium text-foreground wrap-anywhere"
+                  />
                   <time dateTime={reply.createdAt}>{formatTimestamp(reply.createdAt)}</time>
                 </div>
-                <p className="whitespace-pre-wrap break-words">{reply.body}</p>
+                <Text as="p" multiline value={reply.body} />
               </li>
             ))}
           </ol>

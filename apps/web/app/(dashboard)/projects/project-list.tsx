@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { FormField } from "@/components/form-field";
+import { Text } from "@/components/text";
 import { EmptyState, FilteredEmptyState } from "@/components/ui-state";
 import { PROJECT_SEARCH_MAX_LENGTH, filterProjects } from "@/lib/project-list";
 import type { ProjectListItem } from "@/lib/project-list";
@@ -69,7 +70,7 @@ export function ProjectList({
                   href={`/projects/${item.id}`}
                   className="truncate font-medium underline-offset-4 hover:underline"
                 >
-                  {item.name}
+                  <Text value={item.name} />
                 </Link>
                 <span className="truncate text-sm text-muted-foreground">{item.baseUrl}</span>
               </div>

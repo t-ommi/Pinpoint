@@ -150,7 +150,7 @@ export function InvitesSection({ projectId, role }: { projectId: string; role: R
       ) : null}
       {created !== null ? (
         <div className="flex flex-col gap-2 rounded-md border p-3" data-testid="created-invite">
-          <p className="text-sm">
+          <p className="text-sm wrap-anywhere">
             {`Invite link for ${created.email}. It is shown only once; copy it now.`}
           </p>
           <label htmlFor="invite-link" className="sr-only">

@@ -24,14 +24,17 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b">
-        <nav className="mx-auto flex w-full max-w-5xl items-center gap-4 px-6 py-3">
+        {/* Wraps and uses smaller padding below 640 px, so 360 px has no horizontal scroll (Req 29.7). */}
+        <nav className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
           <Link href="/projects" className="font-semibold">
             Pinpoint
           </Link>
           <Link href="/projects" className="text-sm text-muted-foreground hover:text-foreground">
             Projects
           </Link>
-          <span className="ml-auto truncate text-sm text-muted-foreground">{user.name}</span>
+          <span className="ml-auto min-w-0 truncate text-sm text-muted-foreground">
+            {user.name}
+          </span>
           <Link href="/account" className="text-sm text-muted-foreground hover:text-foreground">
             Account
           </Link>
@@ -42,7 +45,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           </form>
         </nav>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 p-6">
+      {/* The Review_Workspace marks itself data-layout="wide" to use the full width. */}
+      <main className="mx-auto w-full min-w-0 max-w-5xl flex-1 p-4 sm:p-6 has-[[data-layout=wide]]:max-w-none">
         <LiveRegionProvider>{children}</LiveRegionProvider>
       </main>
     </div>

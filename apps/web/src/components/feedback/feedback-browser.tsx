@@ -55,7 +55,8 @@ function FilterSelect({
 }) {
   const id = `filter-${name}`;
   return (
-    <div className="flex min-w-40 flex-col gap-1.5">
+    // max-w-full and w-full keep a select with long Page URLs inside narrow viewports (Req 29.7).
+    <div className="flex min-w-40 max-w-full flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
@@ -64,7 +65,7 @@ function FilterSelect({
         name={name}
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value === "" ? undefined : event.target.value)}
-        className="h-9 rounded-md border border-input bg-transparent px-3 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm focus-visible:border-ring"
       >
         <option value="">All</option>
         {options.map((option) => (
@@ -164,7 +165,7 @@ export function FeedbackBrowser({
                 <li key={item.id} className="flex flex-col gap-1.5 p-3">
                   <Link
                     href={threadHref(projectId, item.id)}
-                    className="font-medium hover:underline"
+                    className="font-medium wrap-anywhere hover:underline"
                   >
                     {item.title}
                   </Link>

@@ -2,7 +2,7 @@
 // Archive control (Req 5.6). Asks for confirmation inline before sending
 // `POST /api/projects/:projectId/archive`. Archiving keeps all Project data.
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { fetchJson, toRequestError, useAnnounce } from "@/components/ui-state";
@@ -20,6 +20,19 @@ export function ArchiveSection({
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const openerRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  // Set by the user's own open and cancel actions, so the first render moves no focus.
+  const focusTarget = useRef<"confirm" | "opener" | null>(null);
+
+  // The control that had focus is replaced, so focus moves to the confirmation and, on
+  // Cancel, back to the Archive button (Req 29.9).
+  useEffect(() => {
+    const target = focusTarget.current;
+    focusTarget.current = null;
+    if (target === "confirm") confirmRef.current?.focus();
+    else if (target === "opener") openerRef.current?.focus();
+  }, [confirming]);
 
   async function archive() {
     setPending(true);
@@ -57,6 +70,7 @@ export function ArchiveSection({
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm">Archive this project?</span>
               <Button
+                ref={confirmRef}
                 type="button"
                 variant="destructive"
                 disabled={pending}
@@ -68,17 +82,24 @@ export function ArchiveSection({
                 type="button"
                 variant="outline"
                 disabled={pending}
-                onClick={() => setConfirming(false)}
+                onClick={() => {
+                  focusTarget.current = "opener";
+                  setConfirming(false);
+                }}
               >
                 Cancel
               </Button>
             </div>
           ) : (
             <Button
+              ref={openerRef}
               type="button"
               variant="outline"
               className="self-start"
-              onClick={() => setConfirming(true)}
+              onClick={() => {
+                focusTarget.current = "confirm";
+                setConfirming(true);
+              }}
             >
               Archive project
             </Button>

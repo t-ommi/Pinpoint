@@ -5,7 +5,7 @@
 import { ROLES, can } from "@pinpoint/shared";
 import type { Role } from "@pinpoint/shared";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +27,11 @@ export type MembershipItem = {
 };
 
 const LAST_OWNER_MESSAGE = "A project must keep at least one Owner.";
+
+function setNode(map: Map<string, HTMLButtonElement>, id: string, node: HTMLButtonElement | null) {
+  if (node === null) map.delete(id);
+  else map.set(id, node);
+}
 
 function actionMessage(error: RequestError): string {
   return error.code === "last_owner" ? LAST_OWNER_MESSAGE : error.message;
@@ -56,6 +61,20 @@ export function MembersSection({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
+  const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+  const confirmButtons = useRef(new Map<string, HTMLButtonElement>());
+  // Set by the user's own open and cancel actions, so other renders move no focus.
+  const focusTarget = useRef<{ id: string; kind: "confirm" | "opener" } | null>(null);
+
+  // The control that had focus is replaced, so focus moves to the confirmation and, on
+  // Cancel, back to that row's Remove button (Req 29.9).
+  useEffect(() => {
+    const target = focusTarget.current;
+    focusTarget.current = null;
+    if (target === null) return;
+    const buttons = target.kind === "confirm" ? confirmButtons : removeButtons;
+    buttons.current.get(target.id)?.focus();
+  }, [confirmId]);
 
   const canChangeRole = can(role, "membership.changeRole");
   const canRemove = can(role, "membership.remove");
@@ -139,11 +158,15 @@ export function MembersSection({
                   )}
                   {canRemove && confirmId !== item.id ? (
                     <Button
+                      ref={(node) => setNode(removeButtons.current, item.id, node)}
                       type="button"
                       variant="outline"
                       size="sm"
                       disabled={busy}
-                      onClick={() => setConfirmId(item.id)}
+                      onClick={() => {
+                        focusTarget.current = { id: item.id, kind: "confirm" };
+                        setConfirmId(item.id);
+                      }}
                     >
                       Remove
                     </Button>
@@ -153,6 +176,7 @@ export function MembersSection({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm">{`Remove ${item.name} from this project?`}</span>
                     <Button
+                      ref={(node) => setNode(confirmButtons.current, item.id, node)}
                       type="button"
                       variant="destructive"
                       size="sm"
@@ -166,7 +190,10 @@ export function MembersSection({
                       variant="outline"
                       size="sm"
                       disabled={busy}
-                      onClick={() => setConfirmId(null)}
+                      onClick={() => {
+                        focusTarget.current = { id: item.id, kind: "opener" };
+                        setConfirmId(null);
+                      }}
                     >
                       Cancel
                     </Button>

@@ -172,7 +172,7 @@ export function ThreadView({
                 value={shownStatus}
                 disabled={optimisticStatus !== null}
                 onChange={(event) => void changeStatus(event.target.value as Status)}
-                className="h-9 rounded-md border border-input bg-transparent px-3 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                className="h-9 rounded-md border border-input bg-transparent px-3 text-sm focus-visible:border-ring"
               >
                 {STATUSES.map((status) => (
                   <option key={status} value={status}>
@@ -225,7 +225,9 @@ export function ThreadView({
             {replies.map((reply) => (
               <li key={reply.id} className="flex flex-col gap-1 rounded-lg border p-3">
                 <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
-                  <span className="font-medium text-foreground">{reply.authorName}</span>
+                  <span className="min-w-0 font-medium text-foreground wrap-anywhere">
+                    {reply.authorName}
+                  </span>
                   <time dateTime={reply.createdAt}>{formatTimestamp(reply.createdAt)}</time>
                 </div>
                 <p className="whitespace-pre-wrap break-words">{reply.body}</p>
@@ -249,7 +251,7 @@ export function ThreadView({
             onChange={(event) => setDraft(event.target.value)}
             aria-invalid={replyError !== null || undefined}
             aria-describedby={replyError !== null ? "reply-error" : undefined}
-            className="rounded-md border border-input bg-transparent px-3 py-2 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="rounded-md border border-input bg-transparent px-3 py-2 text-sm focus-visible:border-ring"
           />
           {replyError === null ? null : (
             <p id="reply-error" role="alert" className="text-sm text-destructive">

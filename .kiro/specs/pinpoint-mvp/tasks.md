@@ -415,7 +415,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
 - [x] 13. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 14. Build the Dashboard, Review_Workspace, Bridge, fallback, reattach and UI polish
+- [x] 14. Build the Dashboard, Review_Workspace, Bridge, fallback, reattach and UI polish
   - [x] 14.1 Implement design tokens and the logo
     - `packages/shared/src/design-tokens.ts` and `tokensToCssVariables()`; Tailwind and shadcn/ui theme mapped to the CSS variables; replace the provisional annotation stylesheet with token-based styles; original `pinpoint-logo.svg` used as `apps/web/app/icon.svg` and inlined in the launcher
     - _Requirements: 30.1, 30.2, 30.3, 30.4, 30.5, 30.7_
@@ -480,11 +480,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Reattach mode in the ReviewModeController with an indicator showing the Feedback title, next selection sends only the Anchor through `api.reattach` with a 10-second timeout, Escape exits without a request, success re-renders the Pin with its existing number, failure keeps the badge and stays in reattach mode; reattach controls in the workspace sidebar (`reattach.start`) and the In_Page_Panel; `feedback.state` messages for sidebar badges; unlocated thread selection leaves scroll and Pins unchanged
     - _Requirements: 25.9, 28.1, 28.3, 28.4, 28.6, 28.7, 28.9_
 
-  - [~] 14.17 Write unit tests for reattach
+  - [x] 14.17 Write unit tests for reattach
     - Indicator shown, no Composer opened, Escape sends nothing, success removes the badge and renders the Pin, failure and timeout keep reattach mode
     - _Requirements: 28.3, 28.4, 28.6, 28.7, 28.9_
 
-  - [~] 14.18 Complete keyboard and layout accessibility
+  - [x] 14.18 Complete keyboard and layout accessibility
     - Token-based 2 px focus ring with 3:1 contrast on all Dashboard, workspace and annotation controls, accessible names on icon-only controls, focus trap and focus return for dialogs, responsive layouts without horizontal scroll from 360 to 1920 px
     - _Requirements: 29.4, 29.5, 29.7, 29.9_
 

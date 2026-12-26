@@ -102,6 +102,9 @@ export function ReviewWorkspace({
   // The thread from the link is sent to the Widget once it reports its Feedback state.
   const pendingSelect = useRef<string | null>(initialThreadId);
   const entryRefs = useRef(new Map<string, HTMLLIElement>());
+  const reattachButtons = useRef(new Map<string, HTMLButtonElement>());
+  // The Feedback whose Reattach button gets focus once reattach mode has ended.
+  const returnFocusTo = useRef<string | null>(null);
 
   const loadList = useCallback(
     async (url: string) => {
@@ -226,6 +229,13 @@ export function ReviewWorkspace({
     entryRefs.current.get(selectedId)?.scrollIntoView?.({ block: "nearest" });
   }, [selectedId]);
 
+  useEffect(() => {
+    const id = returnFocusTo.current;
+    if (reattachingId !== null || id === null) return;
+    returnFocusTo.current = null;
+    reattachButtons.current.get(id)?.focus();
+  }, [reattachingId]);
+
   const toggleReviewMode = () => {
     const next = !reviewMode;
     setReviewMode(next);
@@ -240,6 +250,8 @@ export function ReviewWorkspace({
 
   /** Leaves reattach mode without a request, like Escape in the site (Req 28.6). */
   const cancelReattach = () => {
+    // The Cancel control disappears, so focus goes back to the Reattach button (Req 29.9).
+    returnFocusTo.current = reattachingId;
     setReviewMode(false);
     setReattachingId(null);
     controllerRef.current?.setReviewMode(false);
@@ -271,7 +283,8 @@ export function ReviewWorkspace({
   const openUrl = fallbackUrl(currentUrl, baseUrl);
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    // data-layout="wide" lets the Dashboard <main> use the full width for the iframe.
+    <div data-layout="wide" className="flex min-w-0 flex-col gap-4">
       <header className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="truncate text-xl font-semibold">{projectName}</h1>
@@ -290,7 +303,6 @@ export function ReviewWorkspace({
           onClick={toggleReviewMode}
           className={cn(
             "inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
             "disabled:cursor-not-allowed disabled:opacity-50",
             reviewMode ? "border-primary bg-primary text-primary-foreground" : "border-input",
           )}
@@ -403,6 +415,10 @@ export function ReviewWorkspace({
                       : undefined
                   }
                   reattaching={entry.feedback.id === reattachingId}
+                  reattachRef={(node) => {
+                    if (node === null) reattachButtons.current.delete(entry.feedback.id);
+                    else reattachButtons.current.set(entry.feedback.id, node);
+                  }}
                   itemRef={(node) => {
                     if (node === null) entryRefs.current.delete(entry.feedback.id);
                     else entryRefs.current.set(entry.feedback.id, node);
@@ -434,6 +450,7 @@ function SidebarItem({
   onSelect,
   onReattach,
   reattaching = false,
+  reattachRef,
   itemRef,
   children,
 }: {
@@ -444,6 +461,7 @@ function SidebarItem({
   onReattach?: () => void;
   /** True while the Widget is in reattach mode for this Feedback. */
   reattaching?: boolean;
+  reattachRef: (node: HTMLButtonElement | null) => void;
   itemRef: (node: HTMLLIElement | null) => void;
   children: ReactNode;
 }) {
@@ -459,16 +477,18 @@ function SidebarItem({
         type="button"
         aria-expanded={selected}
         onClick={onSelect}
-        className="flex flex-col items-start gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="flex flex-col items-start gap-2 rounded-md text-left"
       >
         <span className="flex items-center gap-2">
+          {/* role="img" makes aria-label valid on the span; a plain span may not be named. */}
           <span
+            role="img"
             aria-label={`Pin ${pinNumber}`}
-            className="inline-flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+            className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
           >
             {pinNumber}
           </span>
-          <span className="break-words font-medium">{feedback.title}</span>
+          <span className="min-w-0 font-medium wrap-anywhere">{feedback.title}</span>
         </span>
         <span className="flex flex-wrap items-center gap-2">
           <CategoryBadge category={feedback.category} />
@@ -478,6 +498,7 @@ function SidebarItem({
       </button>
       {onReattach === undefined ? null : (
         <Button
+          ref={reattachRef}
           type="button"
           size="sm"
           variant="outline"

@@ -128,9 +128,18 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /*
+   * The one focus indicator for every control (Req 29.4): a 2 px outline in the focus color,
+   * offset onto the surrounding surface, where it has at least 3:1 contrast (CONTRAST_PAIRS).
+   * Components must not remove it with outline-none or replace it with a ring.
+   */
+  :focus-visible {
+    outline: var(--pp-focus-ring-width) solid var(--pp-color-focus);
+    outline-offset: var(--pp-focus-ring-offset);
   }
 }

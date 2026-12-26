@@ -351,7 +351,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
 - [x] 11. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 12. Add threads, replies, status, filters, invites and membership
+- [x] 12. Add threads, replies, status, filters, invites and membership
   - [x] 12.1 Implement the Feedback list mode and detail endpoint
     - `cursor.ts` (`encodeCursor`, `decodeCursor` with HKDF-derived HMAC key bound to the Project ID); list mode with `status`, `category`, `authorId`, `pageId` filters ordered by `(createdAt desc, id desc)`, 50 per page; pure filter predicate shared with tests; foreign `pageId` gives the Not_Found_Response; `GET /api/projects/:pid/feedback/:fid` with author name and Reply count
     - _Requirements: 17.4, 17.5, 17.8, 21.1, 21.4, 21.5, 28.2_
@@ -408,7 +408,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 42: A Project always keeps an Owner**
     - **Validates: Requirements 23.4**
 
-  - [~] 12.15 Write database integration tests for collaboration
+  - [x] 12.15 Write database integration tests for collaboration
     - Cross-project ID mixing for Feedback, Replies, Invites, Memberships and `pageId`; Reply ordering in SQL; Invite accept for an existing member; revoked Invite invalid; two concurrent "demote last Owner" requests never leave zero Owners
     - _Requirements: 6.7, 6.8, 19.4, 21.5, 22.7, 22.8, 23.4, 23.7_
 

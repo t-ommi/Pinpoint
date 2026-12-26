@@ -1,19 +1,19 @@
 // Database integration tests for Projects (Req 5.7, 5.8, 5.10). Requests run through the real
 // route handlers and Permission_Guard with the Prisma implementations bound to
 // TEST_DATABASE_URL. Runs only through `pnpm test:db`.
-import { ProjectParams } from "@pinpoint/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { AuthStore } from "@/server/auth-core";
 import { fixedDb } from "@/server/db-source";
-import { defineRoute, json } from "@/server/http";
 import type { RouteDeps } from "@/server/http";
 import { feedbackCollectionRoutes } from "@/server/routes/feedback";
 import { projectArchiveRoute, projectCollectionRoutes } from "@/server/routes/projects";
+import { replyRoutes } from "@/server/routes/replies";
 import { reviewTokenRoute } from "@/server/routes/review-token";
 import { createPrismaFeedbackRepo } from "@/server/services/feedback";
 import { createPrismaProjectRepo, prismaProjectWriter } from "@/server/services/projects";
 import type { ProjectRepo } from "@/server/services/projects";
+import { createPrismaReplyRepo } from "@/server/services/replies";
 import {
   SITE,
   call,
@@ -100,21 +100,7 @@ describe("archived Project writes (Req 5.7)", () => {
     expect(archived.status).toBe(200);
     expect(((await archived.json()) as { archivedAt: string | null }).archivedAt).not.toBeNull();
 
-    // Reply creation has no route yet (task 12); this probe runs the real pipeline and guard
-    // for the `reply.create` operation and inserts a Reply only if the guard lets it through.
-    const replyRoute = defineRoute(
-      {
-        op: "reply.create",
-        params: ProjectParams,
-        handler: async ({ principal }) => {
-          await prisma.reply.create({
-            data: { feedbackId, authorId: principal.userId, body: "Too late" },
-          });
-          return json({ ok: true }, { status: 201 });
-        },
-      },
-      deps,
-    );
+    const replyRoute = replyRoutes(createPrismaReplyRepo(fixedDb(prisma)), deps).POST;
 
     const before = {
       feedback: await prisma.feedback.count(),
@@ -137,7 +123,7 @@ describe("archived Project writes (Req 5.7)", () => {
       await call(replyRoute, `/api/projects/${projectId}/feedback/${feedbackId}/replies`, {
         claims: owner,
         body: { body: "Too late" },
-        params,
+        params: { projectId, feedbackId },
       }),
       await call(reviewTokenRoute(deps), `/api/projects/${projectId}/review-token`, {
         method: "POST",

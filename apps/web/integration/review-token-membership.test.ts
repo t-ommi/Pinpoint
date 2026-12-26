@@ -1,15 +1,13 @@
 // Database integration tests: a Review_Token is checked against the current Membership on every
 // request (Req 8.5). The token stays valid; removing the Membership gives the Not_Found_Response
 // and a Role downgrade gives 403. Runs only through `pnpm test:db`.
-import { UuidSchema } from "@pinpoint/shared";
+import { STATUSES } from "@pinpoint/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { z } from "zod";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { AuthStore } from "@/server/auth-core";
 import { fixedDb } from "@/server/db-source";
-import { defineRoute, json } from "@/server/http";
 import type { RouteDeps } from "@/server/http";
-import { feedbackCollectionRoutes, meRoute } from "@/server/routes/feedback";
+import { feedbackCollectionRoutes, feedbackItemRoutes, meRoute } from "@/server/routes/feedback";
 import { projectCollectionRoutes } from "@/server/routes/projects";
 import { reviewTokenRoute } from "@/server/routes/review-token";
 import { createPrismaFeedbackRepo } from "@/server/services/feedback";
@@ -76,28 +74,9 @@ describe("Review_Token and current Membership (Req 8.5)", () => {
     feedbackId = ((await fb.json()) as { id: string }).id;
   });
 
-  // The Status-change route arrives with task 12. This Widget route runs the real pipeline and
-  // guard for `feedback.status` (minimum Member) and writes only when the guard allows it.
-  function statusRoute() {
-    return defineRoute(
-      {
-        widget: true,
-        op: "feedback.status",
-        params: z.object({ projectId: UuidSchema, feedbackId: UuidSchema }),
-        resource: (p) => ({ kind: "feedback", id: p.feedbackId }),
-        handler: async ({ params }) => {
-          await prisma.feedback.update({
-            where: { id: params.feedbackId },
-            data: { status: "IN_PROGRESS" },
-          });
-          return json({ ok: true });
-        },
-      },
-      deps,
-    );
-  }
-
-  const asWidget = (extra: { body?: unknown; params?: Record<string, string> } = {}) => ({
+  const asWidget = (
+    extra: { method?: string; body?: unknown; params?: Record<string, string> } = {},
+  ) => ({
     bearer: token,
     origin: SITE,
     params: { projectId },
@@ -108,11 +87,16 @@ describe("Review_Token and current Membership (Req 8.5)", () => {
     return call(meRoute(deps), `/api/projects/${projectId}/me`, asWidget());
   }
 
+  // The real Status-change route: `feedback.status` needs at least Member (Req 20.5).
   async function changeStatus(): Promise<Response> {
     return call(
-      statusRoute(),
+      feedbackItemRoutes(createPrismaFeedbackRepo(fixedDb(prisma)), deps).PATCH,
       `/api/projects/${projectId}/feedback/${feedbackId}`,
-      asWidget({ body: {}, params: { projectId, feedbackId } }),
+      asWidget({
+        method: "PATCH",
+        body: { status: STATUSES[1] },
+        params: { projectId, feedbackId },
+      }),
     );
   }
 

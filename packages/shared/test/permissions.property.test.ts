@@ -1,7 +1,15 @@
 // Feature: pinpoint-mvp, Property 8: Permission matrix follows the Role order
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { can, PERMISSIONS, ROLES, roleMeets, roleRank, type Operation, type Role } from "../src/index";
+import {
+  can,
+  PERMISSIONS,
+  ROLES,
+  roleMeets,
+  roleRank,
+  type Operation,
+  type Role,
+} from "../src/index";
 
 /** Independent model of the Role order: position in a list ordered lowest to highest (Req 6.12). */
 const ORDER_LOW_TO_HIGH: readonly Role[] = ["Reviewer", "Member", "Owner"];

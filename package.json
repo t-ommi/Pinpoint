@@ -12,6 +12,7 @@
     "test": "pnpm run test:scripts && pnpm run test:prisma && pnpm -r --if-present run test",
     "test:scripts": "vitest run",
     "test:prisma": "vitest run --config prisma/vitest.config.ts",
+    "test:db": "vitest run --config prisma/vitest.db.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:e2e": "playwright test --project=chromium",

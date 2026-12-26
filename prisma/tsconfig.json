@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["*.ts", "../prisma.config.ts"]
+  "include": ["*.ts", "integration/*.ts", "../prisma.config.ts"]
 }

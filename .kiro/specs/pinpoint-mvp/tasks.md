@@ -106,7 +106,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
 - [x] 3. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 4. Create the database schema, migrations and seed
+- [x] 4. Create the database schema, migrations and seed
   - [x] 4.1 Write the Prisma schema and initial migration
     - `prisma/schema.prisma` with User, Project, Membership, Page, Feedback, Reply, Invite, RateLimitHit and the Auth.js adapter models (UUID ids, `createdAt`, `updatedAt`), enums with `@map` labels matching the Glossary, unique and foreign key constraints from the design
     - `prisma.config.ts` pointing the CLI at `DIRECT_URL`
@@ -128,7 +128,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `prisma/seed.ts` upserting 3 Users (one per Role), 1 Project with `baseUrl = DEMO_URL`, 3 Memberships, 1 Page and 3 Feedback items across Open and Resolved, all by natural keys or fixed UUIDs
     - _Requirements: 3.12, 3.13_
 
-  - [~] 4.5 Write database integration tests for schema integrity
+  - [x] 4.5 Write database integration tests for schema integrity
     - Foreign key and uniqueness rejections, `resolvedAt` and Invite Role CHECKs, `prisma migrate diff --exit-code` returns 0, seed run twice gives identical row counts
     - _Requirements: 3.3, 3.4, 3.5, 3.6, 3.11, 3.12, 3.13, 20.4, 23.5_
 

@@ -103,7 +103,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 45: Bridge messages round trip**
     - **Validates: Requirements 26.1**
 
-- [~] 3. Checkpoint - Ensure all tests pass
+- [x] 3. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 4. Create the database schema, migrations and seed

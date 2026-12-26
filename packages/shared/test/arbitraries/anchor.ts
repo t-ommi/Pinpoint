@@ -1,14 +1,15 @@
 // fast-check generators for Anchor objects, shared by the Anchor_Parser and Anchor_Printer tests
 // (Properties for Req 14.3 to 14.6).
 //
-// String lengths are counted in UTF-16 code units, as Zod's `.min` and `.max` count them. Lengths
-// are biased towards the schema bounds, and characters mix 1-, 2-, 3- and 4-byte UTF-8 sequences
-// together with JSON characters that need escaping.
+// String lengths are counted in Unicode code points, as Zod 4's string `.min` and `.max` count them
+// (a 4-byte character such as "😀" is two UTF-16 code units but one code point). Lengths are biased
+// towards the schema bounds, and characters mix 1-, 2-, 3- and 4-byte UTF-8 sequences together
+// with JSON characters that need escaping.
 import * as fc from "fast-check";
 import { MAX_ANCHOR_BYTES, printAnchor, utf8ByteLength, type Anchor } from "../../src/index";
 
-/** One- or two-code-unit strings: ASCII, JSON escapes, 2-byte, 3-byte and 4-byte characters. */
-const unitArb: fc.Arbitrary<string> = fc.oneof(
+/** Single code points: ASCII, JSON escapes, 2-byte, 3-byte and 4-byte characters. */
+const codePointArb: fc.Arbitrary<string> = fc.oneof(
   { weight: 12, arbitrary: fc.constantFrom(..."abcXYZ019-_.#>: ".split("")) },
   { weight: 1, arbitrary: fc.constantFrom('"', "\\", "\n", "\t", "\u0000") },
   { weight: 2, arbitrary: fc.constantFrom("é", "ß", "Ж", "ñ") },
@@ -16,25 +17,14 @@ const unitArb: fc.Arbitrary<string> = fc.oneof(
   { weight: 1, arbitrary: fc.constantFrom("😀", "🎯", "𝒜") },
 );
 
-/** Joins `units` up to exactly `length` code units, never splitting a surrogate pair. */
-function fitLength(units: readonly string[], length: number): string {
-  let out = "";
-  for (const unit of units) {
-    if (out.length + unit.length > length) continue;
-    out += unit;
-    if (out.length === length) break;
-  }
-  return out.padEnd(length, "a");
-}
-
-/** Strings of `min` to `max` code units, with `min` and `max` themselves generated often. */
+/** Strings of `min` to `max` code points, with `min` and `max` themselves generated often. */
 export const boundedTextArb = (min: number, max: number): fc.Arbitrary<string> =>
   fc
     .oneof(fc.constant(min), fc.constant(max), fc.integer({ min, max }))
     .chain((length) =>
       fc
-        .array(unitArb, { minLength: length, maxLength: length })
-        .map((units) => fitLength(units, length)),
+        .array(codePointArb, { minLength: length, maxLength: length })
+        .map((codePoints) => codePoints.join("")),
     );
 
 /** Fractions in [0, 1], including exactly 0 and 1 and never `-0`. */

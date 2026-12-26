@@ -185,9 +185,9 @@ const repeatedParamArb: fc.Arbitrary<string[]> = fc.array(fc.string({ maxLength:
 // ---------------------------------------------------------------------------------------------
 // Valid values
 
-/** Strings of `min` to `max` code units whose trimmed length is still at least `min`. */
+/** Strings of `min` to `max` code points whose trimmed length is still at least `min` code points. */
 const validTrimmedTextArb = ({ min, max }: { min: number; max: number }): fc.Arbitrary<string> =>
-  boundedTextArb(min, max).filter((s) => s.trim().length >= min);
+  boundedTextArb(min, max).filter((s) => Array.from(s.trim()).length >= min);
 
 const validNameArb = validTrimmedTextArb(LIMITS.name);
 

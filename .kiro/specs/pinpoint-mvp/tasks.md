@@ -215,19 +215,19 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Current Canonical_URL, Feedback list, `located` map; `setPageUrl` fetches only on Canonical_URL change and clears previous Pins; stored Anchors through `parseAnchorValue` (invalid ones become unlocated); pure `assignPinNumbers` by `(createdAt, id)`
     - _Requirements: 7.11, 7.12, 14.9, 18.2_
 
-  - [~] 7.2 Write property test for page-change fetches
+  - [x] 7.2 Write property test for page-change fetches
     - **Property 16: Page changes trigger fetches only on Canonical_URL change**
     - **Validates: Requirements 7.11, 7.12**
 
-  - [~] 7.3 Write property test for invalid stored Anchors
+  - [x] 7.3 Write property test for invalid stored Anchors
     - **Property 26: Invalid stored Anchors become unlocated without data loss**
     - **Validates: Requirements 14.9**
 
-  - [~] 7.4 Write property test for Pin numbering
+  - [x] 7.4 Write property test for Pin numbering
     - **Property 32: Pin numbering is stable**
     - **Validates: Requirements 18.2, 18.8, 28.7**
 
-  - [~] 7.5 Implement the PinRenderer and PositionLoop
+  - [x] 7.5 Implement the PinRenderer and PositionLoop
     - One `<button>` per located Feedback in the fixed overlay, pure `pinPosition`, `aria-label` with number, title and Status, resolved color plus check glyph, activation by click, Enter and Space through `panel.openThread`; re-measure on capture `scroll`, `resize`, `ResizeObserver` in one `requestAnimationFrame`; in-place Status updates
     - _Requirements: 18.1, 18.3, 18.5, 18.6, 18.7, 18.9, 18.10_
 
@@ -243,7 +243,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Fake timers prove at most one pass per 250 ms and retries stop after resolution; Pin button semantics, `aria-label`, resolved style, activation keys, Status update in place
     - _Requirements: 15.9, 15.10, 18.4, 18.5, 18.6, 18.7, 18.9_
 
-  - [~] 7.9 Implement the Composer
+  - [x] 7.9 Implement the Composer
     - `role="dialog"` form inside the UiRoot with title, body, Category (default Other), submit and cancel; pure `placeBeside` with 8 px margin; validation through `ComposerInputSchema` with per-field messages and focus on the first invalid field; submit disabled until response; success closes and adds the Pin; failure keeps values and shows the reason; cancel and Escape return focus to the selected element; a new selection moves the Composer and swaps the Anchor; focus trap; Anchor generation error message with Composer closed
     - _Requirements: 13.9, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.9, 16.10, 29.9_
 

@@ -99,6 +99,14 @@
     "7.10 Write property test for Composer placement": {
       "status": "passed",
       "lastRunTimestamp": 1798318150926
+    },
+    "8.2 Write property test for API origin derivation": {
+      "status": "passed",
+      "lastRunTimestamp": 1798318962413
+    },
+    "8.5 Write property test for Review_Token verification": {
+      "status": "passed",
+      "lastRunTimestamp": 1798318996683
     }
   },
   "executionHistory": {
@@ -991,6 +999,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313482745
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798318928052
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798319272309
       }
     ],
     "8.3 Write unit tests for the widget bootstrap": [
@@ -998,6 +1016,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313482839
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798318933566
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798319273312
       }
     ],
     "8.4 Implement the route pipeline skeleton and Review_Tokens": [
@@ -1022,6 +1050,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313483032
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798318938575
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798319274326
       }
     ],
     "8.6 Implement the first Feedback endpoints": [
@@ -1029,6 +1067,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313483129
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798318945054
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798319275293
       }
     ],
     "8.7 Write property test for author assignment": [

@@ -261,11 +261,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - esbuild IIFE build, `scripts/check-widget-size.ts` (150 KB gzip limit), copy to `apps/web/public/widget.js`
     - _Requirements: 2.4, 2.5, 7.11, 8.6, 8.7, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10_
 
-  - [~] 8.2 Write property test for API origin derivation
+  - [x] 8.2 Write property test for API origin derivation
     - **Property 2: Widget API origin derivation**
     - **Validates: Requirements 2.4, 2.5**
 
-  - [~] 8.3 Write unit tests for the widget bootstrap
+  - [x] 8.3 Write unit tests for the widget bootstrap
     - Missing or whitespace project ID, non-http `src`, second script tag, init failure cleanup, hosts wired before the launcher is interactive, sign-in state in the launcher, `sessionStorage` key and no other storage writes, 401 handling
     - _Requirements: 2.5, 8.6, 8.7, 10.2, 10.4, 10.5, 10.7, 10.8, 10.10_
 
@@ -275,11 +275,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Minimal `guard.ts` `requireMember` for Bearer principals; `scripts/dev-review-token.ts` that mints a token for a seeded User in development only
     - _Requirements: 6.5, 8.1, 8.3, 8.4, 9.3, 9.8, 31.2, 31.3_
 
-  - [~] 8.5 Write property test for Review_Token verification
+  - [x] 8.5 Write property test for Review_Token verification
     - **Property 17: Review_Token verification**
     - **Validates: Requirements 8.1, 8.3, 8.4**
 
-  - [~] 8.6 Implement the first Feedback endpoints
+  - [x] 8.6 Implement the first Feedback endpoints
     - `services/feedback.ts` create transaction (Page upsert plus Feedback with Status Open, author from principal, retry once on upsert race); `GET /api/projects/:pid/feedback?pageUrl=` (full Page list ascending, cap 500, empty list for unknown Page), `POST /api/projects/:pid/feedback` (invalid page URL, disallowed origin and invalid Anchor give 400), `GET /api/projects/:pid/me`
     - _Requirements: 6.9, 7.9, 7.10, 14.7, 14.8, 17.1, 17.2, 17.3, 17.6, 17.7_
 

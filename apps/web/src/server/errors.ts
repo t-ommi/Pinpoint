@@ -7,6 +7,9 @@ export type ApiErrorCode =
   | "origin_not_allowed"
   | "unauthorized"
   | "validation_failed"
+  | "invalid_page_url"
+  | "page_origin_not_allowed"
+  | "invalid_anchor"
   | "not_found"
   | "forbidden"
   | "internal";
@@ -48,6 +51,29 @@ export class Unauthorized extends ApiError {
 export class ValidationFailed extends ApiError {
   constructor(fields: readonly string[]) {
     super(400, "validation_failed", "Some fields are invalid.", fields);
+  }
+}
+
+/** A page URL the URL_Normalizer rejects (Req 7.10). */
+export class InvalidPageUrlError extends ApiError {
+  constructor() {
+    super(400, "invalid_page_url", "The page URL is invalid.", ["pageUrl"]);
+  }
+}
+
+/** A page URL whose origin is not the Base_URL origin or an Allowed_Origins entry (Req 7.9). */
+export class PageOriginNotAllowed extends ApiError {
+  constructor() {
+    super(400, "page_origin_not_allowed", "The page URL origin is not allowed for the project.", [
+      "pageUrl",
+    ]);
+  }
+}
+
+/** An Anchor the Anchor_Parser rejects (Req 14.8). */
+export class InvalidAnchorError extends ApiError {
+  constructor() {
+    super(400, "invalid_anchor", "The anchor is invalid.", ["anchor"]);
   }
 }
 

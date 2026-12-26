@@ -488,7 +488,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Token-based 2 px focus ring with 3:1 contrast on all Dashboard, workspace and annotation controls, accessible names on icon-only controls, focus trap and focus return for dialogs, responsive layouts without horizontal scroll from 360 to 1920 px
     - _Requirements: 29.4, 29.5, 29.7, 29.9_
 
-- [~] 15. Checkpoint - Ensure all tests pass
+- [x] 15. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 16. Harden validation, rate limits and safe rendering

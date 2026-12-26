@@ -99,7 +99,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `bridge.ts`: `BRIDGE_PROTOCOL_VERSION = 1`, envelope `{ ns, v, type, payload }`, discriminated union for every message type in the design table, `parseBridgeMessage`
     - _Requirements: 26.1, 26.6, 26.7_
 
-  - [~] 2.18 Write property test for Bridge message round trip
+  - [x] 2.18 Write property test for Bridge message round trip
     - **Property 45: Bridge messages round trip**
     - **Validates: Requirements 26.1**
 

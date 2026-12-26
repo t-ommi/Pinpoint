@@ -4,7 +4,7 @@ import {
   type AnnotationHandle,
   type AnnotationOptions,
 } from "@pinpoint/annotation";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   bootstrap,
   hasWidgetInstance,
@@ -268,6 +268,8 @@ describe("Host_Interfaces (Req 10.4)", () => {
 
 describe("launcher sign-in state (Req 10.7, 10.8)", () => {
   it("signed out: shows sign-in, keeps Review_Mode off and sends no request", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    onTestFinished(() => open.mockRestore());
     const net = recordingFetch();
     const tracked = trackedInit();
     const instance = start({
@@ -355,6 +357,8 @@ describe("Review_Token storage (Req 8.6)", () => {
 
 describe("HTTP 401 (Req 8.7)", () => {
   it("removes the token, turns Review_Mode off and shows the sign-in prompt", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    onTestFinished(() => open.mockRestore());
     sessionStorage.setItem(tokenKey(PROJECT_ID), "tok");
     const net = recordingFetch();
     const tracked = trackedInit();

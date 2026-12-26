@@ -96,6 +96,7 @@ export function bootstrap(env: BootstrapEnv): WidgetInstance | null {
   let launcher: Launcher | null = null;
   let stopNavigation: (() => void) | null = null;
   let unsubscribeAuth: (() => void) | null = null;
+  let disposeAuth: (() => void) | null = null;
   let destroyed = false;
 
   const teardown = () => {
@@ -104,6 +105,7 @@ export function bootstrap(env: BootstrapEnv): WidgetInstance | null {
     const steps = [
       () => stopNavigation?.(),
       () => unsubscribeAuth?.(),
+      () => disposeAuth?.(),
       () => launcher?.destroy(),
       () => handle?.destroy(),
       // Remove a UiRoot left behind by an init that threw part-way (Req 10.10).
@@ -141,7 +143,8 @@ export function bootstrap(env: BootstrapEnv): WidgetInstance | null {
 
   try {
     const storage = createBrowserStorage(win);
-    const auth = createWidgetAuth({ storage, projectId });
+    const auth = createWidgetAuth({ storage, projectId, apiOrigin, window: win });
+    disposeAuth = () => auth.dispose();
     const api = createApiClient({
       apiOrigin,
       projectId,

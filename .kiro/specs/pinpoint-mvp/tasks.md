@@ -327,15 +327,15 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `cors.ts` with `corsDecision`, `preflightHeaders(methods)`, `applyCors`; `OPTIONS` handlers on every Widget route (204, allowed methods per route, `Authorization, Content-Type`, max age 600); denied non-preflight 403 without ACAO; never `*` or credentials
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.9_
 
-  - [~] 10.8 Write property test for CORS headers
+  - [x] 10.8 Write property test for CORS headers
     - **Property 18: CORS headers**
     - **Validates: Requirements 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.9**
 
-  - [~] 10.9 Implement project services and routes
+  - [x] 10.9 Implement project services and routes
     - `services/projects.ts` and routes: `GET`/`POST /api/projects` (Project plus Owner Membership in one transaction, Allowed_Origins initialized to the Base_URL origin), `PATCH /api/projects/:pid` (1 to 20 normalized, deduplicated origins), `POST /api/projects/:pid/archive`
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.10_
 
-  - [~] 10.10 Implement Review_Token issue and the sign-in popup
+  - [x] 10.10 Implement Review_Token issue and the sign-in popup
     - `POST /api/projects/:pid/review-token` (Session only, 409 when archived), `/widget-auth` page checking `origin` with `isOriginAllowed` and posting `pinpoint.token` to the opener with that exact target origin; widget `AuthProvider.signIn` with `window.open`, `popup_blocked` result and a Zod-validated token listener filtered by origin and source
     - Remove the development token script dependency from the widget path
     - _Requirements: 5.7, 8.1, 8.2, 8.8, 8.9, 8.10, 8.11_

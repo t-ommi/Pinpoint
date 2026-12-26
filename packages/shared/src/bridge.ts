@@ -4,15 +4,13 @@
 import { z } from "zod";
 import type { Result } from "./result";
 import { MAX_PAGE_URL_LENGTH } from "./url";
+import { MAX_REVIEW_TOKEN_LENGTH } from "./widget-auth";
 
 /** Current Bridge protocol version (Req 26.1, assumed). */
 export const BRIDGE_PROTOCOL_VERSION = 1;
 
 /** Namespace that marks a `message` event as a Bridge message. */
 export const BRIDGE_NAMESPACE = "pinpoint";
-
-/** Upper bound for a Review_Token string; the signed token is far shorter. */
-const MAX_REVIEW_TOKEN_LENGTH = 4096;
 
 const FeedbackIdSchema = z.uuid();
 const UrlFieldSchema = z.string().min(1).max(MAX_PAGE_URL_LENGTH);

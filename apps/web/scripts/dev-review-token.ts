@@ -1,4 +1,5 @@
-// Development-only Review_Token minter, used until the sign-in popup exists (task 10.10).
+// Development-only Review_Token minter. The Widget signs in through the `/widget-auth` popup and
+// does not use this script; the widget-slice end-to-end test uses it to skip the popup.
 //
 //   pnpm --filter @pinpoint/web dev:review-token [--email owner@example.test] [--project <uuid>]
 //

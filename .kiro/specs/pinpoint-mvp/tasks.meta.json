@@ -119,6 +119,10 @@
     "10.6 Write property test for access check order": {
       "status": "passed",
       "lastRunTimestamp": 1798321765295
+    },
+    "10.8 Write property test for CORS headers": {
+      "status": "passed",
+      "lastRunTimestamp": 1798321982400
     }
   },
   "executionHistory": {
@@ -1283,6 +1287,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313484318
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798321874048
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798322299028
       }
     ],
     "10.9 Implement project services and routes": [
@@ -1290,6 +1304,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313484412
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798321881396
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798322301212
       }
     ],
     "10.10 Implement Review_Token issue and the sign-in popup": [
@@ -1297,6 +1321,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313484509
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798321893440
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798322299881
       }
     ],
     "10.11 Write unit tests for the sign-in popup flow": [

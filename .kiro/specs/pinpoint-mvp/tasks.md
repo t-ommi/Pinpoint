@@ -37,7 +37,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Property 6: Email normalization is idempotent and case-insensitive**
     - Validates: Requirements 4.8, 22.1**
 
-  - [ ] 2.3 Implement the permission matrix
+  - [x] 2.3 Implement the permission matrix
     - `permissions.ts` with `PERMISSIONS` (including `feedback.reattach`, `reviewToken.create`, `membership.list`), `roleRank`, `roleMeets`, `can`
     - _Requirements: 6.1, 6.2, 6.3, 6.11, 6.12, 8.1, 28.5_
 

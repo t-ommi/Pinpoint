@@ -27,6 +27,10 @@
     "2.12 Write property test for the Anchor round trip": {
       "status": "passed",
       "lastRunTimestamp": 1798311530614
+    },
+    "2.13 Write property test for Anchor parser rejection": {
+      "status": "passed",
+      "lastRunTimestamp": 1798311790668
     }
   },
   "executionHistory": {
@@ -225,6 +229,18 @@
         "executionId": "42f7ad68-804e-4925-a34e-25775f2153e0",
         "chatSessionId": "sess_88c52e97-072b-4831-bfd0-a54c7d904832",
         "timestamp": 1798311564694
+      }
+    ],
+    "2.13 Write property test for Anchor parser rejection": [
+      {
+        "executionId": "6150d0f8-14dc-40aa-a09b-e8e266044f7b",
+        "chatSessionId": "sess_6fe126cf-82c3-4eb0-94aa-612dc362e6e6",
+        "timestamp": 1798311650549
+      },
+      {
+        "executionId": "6150d0f8-14dc-40aa-a09b-e8e266044f7b",
+        "chatSessionId": "sess_6fe126cf-82c3-4eb0-94aa-612dc362e6e6",
+        "timestamp": 1798311804886
       }
     ]
   }

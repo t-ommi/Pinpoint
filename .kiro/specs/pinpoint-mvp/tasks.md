@@ -79,7 +79,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 24: Anchor print and parse round trip**
     - **Validates: Requirements 14.1, 14.2, 14.3, 14.5, 14.6**
 
-  - [ ]* 2.13 Write property test for Anchor parser rejection
+  - [x] 2.13 Write property test for Anchor parser rejection
     - **Property 25: Anchor parser rejects invalid input**
     - **Validates: Requirements 14.4, 14.8, 28.8**
 

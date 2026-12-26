@@ -14,6 +14,8 @@
 // no read of Page, Feedback, Reply or Invite data (Req 6.4, 6.5).
 import { UuidSchema, roleMeets } from "@pinpoint/shared";
 import type { Operation, Role } from "@pinpoint/shared";
+import { appDb } from "./db-source";
+import type { DbSource } from "./db-source";
 import { fromDbRole } from "./enum-map";
 import type { DbRole } from "./enum-map";
 import { Forbidden, NotFound, ProjectArchived, Unauthorized } from "./errors";
@@ -107,17 +109,21 @@ export type MembershipRow = {
 /** Reads one Membership by `(projectId, userId)`. The default reads through Prisma. */
 export type MembershipReader = (projectId: string, userId: string) => Promise<MembershipRow | null>;
 
-export const prismaMembershipReader: MembershipReader = async (projectId, userId) => {
-  if (!UuidSchema.safeParse(projectId).success || !UuidSchema.safeParse(userId).success) {
-    return null;
-  }
-  // Imported lazily so modules that only use the pure parts do not open a database pool.
-  const { prisma } = await import("./db");
-  return prisma.membership.findUnique({
-    where: { projectId_userId: { projectId, userId } },
-    select: { role: true, project: { select: { id: true, archivedAt: true } } },
-  });
-};
+/** The Prisma Membership reader on the client from `db`; database tests pass a test client. */
+export function createPrismaMembershipReader(db: DbSource): MembershipReader {
+  return async (projectId, userId) => {
+    if (!UuidSchema.safeParse(projectId).success || !UuidSchema.safeParse(userId).success) {
+      return null;
+    }
+    const prisma = await db();
+    return prisma.membership.findUnique({
+      where: { projectId_userId: { projectId, userId } },
+      select: { role: true, project: { select: { id: true, archivedAt: true } } },
+    });
+  };
+}
+
+export const prismaMembershipReader: MembershipReader = createPrismaMembershipReader(appDb);
 
 export type ResourceKind = "page" | "feedback" | "reply" | "invite";
 
@@ -131,28 +137,35 @@ export type ResourceReader = (
   id: string,
 ) => Promise<boolean>;
 
-export const prismaResourceReader: ResourceReader = async (projectId, kind, id) => {
-  if (!UuidSchema.safeParse(projectId).success || !UuidSchema.safeParse(id).success) return false;
-  const { prisma } = await import("./db");
-  const select = { id: true } as const;
-  switch (kind) {
-    case "page":
-      return (await prisma.page.findFirst({ where: { id, projectId }, select })) !== null;
-    case "feedback":
-      return (
-        (await prisma.feedback.findFirst({ where: { id, page: { projectId } }, select })) !== null
-      );
-    case "reply":
-      return (
-        (await prisma.reply.findFirst({
-          where: { id, feedback: { page: { projectId } } },
-          select,
-        })) !== null
-      );
-    case "invite":
-      return (await prisma.invite.findFirst({ where: { id, projectId }, select })) !== null;
-  }
-};
+/** The Prisma resource reader on the client from `db`; database tests pass a test client. */
+export function createPrismaResourceReader(db: DbSource): ResourceReader {
+  return async (projectId, kind, id) => {
+    if (!UuidSchema.safeParse(projectId).success || !UuidSchema.safeParse(id).success) {
+      return false;
+    }
+    const prisma = await db();
+    const select = { id: true } as const;
+    switch (kind) {
+      case "page":
+        return (await prisma.page.findFirst({ where: { id, projectId }, select })) !== null;
+      case "feedback":
+        return (
+          (await prisma.feedback.findFirst({ where: { id, page: { projectId } }, select })) !== null
+        );
+      case "reply":
+        return (
+          (await prisma.reply.findFirst({
+            where: { id, feedback: { page: { projectId } } },
+            select,
+          })) !== null
+        );
+      case "invite":
+        return (await prisma.invite.findFirst({ where: { id, projectId }, select })) !== null;
+    }
+  };
+}
+
+export const prismaResourceReader: ResourceReader = createPrismaResourceReader(appDb);
 
 // ---------------------------------------------------------------------------------------------
 // Authentication

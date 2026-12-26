@@ -13,6 +13,8 @@ import { randomBytes } from "node:crypto";
 import { EmailSchema, LIMITS } from "@pinpoint/shared";
 import type { RegisterInput } from "@pinpoint/shared";
 import { z } from "zod";
+import { appDb } from "./db-source";
+import type { DbSource } from "./db-source";
 import { RegistrationFailed } from "./errors";
 import { defaultPasswordHasher } from "./password";
 import type { PasswordHasher } from "./password";
@@ -150,28 +152,28 @@ export async function registerUser(
 
 const userSelect = { id: true, name: true, email: true } as const;
 
-async function db() {
-  // Imported lazily so modules that only use the pure parts do not open a database pool.
-  return (await import("./db")).prisma;
+/** The Prisma store on the client from `db`; database tests pass a test client. */
+export function createPrismaAuthStore(db: DbSource): AuthStore {
+  return {
+    findUserByEmail: async (email) =>
+      (await db()).user.findUnique({
+        where: { email },
+        select: { ...userSelect, passwordHash: true },
+      }),
+    findUserById: async (id) => (await db()).user.findUnique({ where: { id }, select: userSelect }),
+    createUser: async (data) => (await db()).user.create({ data, select: userSelect }),
+    createSession: async (row) => {
+      await (await db()).session.create({ data: row });
+    },
+    findSession: async (sessionToken) =>
+      (await db()).session.findUnique({
+        where: { sessionToken },
+        select: { userId: true, expires: true },
+      }),
+    deleteSession: async (sessionToken) => {
+      await (await db()).session.deleteMany({ where: { sessionToken } });
+    },
+  };
 }
 
-export const prismaAuthStore: AuthStore = {
-  findUserByEmail: async (email) =>
-    (await db()).user.findUnique({
-      where: { email },
-      select: { ...userSelect, passwordHash: true },
-    }),
-  findUserById: async (id) => (await db()).user.findUnique({ where: { id }, select: userSelect }),
-  createUser: async (data) => (await db()).user.create({ data, select: userSelect }),
-  createSession: async (row) => {
-    await (await db()).session.create({ data: row });
-  },
-  findSession: async (sessionToken) =>
-    (await db()).session.findUnique({
-      where: { sessionToken },
-      select: { userId: true, expires: true },
-    }),
-  deleteSession: async (sessionToken) => {
-    await (await db()).session.deleteMany({ where: { sessionToken } });
-  },
-};
+export const prismaAuthStore: AuthStore = createPrismaAuthStore(appDb);

@@ -14,6 +14,8 @@ import {
 import type { Anchor, Category, FeedbackDTO } from "@pinpoint/shared";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
+import { appDb } from "../db-source";
+import type { DbSource } from "../db-source";
 import { fromDbCategory, fromDbStatus, toDbCategory } from "../enum-map";
 import type { DbCategory, DbStatus } from "../enum-map";
 import {
@@ -224,26 +226,30 @@ function prismaWriter(tx: Prisma.TransactionClient): FeedbackWriter {
   };
 }
 
-export const prismaFeedbackRepo: FeedbackRepo = {
-  async readProjectOrigins(projectId) {
-    // Imported lazily so modules that only use the pure parts do not open a database pool.
-    const { prisma } = await import("../db");
-    return prisma.project.findUnique({
-      where: { id: projectId },
-      select: { baseUrl: true, allowedOrigins: true },
-    });
-  },
-  async transaction(fn) {
-    const { prisma } = await import("../db");
-    return prisma.$transaction((tx) => fn(prismaWriter(tx)));
-  },
-  async listPageFeedback(projectId, canonicalUrl, limit) {
-    const { prisma } = await import("../db");
-    return prisma.feedback.findMany({
-      where: { page: { projectId, canonicalUrl } },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      take: limit,
-      select: feedbackSelect,
-    });
-  },
-};
+/** The Prisma repository on the client from `db`; database tests pass a test client. */
+export function createPrismaFeedbackRepo(db: DbSource): FeedbackRepo {
+  return {
+    async readProjectOrigins(projectId) {
+      const prisma = await db();
+      return prisma.project.findUnique({
+        where: { id: projectId },
+        select: { baseUrl: true, allowedOrigins: true },
+      });
+    },
+    async transaction(fn) {
+      const prisma = await db();
+      return prisma.$transaction((tx) => fn(prismaWriter(tx)));
+    },
+    async listPageFeedback(projectId, canonicalUrl, limit) {
+      const prisma = await db();
+      return prisma.feedback.findMany({
+        where: { page: { projectId, canonicalUrl } },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: limit,
+        select: feedbackSelect,
+      });
+    },
+  };
+}
+
+export const prismaFeedbackRepo: FeedbackRepo = createPrismaFeedbackRepo(appDb);

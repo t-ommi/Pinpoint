@@ -9,6 +9,8 @@ import { originOf } from "@pinpoint/shared";
 import type { CreateProjectInput, Role, UpdateProjectInput } from "@pinpoint/shared";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
+import { appDb } from "../db-source";
+import type { DbSource } from "../db-source";
 import { fromDbRole } from "../enum-map";
 import type { DbRole } from "../enum-map";
 import { NotFound, ProjectNotCreated } from "../errors";
@@ -209,33 +211,40 @@ export function prismaProjectWriter(tx: Prisma.TransactionClient): ProjectWriter
   };
 }
 
-export const prismaProjectRepo: ProjectRepo = {
-  async listForUser(userId, archived) {
-    // Imported lazily so modules that only use the pure parts do not open a database pool.
-    const { prisma } = await import("../db");
-    const memberships = await prisma.membership.findMany({
-      where: { userId, project: { archivedAt: archived ? { not: null } : null } },
-      select: { role: true, project: { select: projectSelect } },
-    });
-    return memberships.map((m) => ({ ...m.project, role: m.role }));
-  },
-  async transaction(fn) {
-    const { prisma } = await import("../db");
-    return prisma.$transaction((tx) => fn(prismaProjectWriter(tx)));
-  },
-  async updateSettings(projectId, settings) {
-    const { prisma } = await import("../db");
-    // One UPDATE statement, so the three fields are saved together or not at all.
-    const { count } = await prisma.project.updateMany({ where: { id: projectId }, data: settings });
-    if (count === 0) return null;
-    return prisma.project.findUnique({ where: { id: projectId }, select: projectSelect });
-  },
-  async archive(projectId, at) {
-    const { prisma } = await import("../db");
-    await prisma.project.updateMany({
-      where: { id: projectId, archivedAt: null },
-      data: { archivedAt: at },
-    });
-    return prisma.project.findUnique({ where: { id: projectId }, select: projectSelect });
-  },
-};
+/** The Prisma repository on the client from `db`; database tests pass a test client. */
+export function createPrismaProjectRepo(db: DbSource): ProjectRepo {
+  return {
+    async listForUser(userId, archived) {
+      const prisma = await db();
+      const memberships = await prisma.membership.findMany({
+        where: { userId, project: { archivedAt: archived ? { not: null } : null } },
+        select: { role: true, project: { select: projectSelect } },
+      });
+      return memberships.map((m) => ({ ...m.project, role: m.role }));
+    },
+    async transaction(fn) {
+      const prisma = await db();
+      return prisma.$transaction((tx) => fn(prismaProjectWriter(tx)));
+    },
+    async updateSettings(projectId, settings) {
+      const prisma = await db();
+      // One UPDATE statement, so the three fields are saved together or not at all.
+      const { count } = await prisma.project.updateMany({
+        where: { id: projectId },
+        data: settings,
+      });
+      if (count === 0) return null;
+      return prisma.project.findUnique({ where: { id: projectId }, select: projectSelect });
+    },
+    async archive(projectId, at) {
+      const prisma = await db();
+      await prisma.project.updateMany({
+        where: { id: projectId, archivedAt: null },
+        data: { archivedAt: at },
+      });
+      return prisma.project.findUnique({ where: { id: projectId }, select: projectSelect });
+    },
+  };
+}
+
+export const prismaProjectRepo: ProjectRepo = createPrismaProjectRepo(appDb);

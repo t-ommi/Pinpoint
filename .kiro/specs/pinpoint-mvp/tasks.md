@@ -24,7 +24,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Wire both into the root `lint` script
     - _Requirements: 2.6, 32.4, 1.4, 1.5_
 
-  - [ ]* 1.3 Write unit tests for the static check scripts
+  - [x] 1.3 Write unit tests for the static check scripts
     - Fixture files with a hard-coded domain and a duplicated Status list must make the scripts exit non-zero and name the file and line
     - _Requirements: 1.5, 1.6, 2.6, 32.4_
 

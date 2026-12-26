@@ -1338,6 +1338,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313484618
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798322337907
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798323205428
       }
     ],
     "10.12 Write database integration tests for auth and projects": [
@@ -1345,6 +1355,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313484721
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798322346945
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798323204754
       }
     ],
     "11. Checkpoint - Ensure all tests pass": [
@@ -1751,6 +1771,13 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798320250004
+      }
+    ],
+    "10. Add authentication, the full Permission_Guard, projects, review tokens and CORS": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798323205527
       }
     ]
   }

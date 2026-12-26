@@ -7,9 +7,18 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
+  // tsconfig keeps JSX for Next.js ("preserve"); tests need it compiled to React's runtime.
+  esbuild: { jsx: "automatic" },
   test: {
+    // Component tests opt in to jsdom with a `@vitest-environment jsdom` comment.
     environment: "node",
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "test/**/*.test.ts", "scripts/**/*.test.ts"],
+    include: [
+      "src/**/*.test.ts",
+      "src/**/*.test.tsx",
+      "app/**/*.test.tsx",
+      "test/**/*.test.ts",
+      "scripts/**/*.test.ts",
+    ],
     // Property tests run 100 cases of real crypto and route work, and `pnpm test` runs several
     // workspaces' worker pools at once. The 5 s default times out under that contention.
     testTimeout: 30000,

@@ -298,7 +298,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
 - [x] 9. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 10. Add authentication, the full Permission_Guard, projects, review tokens and CORS
+- [x] 10. Add authentication, the full Permission_Guard, projects, review tokens and CORS
   - [x] 10.1 Implement Auth.js and registration
     - `password.ts` (argon2id via `@node-rs/argon2`, bcrypt fallback), `auth.ts` (Credentials provider, `jwt` strategy, 30-day `maxAge`, `Session` row keyed by `sid`, `events.signOut` deletes the row, `getCurrentUser` checks the row), `POST /api/auth/register` with the generic duplicate error and P2002 mapping
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.8, 4.10, 4.12_
@@ -340,11 +340,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Remove the development token script dependency from the widget path
     - _Requirements: 5.7, 8.1, 8.2, 8.8, 8.9, 8.10, 8.11_
 
-  - [~] 10.11 Write unit tests for the sign-in popup flow
+  - [x] 10.11 Write unit tests for the sign-in popup flow
     - Blocked popup message with sign-in kept available, disallowed origin shows the error and sends no token, token messages from other origins ignored
     - _Requirements: 8.9, 8.10, 8.11_
 
-  - [~] 10.12 Write database integration tests for auth and projects
+  - [x] 10.12 Write database integration tests for auth and projects
     - Archived Project writes return 409 and archived list filter, Project creation with injected failure saves nothing, Review_Token after Membership removal gives 404 and after downgrade gives 403, Dashboard request after sign-out or Session row expiry redirects to `/login`
     - _Requirements: 4.6, 4.12, 5.7, 5.8, 5.10, 8.5_
 

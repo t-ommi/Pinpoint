@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Northwind Studio</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <nav class="site-nav" aria-label="Main">
+      <span class="brand">Northwind Studio</span>
+      <a href="/" aria-current="page">Home</a>
+      <a href="/about.html">About</a>
+    </nav>
+
+    <main>
+      <section class="hero">
+        <h1>Design that ships on time</h1>
+        <p>Northwind Studio builds fast, accessible websites for small teams.</p>
+        <a class="cta" data-review-id="hero-cta" href="/about.html">Meet the team</a>
+        <!-- pinpoint:remove-cta-early -->
+        <p id="click-log" class="click-log" aria-live="polite"></p>
+      </section>
+
+      <section class="features" aria-label="Services">
+        <article class="feature">
+          <h2>Strategy</h2>
+          <p>Workshops that turn goals into a clear plan.</p>
+        </article>
+        <article class="feature">
+          <h2>Design</h2>
+          <p>Interfaces tested with real users before launch.</p>
+        </article>
+        <article class="feature">
+          <h2>Build</h2>
+          <p>Static-first sites with fast load times.</p>
+        </article>
+      </section>
+
+      <section class="contact" aria-labelledby="contact-heading">
+        <h2 id="contact-heading">Get in touch</h2>
+        <form id="contact-form">
+          <label for="contact-name">Your name</label>
+          <input id="contact-name" name="name" type="text" autocomplete="name" />
+          <button type="submit">Send</button>
+        </form>
+        <p id="form-confirmation" class="form-confirmation" role="status" hidden></p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>&copy; Northwind Studio. A fictional site for Pinpoint testing.</p>
+    </footer>
+  </body>
+</html>

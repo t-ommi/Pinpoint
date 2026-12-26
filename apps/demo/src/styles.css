@@ -1,0 +1,155 @@
+:root {
+  color-scheme: light;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: #1f2933;
+  background: #f7f8fa;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.config-notice {
+  padding: 12px 24px;
+  background: #fff4e5;
+  border-bottom: 1px solid #f0b46c;
+  color: #7a4100;
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 16px 24px;
+  background: #ffffff;
+  border-bottom: 1px solid #e3e6ea;
+}
+
+.site-nav .brand {
+  font-weight: 700;
+  margin-right: auto;
+}
+
+.site-nav a {
+  color: #1f2933;
+  text-decoration: none;
+}
+
+.site-nav a[aria-current="page"] {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+.hero {
+  padding: 48px 32px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e3e6ea;
+}
+
+.hero h1 {
+  margin-top: 0;
+  font-size: 2.25rem;
+}
+
+.cta {
+  display: inline-block;
+  padding: 12px 20px;
+  border-radius: 8px;
+  background: #2f5bea;
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cta:hover,
+.cta:focus-visible {
+  background: #2247c4;
+}
+
+.click-log {
+  margin-top: 16px;
+  min-height: 1.5em;
+  color: #52606d;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin: 32px 0;
+}
+
+.feature {
+  padding: 20px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e3e6ea;
+}
+
+.contact {
+  padding: 24px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e3e6ea;
+}
+
+.contact label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.contact input {
+  width: 100%;
+  max-width: 360px;
+  padding: 8px 10px;
+  border: 1px solid #cbd2d9;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.contact button {
+  margin-top: 12px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #1f2933;
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.form-confirmation {
+  margin-top: 12px;
+  color: #1e7a3c;
+}
+
+.site-footer {
+  padding: 24px;
+  text-align: center;
+  color: #52606d;
+  border-top: 1px solid #e3e6ea;
+  background: #ffffff;
+}

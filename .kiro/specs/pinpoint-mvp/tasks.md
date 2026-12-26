@@ -169,11 +169,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Prevent and stop the five pointer and mouse events on host elements; primary click calls `onSelect(target, clientX, clientY)`; Enter on the highlighted focused element calls `onSelect` with its center; events inside the UiRoot pass through untouched
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7_
 
-  - [~] 6.6 Write property test for interception and Review_Mode state
+  - [x] 6.6 Write property test for interception and Review_Mode state
     - **Property 19: Interception follows Review_Mode state**
     - **Validates: Requirements 11.1, 12.1, 12.3, 12.4, 12.5, 12.7**
 
-  - [~] 6.7 Write unit tests for Review_Mode behavior
+  - [x] 6.7 Write unit tests for Review_Mode behavior
     - Escape behavior, events inside the UiRoot untouched, Enter on focused element, outline hidden for UiRoot targets and on pointer leave
     - _Requirements: 11.4, 11.6, 11.8, 12.2, 12.6_
 
@@ -198,11 +198,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `resolveAnchor(anchor, doc, isExcluded)` with the stable-attribute, selector (try/catch on syntax errors), and tag-plus-label-or-excerpt steps; never ranks candidates; excludes the UiRoot
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8_
 
-  - [~] 6.13 Write property test for generate-then-resolve
+  - [x] 6.13 Write property test for generate-then-resolve
     - **Property 27: Generate then resolve returns the original element**
     - **Validates: Requirements 15.1, 15.6, 15.7**
 
-  - [~] 6.14 Write property test for ambiguity
+  - [x] 6.14 Write property test for ambiguity
     - **Property 28: Ambiguity yields unlocated**
     - **Validates: Requirements 15.4, 15.8**
 
@@ -211,7 +211,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Validates: Requirements 15.2, 15.3, 15.5**
 
 - [ ] 7. Build Pins, the feedback store, the watcher and the Composer
-  - [~] 7.1 Implement the FeedbackStore and Pin numbering
+  - [x] 7.1 Implement the FeedbackStore and Pin numbering
     - Current Canonical_URL, Feedback list, `located` map; `setPageUrl` fetches only on Canonical_URL change and clears previous Pins; stored Anchors through `parseAnchorValue` (invalid ones become unlocated); pure `assignPinNumbers` by `(createdAt, id)`
     - _Requirements: 7.11, 7.12, 14.9, 18.2_
 

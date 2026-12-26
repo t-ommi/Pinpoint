@@ -7,7 +7,12 @@ import type { FormEvent } from "react";
 
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { safeCallbackPath } from "@/lib/auth-paths";
+import {
+  DEFAULT_SIGNED_IN_PATH,
+  LOGIN_PATH,
+  loginPathFor,
+  safeCallbackPath,
+} from "@/lib/auth-paths";
 
 type Field = "name" | "email" | "password";
 
@@ -23,9 +28,10 @@ type ErrorBody = { error?: { code?: unknown; message?: unknown; fields?: unknown
  * Registration form posting to `POST /api/auth/register`. Invalid fields get a message beside
  * them (Req 4.10); a taken email gets the generic error (Req 4.3). On any failure the name and
  * email stay and the password is cleared. On success the route has started the Session and the
- * form goes to `/projects` (Req 4.1).
+ * form goes to `callbackUrl` when the page was given one, such as an Invite_Link (Req 22.4),
+ * otherwise to `/projects` (Req 4.1).
  */
-export function RegisterForm() {
+export function RegisterForm({ callbackUrl = DEFAULT_SIGNED_IN_PATH }: { callbackUrl?: string }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -47,7 +53,8 @@ export function RegisterForm() {
       });
       if (res.ok) {
         const body = (await res.json().catch(() => ({}))) as { redirectTo?: unknown };
-        router.replace(safeCallbackPath(body.redirectTo, window.location.origin));
+        const target = callbackUrl === DEFAULT_SIGNED_IN_PATH ? body.redirectTo : callbackUrl;
+        router.replace(safeCallbackPath(target, window.location.origin));
         router.refresh();
         return;
       }
@@ -106,7 +113,10 @@ export function RegisterForm() {
       </form>
       <p className="text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link href="/login" className="text-primary underline-offset-4 hover:underline">
+        <Link
+          href={callbackUrl === DEFAULT_SIGNED_IN_PATH ? LOGIN_PATH : loginPathFor(callbackUrl)}
+          className="text-primary underline-offset-4 hover:underline"
+        >
           Sign in
         </Link>
       </p>

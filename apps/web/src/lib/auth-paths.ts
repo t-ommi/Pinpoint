@@ -71,12 +71,30 @@ export function safeCallbackPath(input: unknown, appOrigin: string): string {
   return input;
 }
 
+function withCallback(base: string, pathAndSearch: string | null | undefined): string {
+  if (pathAndSearch === null || pathAndSearch === undefined || pathAndSearch === "") {
+    return base;
+  }
+  return `${base}?${new URLSearchParams({ [CALLBACK_PARAM]: pathAndSearch }).toString()}`;
+}
+
 /** `/login?callbackUrl=<pathAndSearch>`, or plain `/login` when there is nothing to return to. */
 export function loginPathFor(pathAndSearch: string | null | undefined): string {
-  if (pathAndSearch === null || pathAndSearch === undefined || pathAndSearch === "") {
-    return LOGIN_PATH;
-  }
-  return `${LOGIN_PATH}?${new URLSearchParams({ [CALLBACK_PARAM]: pathAndSearch }).toString()}`;
+  return withCallback(LOGIN_PATH, pathAndSearch);
+}
+
+/** The registration page. */
+export const REGISTER_PATH = "/register";
+
+/**
+ * `/register?callbackUrl=<pathAndSearch>`, or plain `/register` when there is nothing to return
+ * to or the return path is the default, so the visitor comes back after registering (Req 22.4).
+ */
+export function registerPathFor(pathAndSearch: string | null | undefined): string {
+  return withCallback(
+    REGISTER_PATH,
+    pathAndSearch === DEFAULT_SIGNED_IN_PATH ? null : pathAndSearch,
+  );
 }
 
 /** True when `pathname` is a Dashboard route (Req 4.7, 24.6). */

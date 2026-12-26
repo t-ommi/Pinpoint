@@ -123,6 +123,18 @@
     "10.8 Write property test for CORS headers": {
       "status": "passed",
       "lastRunTimestamp": 1798321982400
+    },
+    "12.5 Write property test for thread ordering": {
+      "status": "passed",
+      "lastRunTimestamp": 1798323827632
+    },
+    "12.3 Write property test for filters": {
+      "status": "passed",
+      "lastRunTimestamp": 1798323839631
+    },
+    "12.2 Write property test for cursor pagination": {
+      "status": "passed",
+      "lastRunTimestamp": 1798323948630
     }
   },
   "executionHistory": {
@@ -1406,6 +1418,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313485002
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798323745875
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798324282575
       }
     ],
     "12.3 Write property test for filters": [
@@ -1413,6 +1435,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313485113
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798323751799
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798324283397
       }
     ],
     "12.4 Implement Replies": [
@@ -1437,6 +1469,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313485319
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798323757702
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798324284534
       }
     ],
     "12.6 Implement Status changes and reattach on PATCH": [
@@ -1444,6 +1486,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313485420
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798323765305
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798324284741
       }
     ],
     "12.7 Write property test for the resolved timestamp invariant": [
@@ -1472,6 +1524,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313485854
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798323772840
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798324285837
       }
     ],
     "12.11 Write property test for Invite token storage": [

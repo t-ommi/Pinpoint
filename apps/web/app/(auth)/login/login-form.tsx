@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
+import { registerPathFor } from "@/lib/auth-paths";
 import { signInWithPassword } from "@/server/auth-actions";
 
 /** True for Next's internal redirect and not-found errors, which `unstable_rethrow` rethrows. */
@@ -76,7 +77,10 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       </form>
       <p className="text-sm text-muted-foreground">
         No account yet?{" "}
-        <Link href="/register" className="text-primary underline-offset-4 hover:underline">
+        <Link
+          href={registerPathFor(callbackUrl)}
+          className="text-primary underline-offset-4 hover:underline"
+        >
           Create one
         </Link>
       </p>

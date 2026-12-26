@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { hasSessionCookie, isDashboardPath, loginPathFor, safeCallbackPath } from "./auth-paths";
+import {
+  hasSessionCookie,
+  isDashboardPath,
+  loginPathFor,
+  registerPathFor,
+  safeCallbackPath,
+} from "./auth-paths";
 
 const app = "https://app.example.test";
 
@@ -49,6 +55,14 @@ describe("loginPathFor", () => {
   it("is plain /login without a route", () => {
     expect(loginPathFor(null)).toBe("/login");
     expect(loginPathFor("")).toBe("/login");
+  });
+});
+
+describe("registerPathFor", () => {
+  it("carries an Invite_Link return path and drops the default one (Req 22.4)", () => {
+    expect(registerPathFor("/invite/abc")).toBe("/register?callbackUrl=%2Finvite%2Fabc");
+    expect(registerPathFor("/projects")).toBe("/register");
+    expect(registerPathFor(null)).toBe("/register");
   });
 });
 

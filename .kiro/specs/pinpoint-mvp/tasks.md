@@ -356,11 +356,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `cursor.ts` (`encodeCursor`, `decodeCursor` with HKDF-derived HMAC key bound to the Project ID); list mode with `status`, `category`, `authorId`, `pageId` filters ordered by `(createdAt desc, id desc)`, 50 per page; pure filter predicate shared with tests; foreign `pageId` gives the Not_Found_Response; `GET /api/projects/:pid/feedback/:fid` with author name and Reply count
     - _Requirements: 17.4, 17.5, 17.8, 21.1, 21.4, 21.5, 28.2_
 
-  - [~] 12.2 Write property test for cursor pagination
+  - [x] 12.2 Write property test for cursor pagination
     - **Property 31: Cursor pagination is complete and ordered**
     - **Validates: Requirements 17.4, 17.8, 21.1**
 
-  - [~] 12.3 Write property test for filters
+  - [x] 12.3 Write property test for filters
     - **Property 38: Filters match a predicate model and return a subset**
     - **Validates: Requirements 21.1, 21.2, 28.2**
 
@@ -368,11 +368,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `services/replies.ts` and `GET`/`POST /api/projects/:pid/feedback/:fid/replies` with trimmed body, author from principal, server timestamp, ordering `(createdAt, id)` ascending through a pure `orderThread`
     - _Requirements: 6.9, 19.2, 19.3, 19.4_
 
-  - [~] 12.5 Write property test for thread ordering
+  - [x] 12.5 Write property test for thread ordering
     - **Property 34: Thread ordering**
     - **Validates: Requirements 19.1, 19.4**
 
-  - [~] 12.6 Implement Status changes and reattach on PATCH
+  - [x] 12.6 Implement Status changes and reattach on PATCH
     - `PATCH /api/projects/:pid/feedback/:fid` with pure `applyStatusChange`, `minRoleForPatch` and `applyReattach`; conditional update on the expected current Status; Anchor validated with the Anchor_Parser
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 20.7, 20.8, 28.5, 28.8_
 
@@ -388,7 +388,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 37: Reattach changes only the Anchor**
     - **Validates: Requirements 28.5**
 
-  - [~] 12.10 Implement Invites
+  - [x] 12.10 Implement Invites
     - `services/invites.ts` and routes: create (32 random bytes, SHA-256 hash, 7-day expiry, Invite_Link returned once), list pending, revoke by delete, `GET /api/invites/:token`, `POST /api/invites/:token/accept` (row lock, pure `classifyInvite` and `decideInviteAccept`, 410 generic body, 403 email mismatch, upsert keeping existing Role); `/invite/[token]` page with sign-in redirect and accept control
     - _Requirements: 3.10, 22.1, 22.3, 22.4, 22.5, 22.6, 22.7, 22.8, 22.9, 22.10, 22.11_
 

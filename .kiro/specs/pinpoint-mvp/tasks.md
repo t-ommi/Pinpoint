@@ -468,7 +468,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `/projects/[projectId]/review` Client Component: toolbar (Project name, current Canonical_URL, Review_Mode toggle, Open count), iframe from Base_URL or the selected Feedback's Page, sidebar entries with Pin number, title, Category, Status and "Unlocated" badge, Pin-to-thread and thread-to-element selection, navigation updates, viewport presets 1280/768/375, Review_Token fetch before `handshake.ack`, 10-second embed fallback with open-in-new-tab button, late-handshake recovery
     - _Requirements: 24.5, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7, 25.8, 25.9, 27.1, 27.2, 27.7_
 
-  - [~] 14.14 Write unit tests for the Bridge and workspace
+  - [x] 14.14 Write unit tests for the Bridge and workspace
     - `postMessage` spies show no `*` target, handshake sequence and token hand-off, fallback to the In_Page_Panel without ack, disallowed iframe origin refused, fallback timer, late handshake removes the fallback
     - _Requirements: 26.2, 26.3, 26.4, 26.8, 26.9, 26.10, 26.11, 27.1, 27.2, 27.7_
 
@@ -476,7 +476,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `packages/annotation/src/in-page-panel.ts` inside the UiRoot: Feedback list with "Unlocated" badges, thread view, Reply composer, Status and Category filters, Status control by `can(role, "feedback.status")`, loading, empty and error states, 30-second polling while visible; wired as the widget's in-page PanelHost
     - _Requirements: 19.1, 19.7, 19.8, 27.3, 27.4, 27.5, 27.6, 28.1, 28.2, 29.1, 29.2, 29.3, 29.8_
 
-  - [~] 14.16 Implement unlocated display and the reattach flow
+  - [x] 14.16 Implement unlocated display and the reattach flow
     - Reattach mode in the ReviewModeController with an indicator showing the Feedback title, next selection sends only the Anchor through `api.reattach` with a 10-second timeout, Escape exits without a request, success re-renders the Pin with its existing number, failure keeps the badge and stays in reattach mode; reattach controls in the workspace sidebar (`reattach.start`) and the In_Page_Panel; `feedback.state` messages for sidebar badges; unlocated thread selection leaves scroll and Pins unchanged
     - _Requirements: 25.9, 28.1, 28.3, 28.4, 28.6, 28.7, 28.9_
 

@@ -303,7 +303,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `password.ts` (argon2id via `@node-rs/argon2`, bcrypt fallback), `auth.ts` (Credentials provider, `jwt` strategy, 30-day `maxAge`, `Session` row keyed by `sid`, `events.signOut` deletes the row, `getCurrentUser` checks the row), `POST /api/auth/register` with the generic duplicate error and P2002 mapping
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.8, 4.10, 4.12_
 
-  - [~] 10.2 Implement auth pages, route protection and the account page
+  - [x] 10.2 Implement auth pages, route protection and the account page
     - `/login` and `/register` pages keeping entered values and clearing passwords, sign-out control, `proxy.ts` optimistic redirect, `(dashboard)/layout.tsx` authoritative redirect, pure `safeCallbackPath`, `/account` page with `PATCH /api/account`
     - _Requirements: 4.4, 4.5, 4.6, 4.7, 4.9, 4.11, 4.12, 24.6_
 
@@ -311,11 +311,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 5: Sign-in return path never leaves the app**
     - **Validates: Requirements 4.7**
 
-  - [~] 10.4 Write unit tests for authentication
+  - [x] 10.4 Write unit tests for authentication
     - Hash differs from input and verifies, password never logged, identical generic errors for unknown email and wrong password, duplicate registration error
     - _Requirements: 4.2, 4.3, 4.5_
 
-  - [~] 10.5 Complete the Permission_Guard and principal selection
+  - [x] 10.5 Complete the Permission_Guard and principal selection
     - Pure `decideAccess` implementing 401, 404, 403 order; `requireMember` and `requireResource` with request-time Membership reads; principal selection in `defineRoute` (Bearer only when `Origin` differs from the app origin, Session or Bearer when same-origin); archived-Project 409 for write operations
     - _Requirements: 5.7, 6.4, 6.5, 6.6, 6.7, 6.8, 6.10, 6.13, 8.5, 9.8_
 

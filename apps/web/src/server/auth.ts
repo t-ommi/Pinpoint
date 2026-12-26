@@ -12,6 +12,7 @@
 // the environment. `trustHost` is on because the app runs behind Vercel's proxy and `next
 // start`; redirects are still limited to the APP_URL origin by the `redirect` callback.
 import NextAuth from "next-auth";
+import { cache } from "react";
 import type { NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import {
@@ -89,9 +90,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => buildAuthConfi
 /**
  * The signed-in User, or null when there is no valid cookie or its Session row was deleted at
  * sign-out or has expired (Req 4.12). Use in Server Components, Server Actions and route
- * handlers.
+ * handlers. React `cache` dedupes the lookup within one server render, so a layout and its page
+ * share one Session read.
  */
-export async function getCurrentUser(): Promise<AuthUser | null> {
+export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   const session = await auth();
   if (session === null) return null;
   return resolveCurrentUser(
@@ -99,4 +101,4 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     new Date(),
     prismaAuthStore,
   );
-}
+});

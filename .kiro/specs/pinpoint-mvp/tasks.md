@@ -432,7 +432,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `/projects` with pure list builder, `filterProjects` search and archived filter; `/projects/new` form keeping values on error; `/projects/[projectId]` with `countByStatus`; dynamic rendering; layout `requireMember` with `notFound()`
     - _Requirements: 5.3, 5.8, 5.10, 24.1, 24.2, 24.3, 24.6, 24.7, 24.8_
 
-  - [~] 14.5 Write property test for project list and search
+  - [x] 14.5 Write property test for project list and search
     - **Property 43: Project list and search**
     - **Validates: Requirements 5.8, 24.1, 24.2**
 
@@ -440,11 +440,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `/projects/[projectId]/feedback` with pure `groupByPage`, `filtersToQuery` and `queryToFilters` with `router.replace`; thread view (plain-text bodies, Status control or read-only text by `can()`, optimistic Status with rollback, Reply composer keeping text on failure, 30-second polling while visible); Review_Workspace link with the Page Canonical_URL and selected thread
     - _Requirements: 6.14, 19.1, 19.5, 19.6, 19.7, 19.8, 20.6, 20.9, 21.3, 21.6, 21.7, 24.4, 24.5_
 
-  - [~] 14.7 Write property test for filter query round trip
+  - [x] 14.7 Write property test for filter query round trip
     - **Property 39: Filter state and query string round trip**
     - **Validates: Requirements 21.3, 21.7**
 
-  - [~] 14.8 Write property test for counts and grouping
+  - [x] 14.8 Write property test for counts and grouping
     - **Property 44: Counts and grouping are consistent**
     - **Validates: Requirements 24.3, 24.4, 25.1**
 
@@ -452,7 +452,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Settings form with Allowed_Origins editor and per-entry validation, Widget_Snippet from `APP_URL`, Membership list with Role change and removal, Invite form with Invite_Link copy button and confirmation, pending Invite list without tokens, archive control; Owner-only controls through `can()`
     - _Requirements: 5.4, 5.5, 5.6, 5.9, 6.14, 22.2, 22.9, 23.1_
 
-  - [~] 14.10 Write unit tests for Dashboard components
+  - [x] 14.10 Write unit tests for Dashboard components
     - Snippet text, Role-based controls, Reviewer read-only Status, Status rollback, Reply success and failure, polling only while visible, loading, empty, filtered-empty and error-with-retry states, live-region announcements, Invite_Link copy
     - _Requirements: 5.9, 6.14, 19.5, 19.6, 19.7, 20.6, 20.9, 21.6, 22.2, 29.1, 29.2, 29.3, 29.8, 29.10_
 
@@ -464,7 +464,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 15: Cross-window messages are accepted only from the expected sender**
     - **Validates: Requirements 8.10, 26.5, 26.6, 26.7**
 
-  - [~] 14.13 Implement the Review_Workspace page
+  - [x] 14.13 Implement the Review_Workspace page
     - `/projects/[projectId]/review` Client Component: toolbar (Project name, current Canonical_URL, Review_Mode toggle, Open count), iframe from Base_URL or the selected Feedback's Page, sidebar entries with Pin number, title, Category, Status and "Unlocated" badge, Pin-to-thread and thread-to-element selection, navigation updates, viewport presets 1280/768/375, Review_Token fetch before `handshake.ack`, 10-second embed fallback with open-in-new-tab button, late-handshake recovery
     - _Requirements: 24.5, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7, 25.8, 25.9, 27.1, 27.2, 27.7_
 

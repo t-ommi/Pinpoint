@@ -1,0 +1,471 @@
+"use client";
+// Review_Workspace (design "Dashboard and Review_Workspace pages"; Req 24.5, 25, 27.1, 27.2, 27.7).
+//
+// The iframe shows the reviewed site; the Widget inside it talks to this page through the Bridge
+// controller, which fetches a Review_Token before it answers the handshake. Pin numbers and the
+// located state come from the Widget's `feedback.state` messages; the Feedback itself is read
+// from `GET /api/projects/:projectId/feedback?pageUrl=…` for the iframe's current Page.
+//
+// If no valid handshake arrives within 10 seconds of setting the iframe `src`, a fallback
+// message offers to open the site in a new tab, where the Widget uses its In_Page_Panel. A
+// handshake that arrives later removes the message again (Req 27.7).
+import type { FeedbackDTO, ListResponse, ReplyDTO, Role } from "@pinpoint/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { ThreadView } from "@/components/feedback/thread-view";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  CategoryBadge,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  REQUEST_ERROR_MESSAGES,
+  REQUEST_TIMEOUT_MS,
+  StatusBadge,
+  fetchJson,
+  toRequestError,
+  useRequest,
+} from "@/components/ui-state";
+import {
+  createBridgeController,
+  createReviewTokenFetcher,
+  type BridgeController,
+  type BridgeControllerHandlers,
+} from "@/lib/bridge-controller";
+import {
+  EMBED_FALLBACK_MS,
+  VIEWPORT_PRESETS,
+  buildSidebarEntries,
+  canonicalOrSelf,
+  countOpen,
+  fallbackUrl,
+  type SidebarEntry,
+  type ViewportPresetId,
+  type WidgetFeedbackState,
+} from "@/lib/review-workspace";
+import { cn } from "@/lib/utils";
+
+export type ReviewWorkspaceProps = {
+  projectId: string;
+  projectName: string;
+  baseUrl: string;
+  allowedOrigins: readonly string[];
+  role: Role;
+  /** First iframe `src`: the Base_URL or the Page of the thread the link came from (Req 24.5). */
+  initialUrl: string;
+  /** Feedback to select first, from the `thread` query parameter (Req 24.5). */
+  initialThreadId: string | null;
+};
+
+type PageList = { url: string; items: FeedbackDTO[] };
+type PageListError = { url: string; message: string };
+
+const errorMessage = (error: unknown): string =>
+  error instanceof DOMException && error.name === "TimeoutError"
+    ? REQUEST_ERROR_MESSAGES.timeout
+    : toRequestError(error).message;
+
+export function ReviewWorkspace({
+  projectId,
+  projectName,
+  baseUrl,
+  allowedOrigins,
+  role,
+  initialUrl,
+  initialThreadId,
+}: ReviewWorkspaceProps) {
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const controllerRef = useRef<BridgeController | null>(null);
+  // Bumped to remount the iframe, which assigns its `src` again.
+  const [frameKey, setFrameKey] = useState(0);
+  const [currentUrl, setCurrentUrl] = useState(() => canonicalOrSelf(initialUrl));
+  const [connected, setConnected] = useState(false);
+  const [fallbackVisible, setFallbackVisible] = useState(false);
+  const [bridgeError, setBridgeError] = useState<string | null>(null);
+  const [reviewMode, setReviewMode] = useState(false);
+  const [widgetState, setWidgetState] = useState<WidgetFeedbackState | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialThreadId);
+  const [preset, setPreset] = useState<ViewportPresetId>("full");
+  const [list, setList] = useState<PageList | null>(null);
+  const [listError, setListError] = useState<PageListError | null>(null);
+  const listSeq = useRef(0);
+  const handshakeSeen = useRef(false);
+  // The thread from the link is sent to the Widget once it reports its Feedback state.
+  const pendingSelect = useRef<string | null>(initialThreadId);
+  const entryRefs = useRef(new Map<string, HTMLLIElement>());
+
+  const loadList = useCallback(
+    async (url: string) => {
+      const seq = ++listSeq.current;
+      const query = new URLSearchParams({ pageUrl: url }).toString();
+      try {
+        const data = (await fetchJson(
+          `/api/projects/${encodeURIComponent(projectId)}/feedback?${query}`,
+          { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS), cache: "no-store" },
+        )) as ListResponse<FeedbackDTO>;
+        if (seq !== listSeq.current) return;
+        setList({ url, items: data.items });
+        setListError(null);
+      } catch (error) {
+        if (seq === listSeq.current) setListError({ url, message: errorMessage(error) });
+      }
+    },
+    [projectId],
+  );
+
+  useEffect(() => {
+    void loadList(currentUrl);
+  }, [currentUrl, loadList]);
+
+  /** The iframe reports a Page; a new Canonical_URL replaces the sidebar (Req 25.8). */
+  const changePage = (url: string) => {
+    const canonical = canonicalOrSelf(url);
+    if (canonical === currentUrl) return;
+    setCurrentUrl(canonical);
+    setSelectedId(null);
+    setWidgetState(null);
+    pendingSelect.current = null;
+  };
+
+  // Bridge events go through this ref, so the controller always calls the latest closures.
+  const handlers = useRef<BridgeControllerHandlers>({});
+  useEffect(() => {
+    handlers.current = {
+      onHandshakeRequest: ({ pageUrl }) => {
+        handshakeSeen.current = true;
+        // A late handshake removes the fallback (Req 27.7).
+        setFallbackVisible(false);
+        setBridgeError(null);
+        setConnected(false);
+        // A new document starts with Review_Mode off.
+        setReviewMode(false);
+        changePage(pageUrl);
+      },
+      onConnected: () => setConnected(true),
+      onTokenError: () =>
+        setBridgeError("The review session could not be started. Reload the site to try again."),
+      onPageChanged: changePage,
+      onFeedbackState: (items) => {
+        setWidgetState(items);
+        const pending = pendingSelect.current;
+        if (pending !== null) {
+          pendingSelect.current = null;
+          controllerRef.current?.selectThread(pending);
+        }
+      },
+      onPinActivated: (feedbackId) => setSelectedId(feedbackId),
+      onReviewModeChanged: ({ on }) => setReviewMode(on),
+      onFeedbackCreated: () => void loadList(currentUrl),
+      onFeedbackReattached: () => void loadList(currentUrl),
+    };
+  });
+
+  useEffect(() => {
+    const h = () => handlers.current;
+    const controller = createBridgeController({
+      window,
+      getFrameWindow: () => frameRef.current?.contentWindow ?? null,
+      baseUrl,
+      allowedOrigins,
+      fetchToken: createReviewTokenFetcher(projectId),
+      warn: process.env.NODE_ENV === "development" ? (m) => console.warn(m) : undefined,
+      onHandshakeRequest: (info) => h().onHandshakeRequest?.(info),
+      onConnected: (info) => h().onConnected?.(info),
+      onTokenError: (error) => h().onTokenError?.(error),
+      onPageChanged: (url) => h().onPageChanged?.(url),
+      onFeedbackState: (items) => h().onFeedbackState?.(items),
+      onPinActivated: (id) => h().onPinActivated?.(id),
+      onReviewModeChanged: (payload) => h().onReviewModeChanged?.(payload),
+      onFeedbackCreated: (id) => h().onFeedbackCreated?.(id),
+      onFeedbackReattached: (id) => h().onFeedbackReattached?.(id),
+    });
+    controllerRef.current = controller;
+    return () => {
+      controller.destroy();
+      if (controllerRef.current === controller) controllerRef.current = null;
+    };
+  }, [projectId, baseUrl, allowedOrigins]);
+
+  // Each `src` assignment forgets the old handshake and starts the 10-second fallback timer
+  // (Req 27.1).
+  useEffect(() => {
+    controllerRef.current?.reset();
+    handshakeSeen.current = false;
+    const timer = setTimeout(() => {
+      if (!handshakeSeen.current) setFallbackVisible(true);
+    }, EMBED_FALLBACK_MS);
+    return () => clearTimeout(timer);
+  }, [frameKey]);
+
+  const reloadFrame = () => {
+    setConnected(false);
+    setReviewMode(false);
+    setBridgeError(null);
+    setFallbackVisible(false);
+    setFrameKey((key) => key + 1);
+  };
+
+  // A selection from a Pin scrolls its thread into view (Req 25.3).
+  useEffect(() => {
+    if (selectedId === null) return;
+    entryRefs.current.get(selectedId)?.scrollIntoView?.({ block: "nearest" });
+  }, [selectedId]);
+
+  const toggleReviewMode = () => {
+    const next = !reviewMode;
+    setReviewMode(next);
+    controllerRef.current?.setReviewMode(next);
+  };
+
+  const selectThread = (feedbackId: string) => {
+    if (feedbackId === selectedId) {
+      setSelectedId(null);
+      return;
+    }
+    setSelectedId(feedbackId);
+    pendingSelect.current = null;
+    controllerRef.current?.selectThread(feedbackId);
+  };
+
+  const onThreadChanged = () => {
+    void loadList(currentUrl);
+    controllerRef.current?.refreshFeedback();
+  };
+
+  const loaded = list !== null && list.url === currentUrl ? list : null;
+  const failed = listError !== null && listError.url === currentUrl ? listError : null;
+  const entries = loaded === null ? [] : buildSidebarEntries(loaded.items, widgetState);
+  const width = VIEWPORT_PRESETS.find((p) => p.id === preset)?.width ?? null;
+  const openUrl = fallbackUrl(currentUrl, baseUrl);
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <header className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h1 className="truncate text-xl font-semibold">{projectName}</h1>
+          <p className="break-all text-sm text-muted-foreground" data-testid="current-url">
+            {currentUrl}
+          </p>
+        </div>
+        <p className="text-sm" aria-live="polite">
+          {loaded === null ? "Open count loading" : `${countOpen(loaded.items)} open`}
+        </p>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={reviewMode}
+          disabled={!connected}
+          onClick={toggleReviewMode}
+          className={cn(
+            "inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            "disabled:cursor-not-allowed disabled:opacity-50",
+            reviewMode ? "border-primary bg-primary text-primary-foreground" : "border-input",
+          )}
+        >
+          <span>Review mode</span>
+          <span aria-hidden="true">{reviewMode ? "On" : "Off"}</span>
+        </button>
+        <div role="group" aria-label="Viewport" className="flex flex-wrap gap-1">
+          {VIEWPORT_PRESETS.map((p) => (
+            <Button
+              key={p.id}
+              type="button"
+              size="sm"
+              variant={preset === p.id ? "default" : "outline"}
+              aria-pressed={preset === p.id}
+              onClick={() => setPreset(p.id)}
+            >
+              {p.width === null ? p.label : `${p.label} ${p.width}px`}
+            </Button>
+          ))}
+        </div>
+      </header>
+
+      {fallbackVisible ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-4"
+        >
+          <p className="text-sm">
+            This site cannot be embedded in the review workspace. Open it in a new tab to review it
+            with the in-page panel.
+          </p>
+          <Button asChild variant="outline" size="sm">
+            <a href={openUrl} target="_blank" rel="noopener noreferrer">
+              Open in new tab
+            </a>
+          </Button>
+        </div>
+      ) : null}
+      {bridgeError === null ? null : (
+        <ErrorState message={bridgeError} onRetry={reloadFrame} retryLabel="Reload site" />
+      )}
+
+      <div className="flex min-w-0 flex-col gap-4 lg:flex-row">
+        <div className="min-w-0 flex-1 overflow-x-auto rounded-lg border">
+          <iframe
+            key={frameKey}
+            ref={frameRef}
+            src={initialUrl}
+            title={`Reviewed site for ${projectName}`}
+            className="mx-auto block h-[70vh] max-w-none border-0 bg-white"
+            style={{ width: width === null ? "100%" : `${width}px` }}
+          />
+        </div>
+
+        <aside aria-labelledby="sidebar-heading" className="flex w-full flex-col gap-3 lg:w-80">
+          <h2 id="sidebar-heading" className="text-lg font-semibold">
+            Feedback on this page
+          </h2>
+          {failed !== null ? (
+            <ErrorState
+              message={`The Feedback could not be loaded. ${failed.message}`}
+              onRetry={() => void loadList(currentUrl)}
+            />
+          ) : loaded === null ? (
+            <LoadingState label="Feedback" />
+          ) : entries.length === 0 ? (
+            <EmptyState
+              itemType="Feedback"
+              role={role}
+              description="Turn on review mode and select an element on the page to leave Feedback."
+              actions={
+                connected && !reviewMode
+                  ? [
+                      {
+                        label: "Turn on review mode",
+                        op: "feedback.create",
+                        onClick: toggleReviewMode,
+                      },
+                    ]
+                  : []
+              }
+            />
+          ) : (
+            <ol className="flex flex-col gap-2">
+              {entries.map((entry) => (
+                <SidebarItem
+                  key={entry.feedback.id}
+                  entry={entry}
+                  selected={entry.feedback.id === selectedId}
+                  onSelect={() => selectThread(entry.feedback.id)}
+                  itemRef={(node) => {
+                    if (node === null) entryRefs.current.delete(entry.feedback.id);
+                    else entryRefs.current.set(entry.feedback.id, node);
+                  }}
+                >
+                  {entry.feedback.id === selectedId ? (
+                    <SidebarThread
+                      key={entry.feedback.id}
+                      projectId={projectId}
+                      role={role}
+                      feedback={entry.feedback}
+                      unlocated={entry.located === false}
+                      onChange={onThreadChanged}
+                    />
+                  ) : null}
+                </SidebarItem>
+              ))}
+            </ol>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function SidebarItem({
+  entry,
+  selected,
+  onSelect,
+  itemRef,
+  children,
+}: {
+  entry: SidebarEntry;
+  selected: boolean;
+  onSelect: () => void;
+  itemRef: (node: HTMLLIElement | null) => void;
+  children: ReactNode;
+}) {
+  const { feedback, pinNumber, located } = entry;
+  return (
+    <li
+      ref={itemRef}
+      data-feedback-id={feedback.id}
+      data-selected={selected || undefined}
+      className={cn("flex flex-col gap-3 rounded-lg border p-3", selected && "border-primary")}
+    >
+      <button
+        type="button"
+        aria-expanded={selected}
+        onClick={onSelect}
+        className="flex flex-col items-start gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        <span className="flex items-center gap-2">
+          <span
+            aria-label={`Pin ${pinNumber}`}
+            className="inline-flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+          >
+            {pinNumber}
+          </span>
+          <span className="break-words font-medium">{feedback.title}</span>
+        </span>
+        <span className="flex flex-wrap items-center gap-2">
+          <CategoryBadge category={feedback.category} />
+          <StatusBadge status={feedback.status} />
+          {located === false ? <Badge variant="outline">Unlocated</Badge> : null}
+        </span>
+      </button>
+      {children}
+    </li>
+  );
+}
+
+/** The selected thread: loads its Replies, then shows the shared thread view (Req 25.9). */
+function SidebarThread({
+  projectId,
+  role,
+  feedback,
+  unlocated,
+  onChange,
+}: {
+  projectId: string;
+  role: Role;
+  feedback: FeedbackDTO;
+  unlocated: boolean;
+  onChange: () => void;
+}) {
+  const repliesUrl = `/api/projects/${encodeURIComponent(projectId)}/feedback/${encodeURIComponent(feedback.id)}/replies`;
+  const { state, retry } = useRequest(
+    (signal) => fetchJson(repliesUrl, { signal }) as Promise<ListResponse<ReplyDTO>>,
+    { immediate: true },
+  );
+  return (
+    <div className="flex flex-col gap-3 border-t pt-3">
+      {unlocated ? (
+        <p className="text-sm text-muted-foreground">
+          The element for this Feedback was not found on the current Page.
+        </p>
+      ) : null}
+      {state.status === "error" ? (
+        <ErrorState
+          message={`The thread could not be loaded. ${state.error.message}`}
+          onRetry={() => void retry()}
+        />
+      ) : state.status === "success" ? (
+        <ThreadView
+          projectId={projectId}
+          role={role}
+          initialFeedback={feedback}
+          initialReplies={state.data.items}
+          variant="sidebar"
+          onChange={onChange}
+        />
+      ) : (
+        <LoadingState label="thread" />
+      )}
+    </div>
+  );
+}

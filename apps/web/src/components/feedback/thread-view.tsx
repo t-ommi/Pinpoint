@@ -26,11 +26,26 @@ export type ThreadViewProps = {
   role: Role;
   initialFeedback: FeedbackDTO;
   initialReplies: readonly ReplyDTO[];
+  /**
+   * `"sidebar"` renders the thread inside the Review_Workspace sidebar: no back link, no link to
+   * the workspace, and a level-3 title. Defaults to the Dashboard thread page.
+   */
+  variant?: "page" | "sidebar";
+  /** Called after a Status change or a Reply is saved, e.g. to refresh Pins and counts. */
+  onChange?: () => void;
 };
 
 const REPLY_LENGTH_MESSAGE = `Enter a reply of ${LIMITS.replyBody.min} to ${LIMITS.replyBody.max} characters.`;
 
-export function ThreadView({ projectId, role, initialFeedback, initialReplies }: ThreadViewProps) {
+export function ThreadView({
+  projectId,
+  role,
+  initialFeedback,
+  initialReplies,
+  variant = "page",
+  onChange,
+}: ThreadViewProps) {
+  const inSidebar = variant === "sidebar";
   const announce = useAnnounce();
   const [feedback, setFeedback] = useState(initialFeedback);
   const [replies, setReplies] = useState<readonly ReplyDTO[]>(initialReplies);
@@ -84,6 +99,7 @@ export function ThreadView({ projectId, role, initialFeedback, initialReplies }:
       refreshSeq.current++;
       setFeedback((prev) => ({ ...prev, status: updated.status, resolvedAt: updated.resolvedAt }));
       announce(`Status changed to ${updated.status}.`);
+      onChange?.();
     } catch (error) {
       // The saved Status is shown again (Req 20.9).
       setStatusError(`The Status change failed. ${toRequestError(error).message}`);
@@ -111,6 +127,7 @@ export function ThreadView({ projectId, role, initialFeedback, initialReplies }:
       if (res.status !== 201) throw new RequestFailure(await requestErrorFromResponse(res));
       setDraft("");
       announce("Reply posted.");
+      onChange?.();
       await refresh();
     } catch (error) {
       // The text stays in the input and no Reply is added (Req 19.6).
@@ -125,13 +142,19 @@ export function ThreadView({ projectId, role, initialFeedback, initialReplies }:
   return (
     <article className="flex flex-col gap-6">
       <header className="flex flex-col gap-3">
-        <Link
-          href={`/projects/${projectId}/feedback`}
-          className="text-sm text-muted-foreground hover:text-foreground"
-        >
-          Back to Feedback
-        </Link>
-        <h1 className="break-words text-2xl font-semibold">{feedback.title}</h1>
+        {inSidebar ? (
+          <h3 className="break-words text-lg font-semibold">{feedback.title}</h3>
+        ) : (
+          <>
+            <Link
+              href={`/projects/${projectId}/feedback`}
+              className="text-sm text-muted-foreground hover:text-foreground"
+            >
+              Back to Feedback
+            </Link>
+            <h1 className="break-words text-2xl font-semibold">{feedback.title}</h1>
+          </>
+        )}
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <CategoryBadge category={feedback.category} />
           <span>{feedback.authorName}</span>
@@ -164,11 +187,13 @@ export function ThreadView({ projectId, role, initialFeedback, initialReplies }:
               <StatusBadge status={shownStatus} />
             </p>
           )}
-          <Button asChild variant="outline" size="sm">
-            <Link href={reviewWorkspaceHref(projectId, feedback.canonicalUrl, feedback.id)}>
-              Open in review workspace
-            </Link>
-          </Button>
+          {inSidebar ? null : (
+            <Button asChild variant="outline" size="sm">
+              <Link href={reviewWorkspaceHref(projectId, feedback.canonicalUrl, feedback.id)}>
+                Open in review workspace
+              </Link>
+            </Button>
+          )}
         </div>
         {statusError === null ? null : (
           <p role="alert" className="text-sm text-destructive">
@@ -184,9 +209,15 @@ export function ThreadView({ projectId, role, initialFeedback, initialReplies }:
       )}
 
       <section aria-labelledby="replies-heading" className="flex flex-col gap-3">
-        <h2 id="replies-heading" className="text-lg font-semibold">
-          Replies
-        </h2>
+        {inSidebar ? (
+          <h4 id="replies-heading" className="text-base font-semibold">
+            Replies
+          </h4>
+        ) : (
+          <h2 id="replies-heading" className="text-lg font-semibold">
+            Replies
+          </h2>
+        )}
         {replies.length === 0 ? (
           <p className="text-sm text-muted-foreground">No Replies yet.</p>
         ) : (

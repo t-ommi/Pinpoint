@@ -4,18 +4,27 @@
   "type": "module",
   "packageManager": "pnpm@10.34.10",
   "scripts": {
-    "lint": "pnpm run lint:repo && pnpm -r --if-present run lint",
+    "lint": "pnpm run lint:repo && pnpm run lint:prisma && pnpm -r --if-present run lint",
     "lint:repo": "tsx scripts/check-no-domains.ts && tsx scripts/check-no-duplicates.ts",
-    "typecheck": "pnpm -r --if-present run typecheck",
-    "test": "pnpm run test:scripts && pnpm -r --if-present run test",
+    "lint:prisma": "eslint prisma prisma.config.ts",
+    "typecheck": "pnpm run typecheck:prisma && pnpm -r --if-present run typecheck",
+    "typecheck:prisma": "tsc --noEmit -p prisma/tsconfig.json",
+    "test": "pnpm run test:scripts && pnpm run test:prisma && pnpm -r --if-present run test",
     "test:scripts": "vitest run",
+    "test:prisma": "vitest run --config prisma/vitest.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:e2e": "playwright test --project=chromium",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy"
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.0.2",
+    "@pinpoint/shared": "workspace:*",
+    "@prisma/adapter-pg": "7.10.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

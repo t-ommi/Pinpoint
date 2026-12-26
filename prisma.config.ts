@@ -14,6 +14,8 @@ export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
+    // Prisma 7 runs the seed only through `prisma db seed`, never after migrate dev or reset.
+    seed: "tsx prisma/seed.ts",
   },
   datasource: {
     url: process.env.DIRECT_URL,

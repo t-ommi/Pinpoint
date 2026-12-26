@@ -833,7 +833,7 @@ Redundant candidates were consolidated before this list was written. Schema boun
 
 ### Property 5: Sign-in return path never leaves the app
 
-*For any* input string, `safeCallbackPath(input, appOrigin)` returns either `/projects` or a string that starts with a single `/` and resolves to `appOrigin`, and it returns the input unchanged whenever the input is a relative path on `appOrigin` that does not start with `//` or `/\`.
+*For any* input string, `safeCallbackPath(input, appOrigin)` returns either `/projects` or a string that starts with a single `/` and resolves to `appOrigin`, and whose resolved path does not start with `//`; it returns the input unchanged whenever the input is a relative path on `appOrigin` that does not start with `//`, `/\`, `/%2F` or `/%5C` (any case), contains no control characters, and does not resolve to a path starting with `//`.
 
 **Validates: Requirements 4.7**
 

@@ -111,6 +111,14 @@
     "8.7 Write property test for author assignment": {
       "status": "passed",
       "lastRunTimestamp": 1798319681472
+    },
+    "10.3 Write property test for the sign-in return path": {
+      "status": "passed",
+      "lastRunTimestamp": 1798321712648
+    },
+    "10.6 Write property test for access check order": {
+      "status": "passed",
+      "lastRunTimestamp": 1798321765295
     }
   },
   "executionHistory": {
@@ -1190,6 +1198,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313483837
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798321654480
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798321843498
       }
     ],
     "10.4 Write unit tests for authentication": [
@@ -1231,6 +1249,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313484138
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798321661807
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798321844497
       }
     ],
     "10.7 Complete CORS handling for Widget routes": [
@@ -1238,6 +1266,16 @@
         "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
         "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
         "timestamp": 1798313484229
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798321667969
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798321845498
       }
     ],
     "10.8 Write property test for CORS headers": [

@@ -307,7 +307,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `/login` and `/register` pages keeping entered values and clearing passwords, sign-out control, `proxy.ts` optimistic redirect, `(dashboard)/layout.tsx` authoritative redirect, pure `safeCallbackPath`, `/account` page with `PATCH /api/account`
     - _Requirements: 4.4, 4.5, 4.6, 4.7, 4.9, 4.11, 4.12, 24.6_
 
-  - [~] 10.3 Write property test for the sign-in return path
+  - [x] 10.3 Write property test for the sign-in return path
     - **Property 5: Sign-in return path never leaves the app**
     - **Validates: Requirements 4.7**
 
@@ -319,11 +319,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Pure `decideAccess` implementing 401, 404, 403 order; `requireMember` and `requireResource` with request-time Membership reads; principal selection in `defineRoute` (Bearer only when `Origin` differs from the app origin, Session or Bearer when same-origin); archived-Project 409 for write operations
     - _Requirements: 5.7, 6.4, 6.5, 6.6, 6.7, 6.8, 6.10, 6.13, 8.5, 9.8_
 
-  - [~] 10.6 Write property test for access check order
+  - [x] 10.6 Write property test for access check order
     - **Property 9: Access checks apply in a fixed order**
     - **Validates: Requirements 6.4, 6.5, 6.6, 6.7, 6.8, 6.10, 6.13, 8.5**
 
-  - [~] 10.7 Complete CORS handling for Widget routes
+  - [x] 10.7 Complete CORS handling for Widget routes
     - `cors.ts` with `corsDecision`, `preflightHeaders(methods)`, `applyCors`; `OPTIONS` handlers on every Widget route (204, allowed methods per route, `Authorization, Content-Type`, max age 600); denied non-preflight 403 without ACAO; never `*` or credentials
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.9_
 

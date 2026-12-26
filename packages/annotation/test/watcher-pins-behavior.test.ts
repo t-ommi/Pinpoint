@@ -1,7 +1,7 @@
 // ResolveWatcher throttling, retry stop after resolution and Pin semantics (Req 15.9, 15.10,
 // 18.4, 18.5, 18.6, 18.7, 18.9). Basic watcher and PinRenderer cases are in
 // resolve-watcher.test.ts and pin-renderer.test.ts; this file covers what those leave out.
-import type { Anchor, FeedbackDTO, Status } from "@pinpoint/shared";
+import { STATUSES, type Anchor, type FeedbackDTO, type Status } from "@pinpoint/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initAnnotation } from "../src";
 import { isUnlocated, resolveAnchor } from "../src/anchor-resolver";
@@ -11,6 +11,8 @@ import { createResolveWatcher, RESOLVE_THROTTLE_MS } from "../src/resolve-watche
 import { BASE_STYLES, PIN_CHECK_CLASS, PIN_CLASS, PIN_RESOLVED_CLASS } from "../src/styles";
 import { createUiRoot, isInsideUiRoot } from "../src/ui-root";
 import { testHosts } from "./helpers/hosts";
+
+const IN_PROGRESS = STATUSES[1];
 
 const PROJECT_ID = "6f1c1d3e-2a4b-4c5d-8e9f-0a1b2c3d4e5f";
 const PAGE_URL = "https://example.test/";
@@ -274,7 +276,7 @@ describe("Pin semantics", () => {
   }
 
   it("is a focusable, enabled button with the number, title and Status in its label", () => {
-    const { ui, pins, pin } = setup("In progress");
+    const { ui, pins, pin } = setup(IN_PROGRESS);
     expect(pin).toBeInstanceOf(HTMLButtonElement);
     expect(pin.disabled).toBe(false);
     pin.focus();
@@ -282,7 +284,7 @@ describe("Pin semantics", () => {
     const label = pin.getAttribute("aria-label")!;
     expect(label).toContain("7");
     expect(label).toContain("Title");
-    expect(label).toContain("In progress");
+    expect(label).toContain(IN_PROGRESS);
     pins.destroy();
     ui.remove();
   });
@@ -307,7 +309,7 @@ describe("Pin semantics", () => {
       return match?.[1]?.trim();
     };
     const open = background(`.${PIN_CLASS} `);
-    const inProgress = background(`.${PIN_CLASS}[data-status="In progress"]`);
+    const inProgress = background(`.${PIN_CLASS}[data-status="${IN_PROGRESS}"]`);
     const resolved = background(`.${PIN_CLASS}.${PIN_RESOLVED_CLASS}`);
     expect(open).toBeDefined();
     expect(inProgress).toBeDefined();

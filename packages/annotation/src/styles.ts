@@ -1,6 +1,10 @@
 // Provisional shadow root stylesheet. Task 14.1 replaces these literal values with the shared
 // design tokens. Everything lives inside the shadow root, so host page styles do not change the
 // Pinpoint UI and these rules do not reach host page elements (Req 10.9, 16.8).
+import { STATUSES } from "@pinpoint/shared";
+
+/** The "in progress" Status label, taken from the shared list so it is not duplicated (Req 32.4). */
+const IN_PROGRESS_STATUS = STATUSES[1];
 
 /** Inline declarations on the host element, set with `!important` so host page CSS cannot hide or move it. */
 export const HOST_DECLARATIONS: ReadonlyArray<readonly [string, string]> = [
@@ -82,7 +86,7 @@ export const BASE_STYLES = `
   cursor: pointer;
   will-change: transform;
 }
-.${PIN_CLASS}[data-status="In progress"] { background: #d97706; }
+.${PIN_CLASS}[data-status="${IN_PROGRESS_STATUS}"] { background: #d97706; }
 .${PIN_CLASS}.${PIN_RESOLVED_CLASS} { background: #16a34a; }
 .${PIN_CLASS}:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
 .${PIN_CLASS}[hidden] { display: none; }

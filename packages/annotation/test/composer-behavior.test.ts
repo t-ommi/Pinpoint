@@ -17,6 +17,8 @@ import { COMPOSER_CLASS, NOTICE_CLASS } from "../src/styles";
 import { createUiRoot, type UiRoot } from "../src/ui-root";
 import { testHosts } from "./helpers/hosts";
 
+const ACCESSIBILITY = CATEGORIES[3];
+
 const anchor = (selector: string): Anchor => ({
   version: 1,
   tagName: "button",
@@ -201,7 +203,7 @@ describe("payload and success (Req 16.4, 16.5)", () => {
     const pending = deferred<ApiResult<FeedbackDTO>>();
     const t = setup(() => pending.promise);
     t.composer.open(t.target, anchor("button"));
-    t.fill("\t Broken button \n", "\n  Nothing happens  \t", "Accessibility");
+    t.fill("\t Broken button \n", "\n  Nothing happens  \t", ACCESSIBILITY);
     t.submit().click();
     // A second submit while pending sends nothing (Req 16.4).
     t.form().requestSubmit();
@@ -212,7 +214,7 @@ describe("payload and success (Req 16.4, 16.5)", () => {
         pageUrl: raw,
         title: "Broken button",
         body: "Nothing happens",
-        category: "Accessibility",
+        category: ACCESSIBILITY,
         anchor: anchor("button"),
       },
     ]);

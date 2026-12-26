@@ -1,5 +1,5 @@
 // PinRenderer and PositionLoop (Req 18.1, 18.3, 18.5, 18.6, 18.7, 18.9, 18.10).
-import type { Anchor, FeedbackDTO, Status } from "@pinpoint/shared";
+import { STATUSES, type Anchor, type FeedbackDTO, type Status } from "@pinpoint/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initAnnotation } from "../src";
 import type { FeedbackStoreItem } from "../src/feedback-store";
@@ -13,6 +13,8 @@ import {
 import { PIN_CLASS, PIN_RESOLVED_CLASS } from "../src/styles";
 import { createUiRoot, type UiRoot } from "../src/ui-root";
 import { testHosts } from "./helpers/hosts";
+
+const IN_PROGRESS = STATUSES[1];
 
 const PROJECT_ID = "6f1c1d3e-2a4b-4c5d-8e9f-0a1b2c3d4e5f";
 const originalRaf = window.requestAnimationFrame;
@@ -138,7 +140,7 @@ describe("pinPosition and pinLabel", () => {
   });
 
   it("names the number, title and Status", () => {
-    expect(pinLabel(3, "Broken link", "In progress")).toBe("Pin 3: Broken link, In progress");
+    expect(pinLabel(3, "Broken link", IN_PROGRESS)).toBe(`Pin 3: Broken link, ${IN_PROGRESS}`);
   });
 });
 
@@ -223,10 +225,10 @@ describe("PinRenderer", () => {
     expect(pin.style.transform).toBe(transform);
     expect(frames.size).toBe(0);
 
-    pins.render([item(feedback("a", "A", "In progress"), 4, a, at)]);
+    pins.render([item(feedback("a", "A", IN_PROGRESS), 4, a, at)]);
     expect(pin.classList.contains(PIN_RESOLVED_CLASS)).toBe(false);
     expect(pin.textContent).toBe("4");
-    expect(pin.getAttribute("aria-label")).toBe("Pin 4: A, In progress");
+    expect(pin.getAttribute("aria-label")).toBe(`Pin 4: A, ${IN_PROGRESS}`);
   });
 
   it("opens the thread on click, Enter and Space, once per activation", () => {

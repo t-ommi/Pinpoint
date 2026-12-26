@@ -6,8 +6,9 @@
 //
 // **Validates: Requirements 6.9**
 //
-// Replies do not exist yet (task 12.4), so this covers Feedback only. The route half runs the
-// real `defineRoute` pipeline with a real Review_Token; Memberships and Feedback are in memory.
+// This file covers Feedback; the Reply half of Property 10 is in replies-author.property.test.ts.
+// The route half runs the real `defineRoute` pipeline with a real Review_Token; Memberships and
+// Feedback are in memory.
 import { CATEGORIES, type Anchor, type FeedbackDTO } from "@pinpoint/shared";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";

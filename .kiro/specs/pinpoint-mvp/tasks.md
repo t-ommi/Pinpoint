@@ -29,19 +29,19 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - _Requirements: 1.5, 1.6, 2.6, 32.4_
 
 - [ ] 2. Build the shared package contracts
-  - [ ] 2.1 Implement enums, Result type, text and email helpers
+  - [x] 2.1 Implement enums, Result type, text and email helpers
     - `packages/shared/src/enums.ts` with `ROLES`, `STATUSES`, `CATEGORIES`, Zod enums and types; `result.ts`; `text.ts` (`collapseWhitespace`, `trimmedLength`); `email.ts` (`normalizeEmail`, `EmailSchema`: at most 254 characters, exactly one `@`, non-empty parts)
     - _Requirements: 3.9, 4.1, 4.8, 13.4, 22.1, 32.4_
 
-  - [ ]* 2.2 Write property test for email normalization
-    - **Property 6: Email normalization is idempotent and case-insensitive**
-    - **Validates: Requirements 4.8, 22.1**
+  - [ ] 2.2 Write property test for email normalization
+    - Property 6: Email normalization is idempotent and case-insensitive**
+    - Validates: Requirements 4.8, 22.1**
 
   - [ ] 2.3 Implement the permission matrix
     - `permissions.ts` with `PERMISSIONS` (including `feedback.reattach`, `reviewToken.create`, `membership.list`), `roleRank`, `roleMeets`, `can`
     - _Requirements: 6.1, 6.2, 6.3, 6.11, 6.12, 8.1, 28.5_
 
-  - [ ]* 2.4 Write property test for the permission matrix
+  - [ ] 2.4 Write property test for the permission matrix
     - **Property 8: Permission matrix follows the Role order**
     - **Validates: Requirements 6.1, 6.2, 6.3, 6.11, 6.12**
 

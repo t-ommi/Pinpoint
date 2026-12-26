@@ -352,7 +352,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 12. Add threads, replies, status, filters, invites and membership
-  - [~] 12.1 Implement the Feedback list mode and detail endpoint
+  - [x] 12.1 Implement the Feedback list mode and detail endpoint
     - `cursor.ts` (`encodeCursor`, `decodeCursor` with HKDF-derived HMAC key bound to the Project ID); list mode with `status`, `category`, `authorId`, `pageId` filters ordered by `(createdAt desc, id desc)`, 50 per page; pure filter predicate shared with tests; foreign `pageId` gives the Not_Found_Response; `GET /api/projects/:pid/feedback/:fid` with author name and Reply count
     - _Requirements: 17.4, 17.5, 17.8, 21.1, 21.4, 21.5, 28.2_
 
@@ -364,7 +364,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 38: Filters match a predicate model and return a subset**
     - **Validates: Requirements 21.1, 21.2, 28.2**
 
-  - [~] 12.4 Implement Replies
+  - [x] 12.4 Implement Replies
     - `services/replies.ts` and `GET`/`POST /api/projects/:pid/feedback/:fid/replies` with trimmed body, author from principal, server timestamp, ordering `(createdAt, id)` ascending through a pure `orderThread`
     - _Requirements: 6.9, 19.2, 19.3, 19.4_
 

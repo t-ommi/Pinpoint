@@ -7,8 +7,14 @@ import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import type { MembershipRow } from "../guard";
 import type { RouteDeps } from "../http";
 import { issueReviewToken } from "../review-token";
-import { MAX_PAGE_FEEDBACK, createFeedback, listPageFeedback } from "../services/feedback";
-import { feedbackCollectionRoutes, meRoute } from "./feedback";
+import { encodeCursor } from "../cursor";
+import {
+  FEEDBACK_PAGE_SIZE,
+  MAX_PAGE_FEEDBACK,
+  createFeedback,
+  listPageFeedback,
+} from "../services/feedback";
+import { feedbackCollectionRoutes, feedbackItemRoutes, meRoute } from "./feedback";
 
 const secret = "feedback-test-secret";
 const appUrl = "https://app.example.test";
@@ -62,9 +68,16 @@ function setup(role: MembershipRow["role"] | null = "REVIEWER") {
       role !== null && pid === projectId && uid === userId
         ? { role, project: { id: projectId, archivedAt: null } }
         : null,
+    readResource: async (pid, kind, id) =>
+      kind === "feedback" && repo.feedback.some((f) => f.id === id && f.page.projectId === pid),
     logError: () => undefined,
   };
-  return { repo, routes: feedbackCollectionRoutes(repo, deps), me: meRoute(deps) };
+  return {
+    repo,
+    routes: feedbackCollectionRoutes(repo, deps, { cursorSecret: () => secret }),
+    item: feedbackItemRoutes(repo, deps),
+    me: meRoute(deps),
+  };
 }
 
 const ctx = { params: Promise.resolve({ projectId }) };
@@ -237,12 +250,9 @@ describe("GET /api/projects/:projectId/feedback?pageUrl=", () => {
     expect(repo.pages).toHaveLength(0);
   });
 
-  it.each([
-    ["an invalid pageUrl", "?pageUrl=not-a-url"],
-    ["a missing pageUrl", ""],
-  ])("rejects %s with 400 naming pageUrl", async (_name, query) => {
+  it("rejects an invalid pageUrl with 400 naming pageUrl", async () => {
     const { routes } = setup();
-    const res = await get(routes.GET, query);
+    const res = await get(routes.GET, "?pageUrl=not-a-url");
     expect(res.status).toBe(400);
     expect(await errorOf(res)).toMatchObject({ code: "validation_failed", fields: ["pageUrl"] });
   });
@@ -255,6 +265,156 @@ describe("GET /api/projects/:projectId/feedback?pageUrl=", () => {
     }
     const items = await listPageFeedback(repo, projectId, `${site}/pricing`);
     expect(items).toHaveLength(MAX_PAGE_FEEDBACK);
+  });
+});
+
+describe("GET /api/projects/:projectId/feedback (list mode)", () => {
+  type Item = { id: string; title: string; createdAt: string; pageId: string };
+  type Page = { items: Item[]; nextCursor?: string };
+  const service = (repo: ReturnType<typeof setup>["repo"], uid: string, patch: object) =>
+    createFeedback(repo, { userId: uid, projectId }, { ...validBody, ...patch } as never);
+
+  it("returns Feedback across Pages, newest first, with no cursor on the last page", async () => {
+    const { repo, routes } = setup();
+    await service(repo, userId, { title: "a" });
+    await service(repo, userId, { title: "b", pageUrl: `${site}/other` });
+    await service(repo, userId, { title: "c" });
+    const res = await get(routes.GET, "");
+    expect(res.status).toBe(200);
+    const page = (await res.json()) as Page;
+    expect(page.items.map((i) => i.title)).toEqual(["c", "b", "a"]);
+    expect(page).not.toHaveProperty("nextCursor");
+  });
+
+  it(`pages by ${FEEDBACK_PAGE_SIZE} and follows the cursor to the end`, async () => {
+    const { repo, routes } = setup();
+    for (let i = 0; i < FEEDBACK_PAGE_SIZE + 5; i++) {
+      await service(repo, userId, { title: `t${i}` });
+    }
+    const first = (await (await get(routes.GET, "")).json()) as Page;
+    expect(first.items).toHaveLength(FEEDBACK_PAGE_SIZE);
+    expect(first.nextCursor).toEqual(expect.any(String));
+    const second = (await (
+      await get(routes.GET, `?cursor=${encodeURIComponent(first.nextCursor ?? "")}`)
+    ).json()) as Page;
+    expect(second.items.map((i) => i.title)).toEqual(["t4", "t3", "t2", "t1", "t0"]);
+    expect(second).not.toHaveProperty("nextCursor");
+  });
+
+  it("orders ties on creation time by ID descending", async () => {
+    const { repo, routes } = setup();
+    await service(repo, userId, { title: "x" });
+    await service(repo, userId, { title: "y" });
+    const same = new Date("2026-02-01T00:00:00Z");
+    for (const row of repo.feedback) row.createdAt = same;
+    const page = (await (await get(routes.GET, "")).json()) as Page;
+    const ids = repo.feedback
+      .map((f) => f.id)
+      .sort()
+      .reverse();
+    expect(page.items.map((i) => i.id)).toEqual(ids);
+  });
+
+  it("applies status, category, authorId and pageId filters together", async () => {
+    const { repo, routes } = setup();
+    const hit = await service(repo, userId, { title: "hit", category: "Design" });
+    await service(repo, userId, { title: "wrong category", category: "Bug" });
+    await service(repo, otherUser, { title: "wrong author", category: "Design" });
+    await service(repo, userId, {
+      title: "wrong page",
+      category: "Design",
+      pageUrl: `${site}/other`,
+    });
+    const res = await get(
+      routes.GET,
+      `?status=Open&category=Design&authorId=${userId}&pageId=${hit.pageId}`,
+    );
+    expect(res.status).toBe(200);
+    const page = (await res.json()) as Page;
+    expect(page.items.map((i) => i.title)).toEqual(["hit"]);
+    const none = (await (await get(routes.GET, "?status=Resolved")).json()) as Page;
+    expect(none).toEqual({ items: [] });
+  });
+
+  it.each([
+    ["a bad status", "?status=Done", ["status"]],
+    ["a bad category", "?category=Nope", ["category"]],
+    ["a non-UUID authorId", "?authorId=42", ["authorId"]],
+    ["a non-UUID pageId", "?pageId=x", ["pageId"]],
+    ["a repeated filter", "?status=Open&status=Resolved", ["status"]],
+    ["a tampered cursor", "?cursor=abc.def", ["cursor"]],
+  ])("rejects %s with 400 naming the parameter", async (_name, query, fields) => {
+    const { routes } = setup();
+    const res = await get(routes.GET, query);
+    expect(res.status).toBe(400);
+    expect(await errorOf(res)).toMatchObject({ code: "validation_failed", fields });
+  });
+
+  it("rejects a cursor issued for another Project or with another key", async () => {
+    const { routes } = setup();
+    const position = { createdAt: now, id: userId };
+    for (const cursor of [
+      encodeCursor({ ...position, pid: otherUser }, { secret }),
+      encodeCursor({ ...position, pid: projectId }, { secret: "other-secret" }),
+    ]) {
+      const res = await get(routes.GET, `?cursor=${encodeURIComponent(cursor)}`);
+      expect(res.status).toBe(400);
+      expect((await errorOf(res)).fields).toEqual(["cursor"]);
+    }
+  });
+
+  it("returns the Not_Found_Response for a pageId of another Project", async () => {
+    const { repo, routes } = setup();
+    const foreign = "55555555-5555-4555-8555-555555555555";
+    repo.pages.push({ id: foreign, projectId: otherUser, canonicalUrl: `${site}/` });
+    const res = await get(routes.GET, `?pageId=${foreign}`);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: { code: "not_found", message: "Not found" } });
+  });
+});
+
+describe("GET /api/projects/:projectId/feedback/:feedbackId", () => {
+  async function getItem(handler: ReturnType<typeof setup>["item"]["GET"], feedbackId: string) {
+    const req = new Request(`${appUrl}/api/projects/${projectId}/feedback/${feedbackId}`, {
+      headers: await headers(),
+    });
+    return handler(req, { params: Promise.resolve({ projectId, feedbackId }) });
+  }
+
+  it("returns the Feedback with author name and Reply count", async () => {
+    const { repo, item } = setup();
+    const created = await createFeedback(
+      repo,
+      { userId, projectId },
+      {
+        ...validBody,
+        category: "Bug",
+      },
+    );
+    repo.replyCounts[created.id] = 3;
+    const res = await getItem(item.GET, created.id);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("access-control-allow-origin")).toBe(site);
+    expect(await res.json()).toEqual({ ...created, authorName: "Rita Reviewer", replyCount: 3 });
+  });
+
+  it("returns the Not_Found_Response for an unknown or foreign Feedback ID", async () => {
+    const { repo, item } = setup();
+    const created = await createFeedback(
+      repo,
+      { userId, projectId },
+      {
+        ...validBody,
+        category: "Bug",
+      },
+    );
+    const row = repo.feedback[0];
+    if (row) row.page = { ...row.page, projectId: otherUser };
+    for (const id of [created.id, "66666666-6666-4666-8666-666666666666"]) {
+      const res = await getItem(item.GET, id);
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: { code: "not_found", message: "Not found" } });
+    }
   });
 });
 

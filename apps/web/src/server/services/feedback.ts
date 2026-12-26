@@ -11,12 +11,14 @@ import {
   originOf,
   parseAnchorValue,
 } from "@pinpoint/shared";
-import type { Anchor, Category, FeedbackDTO } from "@pinpoint/shared";
+import type { Anchor, Category, FeedbackDTO, ListResponse, Status } from "@pinpoint/shared";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
+import { decodeCursor, encodeCursor } from "../cursor";
+import type { CursorOptions, CursorPosition } from "../cursor";
 import { appDb } from "../db-source";
 import type { DbSource } from "../db-source";
-import { fromDbCategory, fromDbStatus, toDbCategory } from "../enum-map";
+import { fromDbCategory, fromDbStatus, toDbCategory, toDbStatus } from "../enum-map";
 import type { DbCategory, DbStatus } from "../enum-map";
 import {
   InvalidAnchorError,
@@ -85,7 +87,24 @@ export interface FeedbackRepo {
   transaction<T>(fn: (tx: FeedbackWriter) => Promise<T>): Promise<T>;
   /** Feedback of the Page with this Canonical_URL, `(createdAt, id)` ascending, at most `limit`. */
   listPageFeedback(projectId: string, canonicalUrl: string, limit: number): Promise<FeedbackRow[]>;
+  /** True when the Page exists and belongs to `projectId`. */
+  pageInProject(projectId: string, pageId: string): Promise<boolean>;
+  /**
+   * Feedback across the Project's Pages matching every supplied `filter` value, ordered
+   * `(createdAt desc, id desc)`, strictly after `after` when given, at most `limit`.
+   */
+  listFeedback(
+    projectId: string,
+    filter: FeedbackFilter,
+    after: CursorPosition | null,
+    limit: number,
+  ): Promise<FeedbackRow[]>;
+  /** The Feedback with its Reply count, or null when it is missing or in another Project. */
+  findFeedback(projectId: string, feedbackId: string): Promise<FeedbackDetailRow | null>;
 }
+
+/** A stored Feedback with the number of its Replies. */
+export type FeedbackDetailRow = FeedbackRow & { replyCount: number };
 
 /** The authorized caller: the principal's User ID and the path Project. */
 export type FeedbackActor = { userId: string; projectId: string };
@@ -192,6 +211,124 @@ export async function listPageFeedback(
 }
 
 // ---------------------------------------------------------------------------------------------
+// List mode (Req 17.4, 17.8, 21.1, 21.4, 21.5, 28.2)
+
+/** Most Feedback in one list-mode page (Req 17.4, 21.1). */
+export const FEEDBACK_PAGE_SIZE = 50;
+
+/** List-mode filters; every supplied value must match (Req 21.1). */
+export type FeedbackFilter = {
+  status?: Status;
+  category?: Category;
+  authorId?: string;
+  pageId?: string;
+};
+
+/** The Feedback fields the filters read. `FeedbackDTO` satisfies it. */
+export type FilterableFeedback = {
+  status: Status;
+  category: Category;
+  authorId: string;
+  pageId: string;
+};
+
+/**
+ * The filter predicate: true when `item` equals every supplied filter value. The Anchor is never
+ * read, so Unlocated_Feedback matches like any other Feedback (Req 28.2). The Prisma query in
+ * `feedbackFilterWhere` expresses the same conditions.
+ */
+export function matchesFeedbackFilter(item: FilterableFeedback, filter: FeedbackFilter): boolean {
+  return (
+    (filter.status === undefined || item.status === filter.status) &&
+    (filter.category === undefined || item.category === filter.category) &&
+    (filter.authorId === undefined || item.authorId === filter.authorId) &&
+    (filter.pageId === undefined || item.pageId === filter.pageId)
+  );
+}
+
+/** List order: creation time descending, then ID descending. Negative when `a` comes first. */
+export function compareFeedbackDesc(a: CursorPosition, b: CursorPosition): number {
+  const byTime = b.createdAt.getTime() - a.createdAt.getTime();
+  if (byTime !== 0) return byTime;
+  return a.id > b.id ? -1 : a.id < b.id ? 1 : 0;
+}
+
+/** True when `item` comes strictly after the cursor position in list order. */
+export function isAfterCursor(item: CursorPosition, after: CursorPosition): boolean {
+  return compareFeedbackDesc(after, item) < 0;
+}
+
+/**
+ * The in-memory model of one list page: filter, sort, skip through `after`, take `limit`. The
+ * test repository uses it; the Prisma repository does the same in SQL.
+ */
+export function selectFeedbackPage<T extends FilterableFeedback & CursorPosition>(
+  items: readonly T[],
+  filter: FeedbackFilter,
+  after: CursorPosition | null,
+  limit: number,
+): T[] {
+  return items
+    .filter((item) => matchesFeedbackFilter(item, filter))
+    .filter((item) => after === null || isAfterCursor(item, after))
+    .sort(compareFeedbackDesc)
+    .slice(0, limit);
+}
+
+/** List-mode query values, already validated by `FeedbackListQuery`. */
+export type FeedbackListRequest = FeedbackFilter & { cursor?: string };
+
+/**
+ * One page of the Project's Feedback with a `nextCursor` that is absent on the last page
+ * (Req 17.4). A cursor not issued for this Project is a 400 naming `cursor` (Req 17.8); a
+ * `pageId` of another Project, or of no Page, is the Not_Found_Response (Req 21.5).
+ */
+export async function listProjectFeedback(
+  repo: FeedbackRepo,
+  projectId: string,
+  request: FeedbackListRequest,
+  options: CursorOptions = {},
+): Promise<ListResponse<FeedbackDTO>> {
+  let after: CursorPosition | null = null;
+  if (request.cursor !== undefined) {
+    const decoded = decodeCursor(request.cursor, projectId, options);
+    if (!decoded.ok) throw new ValidationFailed(["cursor"]);
+    after = decoded.value;
+  }
+  if (request.pageId !== undefined && !(await repo.pageInProject(projectId, request.pageId))) {
+    throw new NotFound();
+  }
+
+  const filter: FeedbackFilter = {};
+  if (request.status !== undefined) filter.status = request.status;
+  if (request.category !== undefined) filter.category = request.category;
+  if (request.authorId !== undefined) filter.authorId = request.authorId;
+  if (request.pageId !== undefined) filter.pageId = request.pageId;
+
+  // One extra row tells whether another page exists.
+  const rows = await repo.listFeedback(projectId, filter, after, FEEDBACK_PAGE_SIZE + 1);
+  const pageRows = rows.slice(0, FEEDBACK_PAGE_SIZE);
+  const items = pageRows.map(toFeedbackDTO);
+  const last = pageRows[pageRows.length - 1];
+  if (rows.length <= FEEDBACK_PAGE_SIZE || last === undefined) return { items };
+  return {
+    items,
+    nextCursor: encodeCursor({ pid: projectId, createdAt: last.createdAt, id: last.id }, options),
+  };
+}
+
+/** The Feedback with author name and Reply count, or the Not_Found_Response (Req 17.5). */
+export async function getFeedbackDetail(
+  repo: FeedbackRepo,
+  projectId: string,
+  feedbackId: string,
+): Promise<FeedbackDTO> {
+  const row = await repo.findFeedback(projectId, feedbackId);
+  if (row === null) throw new NotFound();
+  return { ...toFeedbackDTO(row), replyCount: row.replyCount };
+}
+
+// ---------------------------------------------------------------------------------------------
 // Prisma implementation
 
 const feedbackSelect = {
@@ -249,7 +386,54 @@ export function createPrismaFeedbackRepo(db: DbSource): FeedbackRepo {
         select: feedbackSelect,
       });
     },
+    async pageInProject(projectId, pageId) {
+      const prisma = await db();
+      const page = await prisma.page.findFirst({
+        where: { id: pageId, projectId },
+        select: { id: true },
+      });
+      return page !== null;
+    },
+    async listFeedback(projectId, filter, after, limit) {
+      const prisma = await db();
+      return prisma.feedback.findMany({
+        where: feedbackFilterWhere(projectId, filter, after),
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: limit,
+        select: feedbackSelect,
+      });
+    },
+    async findFeedback(projectId, feedbackId) {
+      const prisma = await db();
+      const row = await prisma.feedback.findFirst({
+        where: { id: feedbackId, page: { projectId } },
+        select: { ...feedbackSelect, _count: { select: { replies: true } } },
+      });
+      if (row === null) return null;
+      const { _count, ...rest } = row;
+      return { ...rest, replyCount: _count.replies };
+    },
   };
+}
+
+/** The SQL form of `matchesFeedbackFilter` plus the Project scope and the cursor position. */
+export function feedbackFilterWhere(
+  projectId: string,
+  filter: FeedbackFilter,
+  after: CursorPosition | null,
+): Prisma.FeedbackWhereInput {
+  const where: Prisma.FeedbackWhereInput = { page: { projectId } };
+  if (filter.status !== undefined) where.status = toDbStatus(filter.status);
+  if (filter.category !== undefined) where.category = toDbCategory(filter.category);
+  if (filter.authorId !== undefined) where.authorId = filter.authorId;
+  if (filter.pageId !== undefined) where.pageId = filter.pageId;
+  if (after !== null) {
+    where.OR = [
+      { createdAt: { lt: after.createdAt } },
+      { createdAt: after.createdAt, id: { lt: after.id } },
+    ];
+  }
+  return where;
 }
 
 export const prismaFeedbackRepo: FeedbackRepo = createPrismaFeedbackRepo(appDb);

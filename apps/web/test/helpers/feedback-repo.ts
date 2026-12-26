@@ -1,6 +1,8 @@
 // In-memory `FeedbackRepo` for service and route tests. Transactions apply all their writes or
 // none, and every call is recorded so tests can assert what reached the repository.
 import { randomUUID } from "node:crypto";
+import { fromDbCategory, fromDbStatus } from "@/server/enum-map";
+import { selectFeedbackPage } from "@/server/services/feedback";
 import type {
   FeedbackRepo,
   FeedbackRow,
@@ -19,6 +21,8 @@ export type MemoryFeedbackRepo = FeedbackRepo & {
   transactions: number;
   /** Errors to throw from the next `upsertPage` calls, in order. */
   upsertFailures: unknown[];
+  /** Reply count per Feedback ID, read by `findFeedback`; missing IDs count 0. */
+  replyCounts: Record<string, number>;
 };
 
 export function memoryFeedbackRepo(
@@ -32,6 +36,7 @@ export function memoryFeedbackRepo(
     created: [],
     transactions: 0,
     upsertFailures: [],
+    replyCounts: {},
 
     async readProjectOrigins(projectId) {
       const project = projects.find((p) => p.id === projectId);
@@ -94,6 +99,30 @@ export function memoryFeedbackRepo(
             (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
         )
         .slice(0, limit);
+    },
+
+    async pageInProject(projectId, pageId) {
+      return repo.pages.some((p) => p.id === pageId && p.projectId === projectId);
+    },
+
+    async listFeedback(projectId, filter, after, limit) {
+      const views = repo.feedback
+        .filter((f) => f.page.projectId === projectId)
+        .map((row) => ({
+          row,
+          id: row.id,
+          createdAt: row.createdAt,
+          pageId: row.pageId,
+          authorId: row.authorId,
+          status: fromDbStatus(row.status),
+          category: fromDbCategory(row.category),
+        }));
+      return selectFeedbackPage(views, filter, after, limit).map((v) => v.row);
+    },
+
+    async findFeedback(projectId, feedbackId) {
+      const row = repo.feedback.find((f) => f.id === feedbackId && f.page.projectId === projectId);
+      return row ? { ...row, replyCount: repo.replyCounts[row.id] ?? 0 } : null;
     },
   };
   return repo;

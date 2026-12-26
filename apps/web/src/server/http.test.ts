@@ -496,4 +496,18 @@ describe("definePreflight", () => {
     expect(res.status).toBe(204);
     expect(allowHeaders(res)).toEqual([]);
   });
+
+  it("answers 204 without CORS headers and logs when the Project lookup fails", async () => {
+    const logged: string[] = [];
+    const res = await definePreflight(["GET"], {
+      ...makeDeps(),
+      readProjectOrigins: async () => {
+        throw new Error("database down");
+      },
+      logError: (id) => logged.push(id),
+    })(preflight(siteOrigin), ctx());
+    expect(res.status).toBe(204);
+    expect(allowHeaders(res)).toEqual([]);
+    expect(logged).toEqual([res.headers.get("x-request-id")]);
+  });
 });

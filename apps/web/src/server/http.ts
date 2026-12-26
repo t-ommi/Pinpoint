@@ -22,8 +22,8 @@
 // Allowed Widget origins are echoed byte for byte in `Access-Control-Allow-Origin`, with
 // `Vary: Origin`, on every response after step 2, errors included, so the Widget can read them.
 // `*` and `Access-Control-Allow-Credentials` are never sent (Req 9.5). `definePreflight` gives
-// Widget routes a minimal `OPTIONS` handler; the full CORS module and rate limits are added by
-// later tasks (10.7, 13.x).
+// every Widget route its `OPTIONS` handler. The header rules live in cors.ts; rate limits are
+// added by tasks 13.x.
 import { randomUUID } from "node:crypto";
 import {
   PERMISSIONS,
@@ -34,6 +34,16 @@ import {
 } from "@pinpoint/shared";
 import type { ErrorResponse, Operation } from "@pinpoint/shared";
 import type { z } from "zod";
+import {
+  PREFLIGHT_ALLOW_HEADERS,
+  PREFLIGHT_MAX_AGE_SECONDS,
+  applyCorsHeaders,
+  corsDecision,
+  preflightHeaders,
+  preflightResponse,
+  stripCorsHeaders,
+} from "./cors";
+import type { CorsDecision, ProjectOrigins } from "./cors";
 import { getEnv } from "./env";
 import {
   ApiError,
@@ -132,7 +142,8 @@ export async function readBodyCapped(
 // ---------------------------------------------------------------------------------------------
 // CORS and principal selection
 
-export type ProjectOrigins = { baseUrl: string; allowedOrigins: string[] };
+export type { ProjectOrigins };
+export { PREFLIGHT_ALLOW_HEADERS, PREFLIGHT_MAX_AGE_SECONDS };
 
 /**
  * The Origin allowed for this response, or null when there is no `Origin` header (Req 9.9).
@@ -142,11 +153,9 @@ export function allowedCorsOrigin(
   origin: string | null,
   project: ProjectOrigins | null,
 ): string | null {
-  if (origin === null) return null;
-  if (!project || !isOriginAllowed(origin, project.baseUrl, project.allowedOrigins)) {
-    throw new OriginNotAllowed();
-  }
-  return origin;
+  const decision = corsDecision(origin, project);
+  if (decision.kind === "denied") throw new OriginNotAllowed();
+  return decision.kind === "allowed" ? decision.origin : null;
 }
 
 /**
@@ -160,11 +169,9 @@ export function finalizeResponse(
   corsOrigin: string | null,
 ): Response {
   const headers = new Headers(res.headers);
-  headers.delete("access-control-allow-origin");
-  headers.delete("access-control-allow-credentials");
+  if (widget) applyCorsHeaders(headers, corsOrigin);
+  else stripCorsHeaders(headers);
   headers.set("x-request-id", requestId);
-  if (widget) headers.append("vary", "Origin");
-  if (corsOrigin !== null) headers.set("access-control-allow-origin", corsOrigin);
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
@@ -290,43 +297,35 @@ export const defaultRouteDeps: RouteDeps = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// Preflight (minimal; task 10.7 moves this into cors.ts with the full property test)
-
-/** Request headers the Widget sends cross-origin (Req 9.6). */
-export const PREFLIGHT_ALLOW_HEADERS = "Authorization, Content-Type";
-/** `Access-Control-Max-Age` in seconds (Req 9.6). */
-export const PREFLIGHT_MAX_AGE_SECONDS = 600;
+// Preflight
 
 /**
- * `OPTIONS` handler for a Widget route. No authentication. Always 204; the `Access-Control-*`
- * headers are present only when the `Origin` is allowed for the path Project (Req 9.6, 9.7).
+ * `OPTIONS` handler for a Widget route; `methods` are the other methods the route file exports.
+ * No authentication and no body read. Always 204; the `Access-Control-Allow-*` headers and the
+ * max age are present only when the `Origin` is allowed for the path Project (Req 9.6, 9.7).
  */
 export function definePreflight(
   methods: readonly string[],
   deps: Partial<RouteDeps> = {},
 ): RouteHandler {
   const d: RouteDeps = { ...defaultRouteDeps, ...deps };
+  preflightHeaders(methods); // Fails at module load for an empty method list.
   return async (req, context) => {
     const requestId = randomUUID();
-    const headers = new Headers({ "x-request-id": requestId, vary: "Origin" });
     const origin = req.headers.get("origin");
+    let decision: CorsDecision = corsDecision(origin, null);
     try {
       const rawParams = (await context?.params) ?? {};
       const projectId = typeof rawParams.projectId === "string" ? rawParams.projectId : null;
       if (origin !== null && projectId !== null) {
-        const allowed = allowedCorsOrigin(origin, await d.readProjectOrigins(projectId));
-        if (allowed !== null) {
-          headers.set("access-control-allow-origin", allowed);
-          headers.set("access-control-allow-methods", methods.join(", "));
-          headers.set("access-control-allow-headers", PREFLIGHT_ALLOW_HEADERS);
-          headers.set("access-control-max-age", String(PREFLIGHT_MAX_AGE_SECONDS));
-        }
+        decision = corsDecision(origin, await d.readProjectOrigins(projectId));
       }
     } catch (err) {
-      // Denied or failed lookups answer 204 with no `Access-Control-Allow-*` (Req 9.7).
-      if (!(err instanceof ApiError)) d.logError(requestId, err);
+      // A failed lookup answers like a denied origin: 204 without `Access-Control-Allow-*`.
+      decision = { kind: "denied" };
+      d.logError(requestId, err);
     }
-    return new Response(null, { status: 204, headers });
+    return preflightResponse(decision, methods, { "x-request-id": requestId });
   };
 }
 

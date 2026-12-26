@@ -15,7 +15,7 @@
 // Allowed Widget origins are echoed byte for byte in `Access-Control-Allow-Origin`, with
 // `Vary: Origin`, on every response after step 2, errors included, so the Widget can read them.
 // `*` and `Access-Control-Allow-Credentials` are never sent (Req 9.5). `definePreflight` gives
-// Widget routes a minimal `OPTIONS` handler; the full CORS module, Session principals, resource checks, archived-Project 409 and rate limits are added by later
+// Widget routes a minimal `OPTIONS` handler; the full CORS module, full principal selection, resource checks, archived-Project 409 and rate limits are added by later
 // tasks (10.5, 10.7, 13.x).
 import { randomUUID } from "node:crypto";
 import {
@@ -209,7 +209,7 @@ export type RouteDeps = {
   reviewTokenSecret: () => string;
   readProjectOrigins: (projectId: string) => Promise<ProjectOrigins | null>;
   readMembership: MembershipReader;
-  /** User ID of a valid Session, or null. Session auth arrives with task 10.1. */
+  /** User ID of an active Session (cookie plus Session row), or null. */
   sessionUserId: (req: Request) => Promise<string | null>;
   logError: (requestId: string, err: unknown) => void;
 };
@@ -229,7 +229,12 @@ export const defaultRouteDeps: RouteDeps = {
   reviewTokenSecret: () => getEnv().AUTH_SECRET,
   readProjectOrigins: prismaProjectOrigins,
   readMembership: prismaMembershipReader,
-  sessionUserId: async () => null,
+  sessionUserId: async () => {
+    // Imported lazily so tests and pure modules do not load next-auth. `auth()` reads the
+    // cookie of the current request through `next/headers`.
+    const { getCurrentUser } = await import("./auth");
+    return (await getCurrentUser())?.id ?? null;
+  },
   // The full error and request ID go to the server log; the request body never does (Req 31.7).
   logError: (requestId, err) => console.error(`[api] request ${requestId} failed`, err),
 };

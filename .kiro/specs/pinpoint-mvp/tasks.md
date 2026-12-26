@@ -299,7 +299,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 10. Add authentication, the full Permission_Guard, projects, review tokens and CORS
-  - [~] 10.1 Implement Auth.js and registration
+  - [x] 10.1 Implement Auth.js and registration
     - `password.ts` (argon2id via `@node-rs/argon2`, bcrypt fallback), `auth.ts` (Credentials provider, `jwt` strategy, 30-day `maxAge`, `Session` row keyed by `sid`, `events.signOut` deletes the row, `getCurrentUser` checks the row), `POST /api/auth/register` with the generic duplicate error and P2002 mapping
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.8, 4.10, 4.12_
 

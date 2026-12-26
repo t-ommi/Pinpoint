@@ -12,6 +12,7 @@ export type ApiErrorCode =
   | "invalid_anchor"
   | "not_found"
   | "forbidden"
+  | "registration_failed"
   | "internal";
 
 export class ApiError extends Error {
@@ -88,5 +89,15 @@ export class NotFound extends ApiError {
 export class Forbidden extends ApiError {
   constructor() {
     super(403, "forbidden", "You do not have permission to do this.");
+  }
+}
+
+/**
+ * Registration refused. One fixed message for every refusal, a taken email included, so the
+ * response does not confirm which addresses have accounts (Req 4.3).
+ */
+export class RegistrationFailed extends ApiError {
+  constructor() {
+    super(400, "registration_failed", "We could not create an account with these details.");
   }
 }

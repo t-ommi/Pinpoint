@@ -1,7 +1,12 @@
 // Route definitions for the Feedback endpoints (design "Route handlers"). The files under
 // `app/api/projects/[projectId]/` export these with the Prisma repository; tests build them with
 // in-memory dependencies.
-import { FeedbackListQuery, FeedbackParams, ProjectParams } from "@pinpoint/shared";
+import {
+  FeedbackListQuery,
+  FeedbackParams,
+  PatchFeedbackInput,
+  ProjectParams,
+} from "@pinpoint/shared";
 import type { FeedbackDTO, ListResponse, Role } from "@pinpoint/shared";
 import { defineRoute, json } from "../http";
 import type { RouteDeps, RouteHandler } from "../http";
@@ -11,6 +16,8 @@ import {
   getFeedbackDetail,
   listPageFeedback,
   listProjectFeedback,
+  operationForPatch,
+  patchFeedback,
 } from "../services/feedback";
 import type { FeedbackRepo } from "../services/feedback";
 
@@ -73,11 +80,16 @@ export function feedbackCollectionRoutes(
   return { GET, POST };
 }
 
-/** `GET /api/projects/:projectId/feedback/:feedbackId`: author name and Reply count (Req 17.5). */
+/**
+ * `GET /api/projects/:projectId/feedback/:feedbackId`: author name and Reply count (Req 17.5).
+ * `PATCH`: Status change and/or reattach (Req 20, 28.5, 28.8). A body with `status` needs
+ * `feedback.status` (Member); an Anchor-only body needs `feedback.reattach` (Reviewer). Both
+ * operations are rejected with 409 on an archived Project.
+ */
 export function feedbackItemRoutes(
   repo: FeedbackRepo,
   deps: Partial<RouteDeps> = {},
-): { GET: RouteHandler } {
+): { GET: RouteHandler; PATCH: RouteHandler } {
   const GET = defineRoute(
     {
       widget: true,
@@ -90,7 +102,22 @@ export function feedbackItemRoutes(
     },
     deps,
   );
-  return { GET };
+
+  const PATCH = defineRoute(
+    {
+      widget: true,
+      // Annotated, so `defineRoute` infers the selector type (Member for `status`, Reviewer for
+      // an Anchor only; Req 20.5, 28.5).
+      op: ({ body }: { body: PatchFeedbackInput }) => operationForPatch(body),
+      params: FeedbackParams,
+      body: PatchFeedbackInput,
+      resource: (params) => ({ kind: "feedback", id: params.feedbackId }),
+      handler: async ({ params, body, now }) =>
+        json(await patchFeedback(repo, params.projectId, params.feedbackId, body, now)),
+    },
+    deps,
+  );
+  return { GET, PATCH };
 }
 
 /** `GET /api/projects/:projectId/me`: the caller's current Role, for control visibility. */

@@ -6,12 +6,21 @@
 // caller has already passed the Permission_Guard, so `actor` is an authorized Member_Of_Project.
 import {
   CreateFeedbackInput,
+  PERMISSIONS,
   isOriginAllowed,
   normalizePageUrl,
   originOf,
   parseAnchorValue,
 } from "@pinpoint/shared";
-import type { Anchor, Category, FeedbackDTO, ListResponse, Status } from "@pinpoint/shared";
+import type {
+  Anchor,
+  Category,
+  FeedbackDTO,
+  ListResponse,
+  Operation,
+  Role,
+  Status,
+} from "@pinpoint/shared";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { decodeCursor, encodeCursor } from "../cursor";
@@ -25,6 +34,7 @@ import {
   InvalidPageUrlError,
   NotFound,
   PageOriginNotAllowed,
+  StatusConflict,
   ValidationFailed,
 } from "../errors";
 
@@ -101,7 +111,24 @@ export interface FeedbackRepo {
   ): Promise<FeedbackRow[]>;
   /** The Feedback with its Reply count, or null when it is missing or in another Project. */
   findFeedback(projectId: string, feedbackId: string): Promise<FeedbackDetailRow | null>;
+  /**
+   * Writes `update` in one statement and returns the updated Feedback. When `expectedStatus` is
+   * not null the write applies only while the stored Status still equals it. Returns null when
+   * no row matched: missing, in another Project, or (with `expectedStatus`) changed concurrently.
+   */
+  updateFeedback(
+    projectId: string,
+    feedbackId: string,
+    expectedStatus: DbStatus | null,
+    update: FeedbackUpdate,
+  ): Promise<FeedbackRow | null>;
 }
+
+/** Fields a `PATCH feedback` writes. Status and resolved timestamp are always written together. */
+export type FeedbackUpdate = {
+  status?: { status: DbStatus; resolvedAt: Date | null };
+  anchor?: Anchor;
+};
 
 /** A stored Feedback with the number of its Replies. */
 export type FeedbackDetailRow = FeedbackRow & { replyCount: number };
@@ -329,6 +356,86 @@ export async function getFeedbackDetail(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Status changes and reattach (Req 20.1 to 20.5, 20.7, 20.8, 28.5, 28.8)
+
+/** The Status and resolved timestamp of one Feedback. */
+export type StatusState = { status: Status; resolvedAt: Date | null };
+
+/**
+ * The Status transition (design "Status transition"). Keeps the invariant that the resolved
+ * timestamp is non-null exactly when the Status is Resolved (Req 20.4):
+ * - the same Status returns `current` unchanged (Req 20.8);
+ * - Resolved sets the resolved timestamp to `now` (Req 20.2);
+ * - any other Status clears it (Req 20.3).
+ */
+export function applyStatusChange(current: StatusState, next: Status, now: Date): StatusState {
+  if (next === current.status) return current;
+  if (next === "Resolved") return { status: next, resolvedAt: now };
+  return { status: next, resolvedAt: null };
+}
+
+/** The `PATCH feedback` body fields that decide the operation. */
+export type PatchFeedbackFields = { status?: Status | undefined; anchor?: unknown };
+
+/**
+ * The operation of a `PATCH feedback` body: a Status change when `status` is present, even with
+ * an Anchor; otherwise a reattach (Req 20.5, 28.5).
+ */
+export function operationForPatch(body: PatchFeedbackFields): Operation {
+  return body.status !== undefined ? "feedback.status" : "feedback.reattach";
+}
+
+/** Member when the body contains `status`, Reviewer when it contains only `anchor`. */
+export function minRoleForPatch(body: PatchFeedbackFields): Role {
+  return PERMISSIONS[operationForPatch(body)];
+}
+
+/**
+ * Replaces the Anchor and keeps every other field: title, body, Category, Status, author,
+ * creation and resolved timestamps (Req 28.5).
+ */
+export function applyReattach<T extends { anchor: unknown }>(
+  feedback: T,
+  anchor: Anchor,
+): Omit<T, "anchor"> & { anchor: Anchor } {
+  return { ...feedback, anchor };
+}
+
+/**
+ * Applies a validated `PATCH feedback` body. The Anchor was already accepted by the
+ * Anchor_Parser in `PatchFeedbackInput` (Req 28.8). A Status change is written with the expected
+ * current Status in the `where`, so a concurrent change gives 409 and writes nothing. A request
+ * that changes nothing returns the Feedback as stored (Req 20.8).
+ */
+export async function patchFeedback(
+  repo: FeedbackRepo,
+  projectId: string,
+  feedbackId: string,
+  input: PatchFeedbackFields & { anchor?: Anchor | undefined },
+  now: Date,
+): Promise<FeedbackDTO> {
+  const current = await repo.findFeedback(projectId, feedbackId);
+  if (current === null) throw new NotFound();
+  const { replyCount: _replyCount, ...row } = current;
+
+  const update: FeedbackUpdate = {};
+  if (input.status !== undefined) {
+    const before: StatusState = { status: fromDbStatus(row.status), resolvedAt: row.resolvedAt };
+    const after = applyStatusChange(before, input.status, now);
+    if (after.status !== before.status) {
+      update.status = { status: toDbStatus(after.status), resolvedAt: after.resolvedAt };
+    }
+  }
+  if (input.anchor !== undefined) update.anchor = applyReattach(row, input.anchor).anchor;
+  if (update.status === undefined && update.anchor === undefined) return toFeedbackDTO(row);
+
+  const expectedStatus = update.status !== undefined ? row.status : null;
+  const updated = await repo.updateFeedback(projectId, feedbackId, expectedStatus, update);
+  if (updated === null) throw expectedStatus !== null ? new StatusConflict() : new NotFound();
+  return toFeedbackDTO(updated);
+}
+
+// ---------------------------------------------------------------------------------------------
 // Prisma implementation
 
 const feedbackSelect = {
@@ -412,6 +519,22 @@ export function createPrismaFeedbackRepo(db: DbSource): FeedbackRepo {
       if (row === null) return null;
       const { _count, ...rest } = row;
       return { ...rest, replyCount: _count.replies };
+    },
+    async updateFeedback(projectId, feedbackId, expectedStatus, update) {
+      const prisma = await db();
+      const where: Prisma.FeedbackWhereInput = { id: feedbackId, page: { projectId } };
+      if (expectedStatus !== null) where.status = expectedStatus;
+      const data: Prisma.FeedbackUpdateManyMutationInput = {};
+      if (update.status !== undefined) {
+        data.status = update.status.status;
+        data.resolvedAt = update.status.resolvedAt;
+      }
+      if (update.anchor !== undefined) data.anchor = update.anchor as Prisma.InputJsonObject;
+      return prisma.$transaction(async (tx) => {
+        const { count } = await tx.feedback.updateMany({ where, data });
+        if (count === 0) return null;
+        return tx.feedback.findFirst({ where: { id: feedbackId }, select: feedbackSelect });
+      });
     },
   };
 }

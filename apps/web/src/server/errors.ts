@@ -13,8 +13,10 @@ export type ApiErrorCode =
   | "not_found"
   | "forbidden"
   | "project_archived"
+  | "status_conflict"
   | "registration_failed"
   | "project_not_created"
+  | "invite_invalid"
   | "internal";
 
 export class ApiError extends Error {
@@ -98,6 +100,34 @@ export class Forbidden extends ApiError {
 export class ProjectArchived extends ApiError {
   constructor() {
     super(409, "project_archived", "This project is archived.");
+  }
+}
+
+/**
+ * The Feedback Status changed between the read and the conditional write of a Status change, so
+ * nothing was saved (design "Status transition").
+ */
+export class StatusConflict extends ApiError {
+  constructor() {
+    super(409, "status_conflict", "The status was changed by someone else. Reload and try again.");
+  }
+}
+
+/**
+ * An Invite_Link whose token matches no Invite, or whose Invite is expired, accepted or revoked.
+ * One status and one body for every case, so the response does not tell them apart (Req 22.6,
+ * 22.8). The status 410 is assumed (design "Invite flow").
+ */
+export class InviteInvalid extends ApiError {
+  constructor() {
+    super(410, "invite_invalid", "This invite link is invalid or has expired.");
+  }
+}
+
+/** A valid Invite accepted by a User whose normalized email differs from the Invite email (Req 22.5). */
+export class InviteEmailMismatch extends ApiError {
+  constructor() {
+    super(403, "forbidden", "This invite was sent to a different email address.");
   }
 }
 

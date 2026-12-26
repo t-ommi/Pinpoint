@@ -2,10 +2,12 @@
 // none, and every call is recorded so tests can assert what reached the repository.
 import { randomUUID } from "node:crypto";
 import { fromDbCategory, fromDbStatus } from "@/server/enum-map";
+import type { DbStatus } from "@/server/enum-map";
 import { selectFeedbackPage } from "@/server/services/feedback";
 import type {
   FeedbackRepo,
   FeedbackRow,
+  FeedbackUpdate,
   FeedbackWriter,
   NewFeedbackRecord,
 } from "@/server/services/feedback";
@@ -23,6 +25,8 @@ export type MemoryFeedbackRepo = FeedbackRepo & {
   upsertFailures: unknown[];
   /** Reply count per Feedback ID, read by `findFeedback`; missing IDs count 0. */
   replyCounts: Record<string, number>;
+  /** Every `updateFeedback` call, including ones that matched no row. */
+  updates: { feedbackId: string; expectedStatus: DbStatus | null; update: FeedbackUpdate }[];
 };
 
 export function memoryFeedbackRepo(
@@ -37,6 +41,7 @@ export function memoryFeedbackRepo(
     transactions: 0,
     upsertFailures: [],
     replyCounts: {},
+    updates: [],
 
     async readProjectOrigins(projectId) {
       const project = projects.find((p) => p.id === projectId);
@@ -123,6 +128,30 @@ export function memoryFeedbackRepo(
     async findFeedback(projectId, feedbackId) {
       const row = repo.feedback.find((f) => f.id === feedbackId && f.page.projectId === projectId);
       return row ? { ...row, replyCount: repo.replyCounts[row.id] ?? 0 } : null;
+    },
+
+    async updateFeedback(projectId, feedbackId, expectedStatus, update) {
+      repo.updates.push({ feedbackId, expectedStatus, update });
+      const index = repo.feedback.findIndex(
+        (f) =>
+          f.id === feedbackId &&
+          f.page.projectId === projectId &&
+          (expectedStatus === null || f.status === expectedStatus),
+      );
+      const row = repo.feedback[index];
+      if (row === undefined) return null;
+      const next: FeedbackRow = { ...row };
+      if (update.status !== undefined) {
+        next.status = update.status.status;
+        next.resolvedAt = update.status.resolvedAt;
+      }
+      if (update.anchor !== undefined) next.anchor = update.anchor;
+      // The database CHECK constraint: resolved timestamp set exactly when Resolved (Req 20.4).
+      if ((next.status === "RESOLVED") !== (next.resolvedAt !== null)) {
+        throw new Error("check constraint: resolved_at");
+      }
+      repo.feedback[index] = next;
+      return next;
     },
   };
   return repo;

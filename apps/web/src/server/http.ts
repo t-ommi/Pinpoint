@@ -213,7 +213,16 @@ export type AuthMode = "required" | "none";
 
 type Parsed<S> = S extends z.ZodType ? z.output<S> : undefined;
 
-export type RouteContext<P, Q, B, Op extends Operation | undefined, A extends AuthMode> = {
+/**
+ * Chooses the operation from the validated path and body, for routes whose minimum Role depends
+ * on the request, such as `PATCH feedback` (Status change or reattach).
+ */
+export type OperationSelector<P = unknown, B = unknown> = (input: {
+  params: P;
+  body: B;
+}) => Operation;
+
+export type RouteContext<P, Q, B, Op, A extends AuthMode> = {
   req: Request;
   requestId: string;
   now: Date;
@@ -222,14 +231,14 @@ export type RouteContext<P, Q, B, Op extends Operation | undefined, A extends Au
   body: B;
   principal: A extends "none" ? null : Principal;
   /** The principal's current Membership of the path Project; set when `op` is given. */
-  member: Op extends Operation ? MemberContext : null;
+  member: [Op] extends [undefined] ? null : MemberContext;
 };
 
 export type RouteConfig<
   PS extends z.ZodType | undefined,
   QS extends z.ZodType | undefined,
   BS extends z.ZodType | undefined,
-  Op extends Operation | undefined,
+  Op extends Operation | OperationSelector<Parsed<PS>, Parsed<BS>> | undefined,
   A extends AuthMode,
 > = {
   /**
@@ -241,7 +250,9 @@ export type RouteConfig<
   auth?: A;
   /**
    * Requires Membership of `params.projectId` with at least `PERMISSIONS[op]`. Operations in
-   * `ARCHIVED_READ_ONLY_OPERATIONS` also get 409 on an archived Project (Req 5.7).
+   * `ARCHIVED_READ_ONLY_OPERATIONS` also get 409 on an archived Project (Req 5.7). A function
+   * chooses the operation from the validated path and body, after validation and before the
+   * Permission_Guard. Annotate its parameter (or pass a named function) so `Op` is inferred.
    */
   op?: Op;
   /**
@@ -361,7 +372,7 @@ export function defineRoute<
   PS extends z.ZodType | undefined = undefined,
   QS extends z.ZodType | undefined = undefined,
   BS extends z.ZodType | undefined = undefined,
-  Op extends Operation | undefined = undefined,
+  Op extends Operation | OperationSelector<Parsed<PS>, Parsed<BS>> | undefined = undefined,
   A extends AuthMode = "required",
 >(config: RouteConfig<PS, QS, BS, Op, A>, deps: Partial<RouteDeps> = {}): RouteHandler {
   const d: RouteDeps = { ...defaultRouteDeps, ...deps };
@@ -442,13 +453,20 @@ export function defineRoute<
         if (typeof projectId !== "string") {
           throw new Error("defineRoute: an operation check needs a projectId path parameter");
         }
+        const op: Operation =
+          typeof config.op === "function"
+            ? (config.op as OperationSelector<Parsed<PS>, Parsed<BS>>)({
+                params: params as Parsed<PS>,
+                body: body as Parsed<BS>,
+              })
+            : (config.op as Operation);
         member = await authorize(
           principal,
           projectId,
           {
-            minRole: PERMISSIONS[config.op],
+            minRole: PERMISSIONS[op],
             resource: config.resource?.(params as Parsed<PS>) ?? null,
-            write: ARCHIVED_READ_ONLY_OPERATIONS.has(config.op),
+            write: ARCHIVED_READ_ONLY_OPERATIONS.has(op),
           },
           { readMembership: d.readMembership, readResource: d.readResource },
         );

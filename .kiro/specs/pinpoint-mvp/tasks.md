@@ -348,7 +348,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Archived Project writes return 409 and archived list filter, Project creation with injected failure saves nothing, Review_Token after Membership removal gives 404 and after downgrade gives 403, Dashboard request after sign-out or Session row expiry redirects to `/login`
     - _Requirements: 4.6, 4.12, 5.7, 5.8, 5.10, 8.5_
 
-- [~] 11. Checkpoint - Ensure all tests pass
+- [x] 11. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 12. Add threads, replies, status, filters, invites and membership

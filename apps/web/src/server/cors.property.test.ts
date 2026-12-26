@@ -109,13 +109,11 @@ const scenarioArb: fc.Arbitrary<Scenario> = fc
   .chain(({ project, methods }) => {
     const known = project ? [project.base, ...project.allowed] : [];
     const validFrom = (parts: fc.Arbitrary<OriginParts>) =>
-      fc
-        .tuple(parts, caseFlagsArb)
-        .map(([p, flags]): OriginCase => ({
-          kind: "valid",
-          header: writeOrigin(p, flags),
-          key: keyOf(p),
-        }));
+      fc.tuple(parts, caseFlagsArb).map(([p, flags]): OriginCase => ({
+        kind: "valid",
+        header: writeOrigin(p, flags),
+        key: keyOf(p),
+      }));
     const origin: fc.Arbitrary<OriginCase> = fc.oneof(
       { weight: 1, arbitrary: fc.constant<OriginCase>({ kind: "none" }) },
       { weight: 3, arbitrary: validFrom(partsArb) },

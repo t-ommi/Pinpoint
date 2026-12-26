@@ -376,15 +376,15 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `PATCH /api/projects/:pid/feedback/:fid` with pure `applyStatusChange`, `minRoleForPatch` and `applyReattach`; conditional update on the expected current Status; Anchor validated with the Anchor_Parser
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 20.7, 20.8, 28.5, 28.8_
 
-  - [~] 12.7 Write property test for the resolved timestamp invariant
+  - [x] 12.7 Write property test for the resolved timestamp invariant
     - **Property 35: resolvedAt is set exactly when Resolved**
     - **Validates: Requirements 20.1, 20.2, 20.3, 20.4, 20.8**
 
-  - [~] 12.8 Write property test for PATCH minimum Role
+  - [x] 12.8 Write property test for PATCH minimum Role
     - **Property 36: PATCH minimum Role depends on the Status field**
     - **Validates: Requirements 20.5, 28.5**
 
-  - [~] 12.9 Write property test for reattach
+  - [x] 12.9 Write property test for reattach
     - **Property 37: Reattach changes only the Anchor**
     - **Validates: Requirements 28.5**
 
@@ -392,11 +392,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `services/invites.ts` and routes: create (32 random bytes, SHA-256 hash, 7-day expiry, Invite_Link returned once), list pending, revoke by delete, `GET /api/invites/:token`, `POST /api/invites/:token/accept` (row lock, pure `classifyInvite` and `decideInviteAccept`, 410 generic body, 403 email mismatch, upsert keeping existing Role); `/invite/[token]` page with sign-in redirect and accept control
     - _Requirements: 3.10, 22.1, 22.3, 22.4, 22.5, 22.6, 22.7, 22.8, 22.9, 22.10, 22.11_
 
-  - [~] 12.11 Write property test for Invite token storage
+  - [x] 12.11 Write property test for Invite token storage
     - **Property 40: Invite token storage**
     - **Validates: Requirements 3.10, 22.1**
 
-  - [~] 12.12 Write property test for Invite acceptance
+  - [x] 12.12 Write property test for Invite acceptance
     - **Property 41: Invite acceptance decision**
     - **Validates: Requirements 22.3, 22.5, 22.6, 22.9**
 

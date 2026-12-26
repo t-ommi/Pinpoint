@@ -8,6 +8,7 @@ import { Forbidden } from "./errors";
 import type { MembershipRow } from "./guard";
 import {
   MAX_BODY_BYTES,
+  definePreflight,
   defineRoute,
   json,
   notFound,
@@ -341,5 +342,39 @@ describe("defineRoute", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("access-control-allow-origin")).toBeNull();
     expect(res.headers.get("access-control-allow-credentials")).toBeNull();
+  });
+});
+
+describe("definePreflight", () => {
+  const preflight = (origin: string | null, pid = projectId) => {
+    const headers: Record<string, string> = {
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "authorization, content-type",
+    };
+    if (origin !== null) headers.origin = origin;
+    return new Request(`${appUrl}/api/projects/${pid}/feedback`, { method: "OPTIONS", headers });
+  };
+  const allowHeaders = (res: Response) =>
+    [...res.headers.keys()].filter((k) => k.startsWith("access-control-"));
+
+  it("answers an allowed origin with 204 and the route's CORS headers", async () => {
+    const res = await definePreflight(["GET", "POST"], makeDeps())(preflight(siteOrigin), ctx());
+    expect(res.status).toBe(204);
+    expect(res.headers.get("access-control-allow-origin")).toBe(siteOrigin);
+    expect(res.headers.get("access-control-allow-methods")).toBe("GET, POST");
+    expect(res.headers.get("access-control-allow-headers")).toBe("Authorization, Content-Type");
+    expect(res.headers.get("access-control-max-age")).toBe("600");
+    expect(res.headers.get("vary")).toBe("Origin");
+    expect(res.headers.get("access-control-allow-credentials")).toBeNull();
+  });
+
+  it.each([
+    ["a disallowed origin", "https://evil.example.test", projectId],
+    ["an unknown Project", siteOrigin, otherProject],
+    ["no Origin header", null, projectId],
+  ])("answers %s with 204 and no Access-Control-* headers", async (_, origin, pid) => {
+    const res = await definePreflight(["GET"], makeDeps())(preflight(origin, pid), ctx(pid));
+    expect(res.status).toBe(204);
+    expect(allowHeaders(res)).toEqual([]);
   });
 });

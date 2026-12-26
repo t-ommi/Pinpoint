@@ -92,6 +92,20 @@ describe("AnnotationHandle lifecycle", () => {
     expect(roots()).toHaveLength(1);
   });
 
+  it("reports each Review_Mode on/off change, including Escape, to the PanelHost", () => {
+    const hosts = testHosts();
+    const reported: boolean[] = [];
+    hosts.panel.notifyReviewMode = (on) => reported.push(on);
+    const handle = initAnnotation(options(hosts));
+    handle.enable();
+    handle.enable();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    handle.disable();
+    handle.enable();
+    handle.destroy();
+    expect(reported).toEqual([true, false, true, false]);
+  });
+
   it("destroy removes the UiRoot and later calls are no-ops", () => {
     const handle = initAnnotation(options());
     handle.enable();

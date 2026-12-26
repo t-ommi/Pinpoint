@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "pnpm run build:widget && next dev",
+    "build": "pnpm run build:widget && next build",
     "start": "next start",
+    "build:widget": "pnpm --filter @pinpoint/widget run build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests",

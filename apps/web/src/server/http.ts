@@ -14,8 +14,8 @@
 //
 // Allowed Widget origins are echoed byte for byte in `Access-Control-Allow-Origin`, with
 // `Vary: Origin`, on every response after step 2, errors included, so the Widget can read them.
-// `*` and `Access-Control-Allow-Credentials` are never sent (Req 9.5). Preflight handling,
-// Session principals, resource checks, archived-Project 409 and rate limits are added by later
+// `*` and `Access-Control-Allow-Credentials` are never sent (Req 9.5). `definePreflight` gives
+// Widget routes a minimal `OPTIONS` handler; the full CORS module, Session principals, resource checks, archived-Project 409 and rate limits are added by later
 // tasks (10.5, 10.7, 13.x).
 import { randomUUID } from "node:crypto";
 import {
@@ -233,6 +233,47 @@ export const defaultRouteDeps: RouteDeps = {
   // The full error and request ID go to the server log; the request body never does (Req 31.7).
   logError: (requestId, err) => console.error(`[api] request ${requestId} failed`, err),
 };
+
+// ---------------------------------------------------------------------------------------------
+// Preflight (minimal; task 10.7 moves this into cors.ts with the full property test)
+
+/** Request headers the Widget sends cross-origin (Req 9.6). */
+export const PREFLIGHT_ALLOW_HEADERS = "Authorization, Content-Type";
+/** `Access-Control-Max-Age` in seconds (Req 9.6). */
+export const PREFLIGHT_MAX_AGE_SECONDS = 600;
+
+/**
+ * `OPTIONS` handler for a Widget route. No authentication. Always 204; the `Access-Control-*`
+ * headers are present only when the `Origin` is allowed for the path Project (Req 9.6, 9.7).
+ */
+export function definePreflight(
+  methods: readonly string[],
+  deps: Partial<RouteDeps> = {},
+): RouteHandler {
+  const d: RouteDeps = { ...defaultRouteDeps, ...deps };
+  return async (req, context) => {
+    const requestId = randomUUID();
+    const headers = new Headers({ "x-request-id": requestId, vary: "Origin" });
+    const origin = req.headers.get("origin");
+    try {
+      const rawParams = (await context?.params) ?? {};
+      const projectId = typeof rawParams.projectId === "string" ? rawParams.projectId : null;
+      if (origin !== null && projectId !== null) {
+        const allowed = allowedCorsOrigin(origin, await d.readProjectOrigins(projectId));
+        if (allowed !== null) {
+          headers.set("access-control-allow-origin", allowed);
+          headers.set("access-control-allow-methods", methods.join(", "));
+          headers.set("access-control-allow-headers", PREFLIGHT_ALLOW_HEADERS);
+          headers.set("access-control-max-age", String(PREFLIGHT_MAX_AGE_SECONDS));
+        }
+      }
+    } catch (err) {
+      // Denied or failed lookups answer 204 with no `Access-Control-Allow-*` (Req 9.7).
+      if (!(err instanceof ApiError)) d.logError(requestId, err);
+    }
+    return new Response(null, { status: 204, headers });
+  };
+}
 
 /** Next.js route handler: `(request, { params: Promise<...> })`. */
 export type RouteHandler = (

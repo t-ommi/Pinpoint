@@ -283,11 +283,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `services/feedback.ts` create transaction (Page upsert plus Feedback with Status Open, author from principal, retry once on upsert race); `GET /api/projects/:pid/feedback?pageUrl=` (full Page list ascending, cap 500, empty list for unknown Page), `POST /api/projects/:pid/feedback` (invalid page URL, disallowed origin and invalid Anchor give 400), `GET /api/projects/:pid/me`
     - _Requirements: 6.9, 7.9, 7.10, 14.7, 14.8, 17.1, 17.2, 17.3, 17.6, 17.7_
 
-  - [~] 8.7 Write property test for author assignment
+  - [x] 8.7 Write property test for author assignment
     - **Property 10: Author always comes from the principal**
     - **Validates: Requirements 6.9**
 
-  - [~] 8.8 Wire the widget slice into the app and the Demo_Site
+  - [x] 8.8 Wire the widget slice into the app and the Demo_Site
     - Serve `/widget.js` from `apps/web/public`, add the `widget` build to the web build, point the local Demo_Site env at the local `widget.js` and seeded Project, connect the Annotation_Package Composer and PinRenderer to the widget ApiClient
     - _Requirements: 10.6, 16.4, 16.5, 18.1, 33.5_
 

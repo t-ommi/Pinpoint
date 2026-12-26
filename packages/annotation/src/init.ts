@@ -98,7 +98,19 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     isComposerOpen: () => composer.isOpen,
     closeComposer: () => composer.close(),
   };
-  const reviewMode = createReviewModeController({ ui, hooks: reviewHooks });
+  // Every on/off transition, including Escape inside the page, is reported to the PanelHost so
+  // the integration's own controls stay in sync. `select` and `reattach` both count as on.
+  let reportedOn = false;
+  const reviewMode = createReviewModeController({
+    ui,
+    hooks: reviewHooks,
+    onChange: (state) => {
+      const on = state.kind !== "off";
+      if (on === reportedOn) return;
+      reportedOn = on;
+      (opts.panel as PanelHost).notifyReviewMode(on);
+    },
+  });
   const isExcluded = (node: Node) => isInsideUiRoot(ui, node);
   const store: FeedbackStore<Element> = createFeedbackStore({
     // Validated above.

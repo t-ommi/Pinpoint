@@ -59,6 +59,21 @@ describe("widget bootstrap (smoke)", () => {
     expect(instance?.launcher.state).toBe("ready");
   });
 
+  it("returns the launcher to ready when Escape turns Review_Mode off in the page", () => {
+    sessionStorage.setItem(tokenKey(PROJECT_ID), "tok");
+    instance = bootstrap({
+      window,
+      currentScript: addScript(),
+      fetch: (async () =>
+        new Response(JSON.stringify({ items: [] }), { status: 200 })) as unknown as typeof fetch,
+    });
+    instance?.launcher.button.click();
+    expect(instance?.launcher.state).toBe("reviewing");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(instance?.launcher.state).toBe("ready");
+    expect(instance?.launcher.button.getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("destroy removes every Pinpoint element and releases the guard", () => {
     instance = bootstrap({ window, currentScript: addScript() });
     instance?.destroy();

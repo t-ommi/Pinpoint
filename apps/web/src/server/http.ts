@@ -1,0 +1,361 @@
+// Route handler pipeline (design "Request pipeline"; Req 6.5, 8.3, 8.4, 9.3, 9.8, 31.2, 31.3).
+//
+// Every API route handler is wrapped by `defineRoute()`, which runs these steps in order and
+// stops at the first failure:
+//
+//   1. Body over 64 KB                                  -> 413 (body never parsed)
+//   2. Widget route with a cross-origin `Origin` header
+//      that is not allowed for the path Project         -> 403, no CORS headers
+//   3. No valid credential                              -> 401
+//   4. Zod validation of path, query and body           -> 400 + field names
+//   5. Not a member of the path Project                 -> 404 (fixed body)
+//   6. Role below the operation minimum                 -> 403
+//   7. Handler
+//
+// Allowed Widget origins are echoed byte for byte in `Access-Control-Allow-Origin`, with
+// `Vary: Origin`, on every response after step 2, errors included, so the Widget can read them.
+// `*` and `Access-Control-Allow-Credentials` are never sent (Req 9.5). Preflight handling,
+// Session principals, resource checks, archived-Project 409 and rate limits are added by later
+// tasks (10.5, 10.7, 13.x).
+import { randomUUID } from "node:crypto";
+import {
+  PERMISSIONS,
+  UuidSchema,
+  fieldErrors,
+  isOriginAllowed,
+  roleMeets,
+  searchParamsToRecord,
+} from "@pinpoint/shared";
+import type { ErrorResponse, Operation } from "@pinpoint/shared";
+import type { z } from "zod";
+import { getEnv } from "./env";
+import {
+  ApiError,
+  Forbidden,
+  NotFound,
+  OriginNotAllowed,
+  PayloadTooLarge,
+  Unauthorized,
+  ValidationFailed,
+} from "./errors";
+import { prismaMembershipReader, principalFromBearer, requireMember } from "./guard";
+import type { MemberContext, MembershipReader, Principal } from "./guard";
+
+/** Largest accepted request body: 65,536 bytes (Req 31.3). */
+export const MAX_BODY_BYTES = 65_536;
+
+// ---------------------------------------------------------------------------------------------
+// Responses
+
+export function json(data: unknown, init?: ResponseInit): Response {
+  return Response.json(data, init);
+}
+
+const INTERNAL: ErrorResponse = {
+  error: { code: "internal", message: "Something went wrong." },
+};
+
+/**
+ * Maps a thrown value to a response. Only `ApiError`s keep their code, fixed message and field
+ * names; anything else is a generic 500, so no error detail reaches the client (Req 31.7, 31.8).
+ */
+export function toErrorResponse(err: unknown): Response {
+  if (err instanceof ApiError) {
+    const body: ErrorResponse = { error: { code: err.code, message: err.publicMessage } };
+    if (err.fields !== undefined) body.error.fields = [...err.fields];
+    return json(body, { status: err.status });
+  }
+  return json(INTERNAL, { status: 500 });
+}
+
+/** The one Not_Found_Response: 404 `{ error: { code: "not_found", message: "Not found" } }`. */
+export function notFound(): Response {
+  return toErrorResponse(new NotFound());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Body cap
+
+/**
+ * Reads the raw body, failing with 413 as soon as it exceeds `limit` bytes. A declared
+ * `Content-Length` over the limit fails before any byte is read; otherwise the streamed bytes
+ * are counted, so a missing or false header does not bypass the cap.
+ */
+export async function readBodyCapped(
+  req: Request,
+  limit: number = MAX_BODY_BYTES,
+): Promise<Uint8Array> {
+  const declared = req.headers.get("content-length");
+  if (declared !== null && /^\s*\d+\s*$/.test(declared) && Number(declared) > limit) {
+    throw new PayloadTooLarge();
+  }
+  if (req.body === null) return new Uint8Array(0);
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel().catch(() => undefined);
+      throw new PayloadTooLarge();
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+// ---------------------------------------------------------------------------------------------
+// CORS and principal selection
+
+export type ProjectOrigins = { baseUrl: string; allowedOrigins: string[] };
+
+/**
+ * The Origin allowed for this response, or null when there is no `Origin` header (Req 9.9).
+ * Throws 403 when the origin is not allowed or the Project does not exist (Req 9.4).
+ */
+export function allowedCorsOrigin(
+  origin: string | null,
+  project: ProjectOrigins | null,
+): string | null {
+  if (origin === null) return null;
+  if (!project || !isOriginAllowed(origin, project.baseUrl, project.allowedOrigins)) {
+    throw new OriginNotAllowed();
+  }
+  return origin;
+}
+
+/**
+ * Copies `res` with the request ID, and for Widget routes `Vary: Origin` plus the exact allowed
+ * origin. Strips any CORS credential or wildcard header a handler may have set (Req 9.3, 9.5).
+ */
+export function finalizeResponse(
+  res: Response,
+  requestId: string,
+  widget: boolean,
+  corsOrigin: string | null,
+): Response {
+  const headers = new Headers(res.headers);
+  headers.delete("access-control-allow-origin");
+  headers.delete("access-control-allow-credentials");
+  headers.set("x-request-id", requestId);
+  if (widget) headers.append("vary", "Origin");
+  if (corsOrigin !== null) headers.set("access-control-allow-origin", corsOrigin);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+/**
+ * Session cookies count only when the request has no `Origin` or comes from the Pinpoint_App
+ * origin. A cross-origin request is authenticated by the Bearer Review_Token only (Req 9.8).
+ */
+export function sessionAllowed(origin: string | null, appUrl: string): boolean {
+  return origin === null || isOriginAllowed(origin, appUrl, []);
+}
+
+// ---------------------------------------------------------------------------------------------
+// defineRoute
+
+export type AuthMode = "required" | "none";
+
+type Parsed<S> = S extends z.ZodType ? z.output<S> : undefined;
+
+export type RouteContext<P, Q, B, Op extends Operation | undefined, A extends AuthMode> = {
+  req: Request;
+  requestId: string;
+  now: Date;
+  params: P;
+  query: Q;
+  body: B;
+  principal: A extends "none" ? null : Principal;
+  /** The principal's current Membership of the path Project; set when `op` is given. */
+  member: Op extends Operation ? MemberContext : null;
+};
+
+export type RouteConfig<
+  PS extends z.ZodType | undefined,
+  QS extends z.ZodType | undefined,
+  BS extends z.ZodType | undefined,
+  Op extends Operation | undefined,
+  A extends AuthMode,
+> = {
+  /**
+   * A Widget route under `/api/projects/:projectId`: accepts a Review_Token for that Project and
+   * applies the CORS allow-list (Req 9.1).
+   */
+  widget?: boolean;
+  /** Defaults to "required". */
+  auth?: A;
+  /** Requires Membership of `params.projectId` with at least `PERMISSIONS[op]`. */
+  op?: Op;
+  params?: PS;
+  query?: QS;
+  body?: BS;
+  handler: (
+    ctx: RouteContext<Parsed<PS>, Parsed<QS>, Parsed<BS>, Op, A>,
+  ) => Response | Promise<Response>;
+};
+
+/** Everything the pipeline reads from outside the request. Tests replace these. */
+export type RouteDeps = {
+  now: () => Date;
+  appUrl: () => string;
+  reviewTokenSecret: () => string;
+  readProjectOrigins: (projectId: string) => Promise<ProjectOrigins | null>;
+  readMembership: MembershipReader;
+  /** User ID of a valid Session, or null. Session auth arrives with task 10.1. */
+  sessionUserId: (req: Request) => Promise<string | null>;
+  logError: (requestId: string, err: unknown) => void;
+};
+
+const prismaProjectOrigins: RouteDeps["readProjectOrigins"] = async (projectId) => {
+  if (!UuidSchema.safeParse(projectId).success) return null;
+  const { prisma } = await import("./db");
+  return prisma.project.findUnique({
+    where: { id: projectId },
+    select: { baseUrl: true, allowedOrigins: true },
+  });
+};
+
+export const defaultRouteDeps: RouteDeps = {
+  now: () => new Date(),
+  appUrl: () => getEnv().APP_URL,
+  reviewTokenSecret: () => getEnv().AUTH_SECRET,
+  readProjectOrigins: prismaProjectOrigins,
+  readMembership: prismaMembershipReader,
+  sessionUserId: async () => null,
+  // The full error and request ID go to the server log; the request body never does (Req 31.7).
+  logError: (requestId, err) => console.error(`[api] request ${requestId} failed`, err),
+};
+
+/** Next.js route handler: `(request, { params: Promise<...> })`. */
+export type RouteHandler = (
+  req: Request,
+  context?: { params?: Promise<Record<string, string | string[] | undefined>> },
+) => Promise<Response>;
+
+function parseWith(
+  schema: z.ZodType | undefined,
+  input: unknown,
+  rootName: string,
+  fields: string[],
+): unknown {
+  if (!schema) return undefined;
+  const result = schema.safeParse(input);
+  if (result.success) return result.data;
+  fields.push(...fieldErrors(result.error, rootName));
+  return undefined;
+}
+
+function parseJsonBody(bytes: Uint8Array): { ok: true; value: unknown } | { ok: false } {
+  if (bytes.byteLength === 0) return { ok: true, value: undefined };
+  try {
+    return { ok: true, value: JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export function defineRoute<
+  PS extends z.ZodType | undefined = undefined,
+  QS extends z.ZodType | undefined = undefined,
+  BS extends z.ZodType | undefined = undefined,
+  Op extends Operation | undefined = undefined,
+  A extends AuthMode = "required",
+>(config: RouteConfig<PS, QS, BS, Op, A>, deps: Partial<RouteDeps> = {}): RouteHandler {
+  const d: RouteDeps = { ...defaultRouteDeps, ...deps };
+  const widget = config.widget === true;
+  const authRequired = config.auth !== "none";
+  if (config.op !== undefined && !authRequired) {
+    throw new Error("defineRoute: an operation check needs authentication");
+  }
+
+  return async (req, context) => {
+    const requestId = randomUUID();
+    let corsOrigin: string | null = null;
+    try {
+      // 1. Body cap, before anything else reads the request (Req 31.3).
+      const rawBody = await readBodyCapped(req);
+      const rawParams = (await context?.params) ?? {};
+      const pathProjectId = typeof rawParams.projectId === "string" ? rawParams.projectId : null;
+      const origin = req.headers.get("origin");
+
+      // 2. CORS origin check: the only read before the Permission_Guard (Req 9.3, 9.4).
+      // Same-origin requests from the Pinpoint_App (Review_Workspace, Dashboard) are not
+      // cross-origin, so the allow-list does not apply and no CORS headers are added.
+      const sameOrigin = origin !== null && isOriginAllowed(origin, d.appUrl(), []);
+      if (widget && origin !== null && !sameOrigin) {
+        const project = pathProjectId === null ? null : await d.readProjectOrigins(pathProjectId);
+        corsOrigin = allowedCorsOrigin(origin, project);
+      }
+
+      const now = d.now();
+
+      // 3. Authentication (Req 6.10, 8.3, 8.4, 9.8).
+      let principal: Principal | null = null;
+      if (authRequired) {
+        const authorization = req.headers.get("authorization");
+        if (widget && pathProjectId !== null && authorization !== null) {
+          principal = await principalFromBearer(authorization, pathProjectId, now, {
+            secret: d.reviewTokenSecret(),
+          });
+        } else if (sessionAllowed(origin, d.appUrl())) {
+          const userId = await d.sessionUserId(req);
+          if (userId !== null) principal = { userId, via: "session" };
+        }
+        if (principal === null) throw new Unauthorized();
+      }
+
+      // 4. Validation of path, query and body; invalid field names are reported (Req 31.2).
+      const fields: string[] = [];
+      const params = parseWith(config.params, rawParams, "params", fields);
+      const query = parseWith(
+        config.query,
+        searchParamsToRecord(new URL(req.url).searchParams),
+        "query",
+        fields,
+      );
+      let body: unknown;
+      if (config.body) {
+        const parsedJson = parseJsonBody(rawBody);
+        if (parsedJson.ok) body = parseWith(config.body, parsedJson.value, "body", fields);
+        else fields.push("body");
+      }
+      if (fields.length > 0) throw new ValidationFailed([...new Set(fields)]);
+
+      // 5 and 6. Membership (404) then Role (403), read at request time (Req 6.5, 6.6, 8.5).
+      let member: MemberContext | null = null;
+      if (config.op !== undefined && principal !== null) {
+        const projectId = (params as { projectId?: unknown } | undefined)?.projectId;
+        if (typeof projectId !== "string") {
+          throw new Error("defineRoute: an operation check needs a projectId path parameter");
+        }
+        member = await requireMember(principal, projectId, "Reviewer", d.readMembership);
+        // Task 10.5 inserts the referenced-resource check (404) here, before the Role check.
+        if (!roleMeets(member.role, PERMISSIONS[config.op])) throw new Forbidden();
+      }
+
+      const ctx = {
+        req,
+        requestId,
+        now,
+        params,
+        query,
+        body,
+        principal,
+        member,
+      } as RouteContext<Parsed<PS>, Parsed<QS>, Parsed<BS>, Op, A>;
+      const res = await config.handler(ctx);
+      return finalizeResponse(res, requestId, widget, corsOrigin);
+    } catch (err) {
+      if (!(err instanceof ApiError)) d.logError(requestId, err);
+      return finalizeResponse(toErrorResponse(err), requestId, widget, corsOrigin);
+    }
+  };
+}

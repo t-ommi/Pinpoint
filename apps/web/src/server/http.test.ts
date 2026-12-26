@@ -1,0 +1,345 @@
+// Unit tests for the route pipeline in http.ts (Req 6.5, 8.3, 8.4, 9.3, 9.8, 31.2, 31.3).
+// External reads (Project origins, Memberships, Session) come from in-memory tables passed as
+// `RouteDeps`, so the order of checks is tested without a database.
+import { ProjectParams, UuidSchema } from "@pinpoint/shared";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { Forbidden } from "./errors";
+import type { MembershipRow } from "./guard";
+import {
+  MAX_BODY_BYTES,
+  defineRoute,
+  json,
+  notFound,
+  readBodyCapped,
+  sessionAllowed,
+  toErrorResponse,
+} from "./http";
+import type { RouteDeps } from "./http";
+import { issueReviewToken } from "./review-token";
+
+const secret = "http-test-secret";
+const appUrl = "https://app.example.test";
+const userId = "11111111-1111-4111-8111-111111111111";
+const projectId = "22222222-2222-4222-8222-222222222222";
+const otherProject = "33333333-3333-4333-8333-333333333333";
+const siteOrigin = "https://site.example.test";
+const now = new Date("2026-01-01T00:00:00Z");
+
+type Calls = { origins: number; memberships: number; handler: number };
+
+function makeDeps(
+  role: MembershipRow["role"] | null = "REVIEWER",
+  calls: Calls = { origins: 0, memberships: 0, handler: 0 },
+): Partial<RouteDeps> {
+  return {
+    now: () => now,
+    appUrl: () => appUrl,
+    reviewTokenSecret: () => secret,
+    readProjectOrigins: async (pid) => {
+      calls.origins += 1;
+      return pid === projectId ? { baseUrl: `${siteOrigin}/`, allowedOrigins: [siteOrigin] } : null;
+    },
+    readMembership: async (pid, uid) => {
+      calls.memberships += 1;
+      return role !== null && pid === projectId && uid === userId
+        ? { role, project: { id: projectId, archivedAt: null } }
+        : null;
+    },
+    sessionUserId: async () => null,
+    logError: () => undefined,
+  };
+}
+
+const ctx = (pid: string = projectId) => ({ params: Promise.resolve({ projectId: pid }) });
+
+async function bearer(pid: string = projectId): Promise<string> {
+  return `Bearer ${(await issueReviewToken(userId, pid, now, { secret })).token}`;
+}
+
+function widgetRoute(deps: Partial<RouteDeps>, calls?: Calls) {
+  return defineRoute(
+    {
+      widget: true,
+      op: "feedback.create",
+      params: ProjectParams,
+      body: z.strictObject({ title: z.string().min(1), count: z.number().optional() }),
+      handler: ({ body, member, principal }) => {
+        if (calls) calls.handler += 1;
+        return json({ title: body.title, role: member.role, via: principal.via }, { status: 201 });
+      },
+    },
+    deps,
+  );
+}
+
+function post(body: string, headers: Record<string, string> = {}, pid = projectId): Request {
+  return new Request(`${appUrl}/api/projects/${pid}/feedback`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body,
+  });
+}
+
+async function errorOf(res: Response) {
+  return (await res.json()) as { error: { code: string; message: string; fields?: string[] } };
+}
+
+describe("toErrorResponse and notFound", () => {
+  it("returns the fixed Not_Found_Response body", async () => {
+    const res = notFound();
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: { code: "not_found", message: "Not found" } });
+  });
+
+  it("hides the details of unknown errors", async () => {
+    const res = toErrorResponse(new Error("SELECT password_hash FROM users; secret=abc"));
+    expect(res.status).toBe(500);
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({
+      error: { code: "internal", message: "Something went wrong." },
+    });
+    expect(text).not.toContain("secret");
+  });
+
+  it("keeps the code and status of typed errors", async () => {
+    const res = toErrorResponse(new Forbidden());
+    expect(res.status).toBe(403);
+    expect((await errorOf(res)).error.code).toBe("forbidden");
+  });
+});
+
+describe("readBodyCapped", () => {
+  it("reads a body up to the limit and rejects one byte more", async () => {
+    const ok = new Request(appUrl, { method: "POST", body: "a".repeat(MAX_BODY_BYTES) });
+    expect((await readBodyCapped(ok)).byteLength).toBe(MAX_BODY_BYTES);
+    const big = new Request(appUrl, { method: "POST", body: "a".repeat(MAX_BODY_BYTES + 1) });
+    await expect(readBodyCapped(big)).rejects.toMatchObject({ status: 413 });
+  });
+
+  it("counts streamed bytes when Content-Length is absent", async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < 3; i += 1) controller.enqueue(new Uint8Array(30_000));
+        controller.close();
+      },
+    });
+    const req = new Request(appUrl, {
+      method: "POST",
+      body: stream,
+      duplex: "half",
+    } as RequestInit);
+    expect(req.headers.get("content-length")).toBeNull();
+    await expect(readBodyCapped(req)).rejects.toMatchObject({ status: 413 });
+  });
+});
+
+describe("sessionAllowed", () => {
+  it("allows Sessions only without Origin or from the app origin", () => {
+    expect(sessionAllowed(null, appUrl)).toBe(true);
+    expect(sessionAllowed("https://APP.example.test:443", appUrl)).toBe(true);
+    expect(sessionAllowed(siteOrigin, appUrl)).toBe(false);
+  });
+});
+
+describe("defineRoute", () => {
+  it("runs the handler for a valid Bearer request and echoes the allowed Origin", async () => {
+    const calls = { origins: 0, memberships: 0, handler: 0 };
+    const route = widgetRoute(makeDeps("REVIEWER", calls), calls);
+    const origin = "https://SITE.example.test";
+    const res = await route(
+      post('{"title":"Hi"}', { authorization: await bearer(), origin }),
+      ctx(),
+    );
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ title: "Hi", role: "Reviewer", via: "review-token" });
+    expect(res.headers.get("access-control-allow-origin")).toBe(origin);
+    expect(res.headers.get("vary")).toBe("Origin");
+    expect(res.headers.get("access-control-allow-credentials")).toBeNull();
+    expect(res.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/);
+    expect(calls).toEqual({ origins: 1, memberships: 1, handler: 1 });
+  });
+
+  it("returns 413 before reading anything else", async () => {
+    const calls = { origins: 0, memberships: 0, handler: 0 };
+    const route = widgetRoute(makeDeps("REVIEWER", calls), calls);
+    const big = JSON.stringify({ title: "a".repeat(MAX_BODY_BYTES) });
+    const res = await route(
+      post(big, { authorization: await bearer(), origin: siteOrigin }),
+      ctx(),
+    );
+    expect(res.status).toBe(413);
+    expect((await errorOf(res)).error.code).toBe("payload_too_large");
+    expect(calls).toEqual({ origins: 0, memberships: 0, handler: 0 });
+  });
+
+  it("returns 403 without CORS headers for a disallowed Origin or missing Project", async () => {
+    const calls = { origins: 0, memberships: 0, handler: 0 };
+    const route = widgetRoute(makeDeps("REVIEWER", calls), calls);
+    const auth = await bearer();
+    for (const [origin, pid] of [
+      ["https://evil.example.test", projectId],
+      [siteOrigin, otherProject],
+    ] as const) {
+      const res = await route(
+        post('{"title":"Hi"}', { authorization: auth, origin }, pid),
+        ctx(pid),
+      );
+      expect(res.status).toBe(403);
+      expect((await errorOf(res)).error.code).toBe("origin_not_allowed");
+      expect(res.headers.get("access-control-allow-origin")).toBeNull();
+    }
+    expect(calls.memberships).toBe(0);
+    expect(calls.handler).toBe(0);
+  });
+
+  it("returns 401 for a missing, wrong-Project or expired token, with CORS headers", async () => {
+    const calls = { origins: 0, memberships: 0, handler: 0 };
+    const deps = makeDeps("REVIEWER", calls);
+    const route = widgetRoute(deps, calls);
+    const expired = defineRoute(
+      { widget: true, op: "feedback.view", params: ProjectParams, handler: () => json({}) },
+      { ...deps, now: () => new Date(now.getTime() + 3600_000) },
+    );
+    const responses = [
+      await route(post('{"title":"Hi"}', { origin: siteOrigin }), ctx()),
+      await route(
+        post('{"title":"Hi"}', { origin: siteOrigin, authorization: await bearer(otherProject) }),
+        ctx(),
+      ),
+      await expired(post("", { origin: siteOrigin, authorization: await bearer() }), ctx()),
+    ];
+    for (const res of responses) {
+      expect(res.status).toBe(401);
+      expect((await errorOf(res)).error.code).toBe("unauthorized");
+      expect(res.headers.get("access-control-allow-origin")).toBe(siteOrigin);
+    }
+    expect(calls.memberships).toBe(0);
+    expect(calls.handler).toBe(0);
+  });
+
+  it("ignores Session cookies on cross-origin requests (Req 9.8)", async () => {
+    const route = defineRoute(
+      { widget: true, op: "feedback.view", params: ProjectParams, handler: () => json({}) },
+      { ...makeDeps(), sessionUserId: async () => userId },
+    );
+    const req = (origin?: string) =>
+      new Request(`${appUrl}/api/projects/${projectId}/me`, {
+        headers: origin ? { origin } : {},
+      });
+    expect((await route(req(siteOrigin), ctx())).status).toBe(401);
+    expect((await route(req(), ctx())).status).toBe(200);
+    expect((await route(req(appUrl), ctx())).status).toBe(200);
+  });
+
+  it("returns 400 with the invalid field names, before the Membership check", async () => {
+    const calls = { origins: 0, memberships: 0, handler: 0 };
+    const route = widgetRoute(makeDeps(null, calls), calls);
+    const auth = await bearer();
+    const res = await route(
+      post('{"title":"","extra":1,"count":"x"}', { authorization: auth }),
+      ctx(),
+    );
+    expect(res.status).toBe(400);
+    const { error } = await errorOf(res);
+    expect(error.code).toBe("validation_failed");
+    expect(new Set(error.fields)).toEqual(new Set(["title", "extra", "count"]));
+    expect(calls.memberships).toBe(0);
+
+    const badJson = await route(post("{not json", { authorization: auth }), ctx());
+    expect((await errorOf(badJson)).error.fields).toEqual(["body"]);
+
+    const badQuery = defineRoute(
+      {
+        widget: true,
+        op: "feedback.view",
+        params: ProjectParams,
+        query: z.strictObject({ authorId: UuidSchema.optional() }),
+        handler: () => json({}),
+      },
+      makeDeps(),
+    );
+    const qres = await badQuery(
+      new Request(`${appUrl}/api/projects/${projectId}/feedback?authorId=nope&x=1`, {
+        headers: { authorization: auth },
+      }),
+      ctx(),
+    );
+    expect(qres.status).toBe(400);
+    expect(new Set((await errorOf(qres)).error.fields)).toEqual(new Set(["authorId", "x"]));
+  });
+
+  it("returns the fixed 404 for a non-member and 403 for a low Role", async () => {
+    const auth = await bearer();
+    const nonMember = await widgetRoute(makeDeps(null))(
+      post('{"title":"Hi"}', { authorization: auth }),
+      ctx(),
+    );
+    expect(nonMember.status).toBe(404);
+    expect(await nonMember.json()).toEqual({ error: { code: "not_found", message: "Not found" } });
+
+    const statusRoute = defineRoute(
+      { widget: true, op: "feedback.status", params: ProjectParams, handler: () => json({}) },
+      makeDeps("REVIEWER"),
+    );
+    const low = await statusRoute(post("", { authorization: auth }), ctx());
+    expect(low.status).toBe(403);
+    expect((await errorOf(low)).error.code).toBe("forbidden");
+  });
+
+  it("does not accept a Bearer token on a non-Widget route", async () => {
+    const route = defineRoute(
+      { op: "project.settings", params: ProjectParams, handler: () => json({}) },
+      makeDeps("OWNER"),
+    );
+    const res = await route(post("", { authorization: await bearer() }), ctx());
+    expect(res.status).toBe(401);
+    expect(res.headers.get("vary")).toBeNull();
+  });
+
+  it("maps a handler crash to a generic 500 and logs it with the request ID", async () => {
+    const logged: string[] = [];
+    const route = defineRoute(
+      {
+        widget: true,
+        op: "feedback.view",
+        params: ProjectParams,
+        handler: () => {
+          throw new Error("P2002 Unique constraint failed on passwordHash");
+        },
+      },
+      { ...makeDeps(), logError: (id) => logged.push(id) },
+    );
+    const res = await route(post("", { authorization: await bearer(), origin: siteOrigin }), ctx());
+    expect(res.status).toBe(500);
+    const text = await res.text();
+    expect(text).not.toContain("P2002");
+    expect(logged).toEqual([res.headers.get("x-request-id")]);
+    expect(res.headers.get("access-control-allow-origin")).toBe(siteOrigin);
+  });
+
+  it("strips CORS wildcard and credential headers set by a handler", async () => {
+    const route = defineRoute(
+      {
+        widget: true,
+        op: "feedback.view",
+        params: ProjectParams,
+        handler: () =>
+          json(
+            {},
+            {
+              headers: {
+                "access-control-allow-origin": "*",
+                "access-control-allow-credentials": "true",
+              },
+            },
+          ),
+      },
+      makeDeps(),
+    );
+    const res = await route(post("", { authorization: await bearer() }), ctx());
+    expect(res.status).toBe(200);
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
+    expect(res.headers.get("access-control-allow-credentials")).toBeNull();
+  });
+});

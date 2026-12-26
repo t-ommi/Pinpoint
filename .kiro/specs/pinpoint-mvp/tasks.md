@@ -412,7 +412,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Cross-project ID mixing for Feedback, Replies, Invites, Memberships and `pageId`; Reply ordering in SQL; Invite accept for an existing member; revoked Invite invalid; two concurrent "demote last Owner" requests never leave zero Owners
     - _Requirements: 6.7, 6.8, 19.4, 21.5, 22.7, 22.8, 23.4, 23.7_
 
-- [~] 13. Checkpoint - Ensure all tests pass
+- [x] 13. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 14. Build the Dashboard, Review_Workspace, Bridge, fallback, reattach and UI polish

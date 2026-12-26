@@ -14,6 +14,9 @@ export const HOST_DECLARATIONS: ReadonlyArray<readonly [string, string]> = [
 
 export const OVERLAY_CLASS = "pp-overlay";
 export const INTERACTIVE_CLASS = "pp-interactive";
+export const HIGHLIGHT_CLASS = "pp-highlight";
+/** Highlighter outline width in CSS pixels (Req 11.2). */
+export const HIGHLIGHT_OUTLINE_PX = 2;
 
 export const BASE_STYLES = `
 :host {
@@ -36,4 +39,17 @@ export const BASE_STYLES = `
   pointer-events: none;
 }
 .${INTERACTIVE_CLASS} { pointer-events: auto; }
+.${HIGHLIGHT_CLASS} {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  outline: ${HIGHLIGHT_OUTLINE_PX}px solid #2563eb;
+  outline-offset: 0;
+  background: rgba(37, 99, 235, 0.08);
+  will-change: transform;
+}
+.${HIGHLIGHT_CLASS}[hidden] { display: none; }
 `;

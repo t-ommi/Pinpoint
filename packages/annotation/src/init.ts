@@ -1,6 +1,7 @@
 // initAnnotation: the single entry point of the Annotation_Package (Req 32.5 to 32.8).
 import { normalizePageUrl, type CanonicalUrl } from "@pinpoint/shared";
 import type { ApiClient, AuthProvider, PanelHost, Storage } from "./hosts";
+import { createReviewModeController, type ReviewModeHooks } from "./review-mode";
 import { createUiRoot, type UiRoot } from "./ui-root";
 
 export interface AnnotationOptions {
@@ -59,22 +60,24 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
   // createUiRoot appends the host as its last step, so a failure leaves nothing in the page.
   const ui: UiRoot = createUiRoot(doc);
   let destroyed = false;
-  // Review_Mode state stub; the ReviewModeController (task 6.4) takes this over.
-  let reviewModeOn = false;
+  // Hook points: the ClickInterceptor (task 6.5) sets onPointerEvent/onKeydown and the Composer
+  // (task 7.9) sets isComposerOpen/closeComposer on this object.
+  const reviewHooks: ReviewModeHooks = {};
+  const reviewMode = createReviewModeController({ ui, hooks: reviewHooks });
   let canonicalUrl: CanonicalUrl | null = null;
 
   const handle: AnnotationHandle = {
     enable() {
-      if (destroyed || reviewModeOn) return;
-      reviewModeOn = true;
+      if (destroyed) return;
+      reviewMode.enable();
     },
     disable() {
-      if (destroyed || !reviewModeOn) return;
-      reviewModeOn = false;
+      if (destroyed) return;
+      reviewMode.disable();
     },
     destroy() {
       if (destroyed) return;
-      handle.disable();
+      reviewMode.destroy();
       destroyed = true;
       ui.remove();
     },

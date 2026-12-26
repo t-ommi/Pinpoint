@@ -120,11 +120,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Add a check that every key read by `env.ts` is listed in `.env.example`
     - _Requirements: 1.8, 2.1, 2.2, 2.7, 2.8_
 
-  - [~] 4.3 Write property test for environment validation
+  - [x] 4.3 Write property test for environment validation
     - **Property 1: Environment validation names exactly the bad variables**
     - **Validates: Requirements 2.1, 2.7, 2.8**
 
-  - [~] 4.4 Implement the idempotent seed script
+  - [x] 4.4 Implement the idempotent seed script
     - `prisma/seed.ts` upserting 3 Users (one per Role), 1 Project with `baseUrl = DEMO_URL`, 3 Memberships, 1 Page and 3 Feedback items across Open and Resolved, all by natural keys or fixed UUIDs
     - _Requirements: 3.12, 3.13_
 
@@ -165,7 +165,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Highlighter outline (2 px) updated in one `requestAnimationFrame` on pointer move, focus, scroll and resize; hidden for UiRoot targets and on pointer leave; Escape with no Composer turns Review_Mode off
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 12.4_
 
-  - [~] 6.5 Implement the ClickInterceptor
+  - [x] 6.5 Implement the ClickInterceptor
     - Prevent and stop the five pointer and mouse events on host elements; primary click calls `onSelect(target, clientX, clientY)`; Enter on the highlighted focused element calls `onSelect` with its center; events inside the UiRoot pass through untouched
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7_
 
@@ -182,7 +182,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Build random document generators in `packages/annotation/test/arbitraries/dom.ts` (at most 40 elements, depth at most 6, unique, duplicated and generated-looking IDs, duplicated subtrees)
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9_
 
-  - [~] 6.9 Write property test for generated Anchors
+  - [x] 6.9 Write property test for generated Anchors
     - **Property 21: Generated Anchors are valid and their selector is unique**
     - **Validates: Requirements 13.1, 13.2, 13.3, 13.8**
 
@@ -194,7 +194,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 23: Relative click position**
     - **Validates: Requirements 13.6**
 
-  - [~] 6.12 Implement the Anchor_Resolver
+  - [x] 6.12 Implement the Anchor_Resolver
     - `resolveAnchor(anchor, doc, isExcluded)` with the stable-attribute, selector (try/catch on syntax errors), and tag-plus-label-or-excerpt steps; never ranks candidates; excludes the UiRoot
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8_
 

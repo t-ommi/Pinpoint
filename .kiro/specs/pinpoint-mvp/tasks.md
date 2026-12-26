@@ -41,7 +41,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `permissions.ts` with `PERMISSIONS` (including `feedback.reattach`, `reviewToken.create`, `membership.list`), `roleRank`, `roleMeets`, `can`
     - _Requirements: 6.1, 6.2, 6.3, 6.11, 6.12, 8.1, 28.5_
 
-  - [ ] 2.4 Write property test for the permission matrix
+  - [x] 2.4 Write property test for the permission matrix
     - **Property 8: Permission matrix follows the Role order**
     - **Validates: Requirements 6.1, 6.2, 6.3, 6.11, 6.12**
 

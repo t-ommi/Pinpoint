@@ -46,8 +46,8 @@ export type AccessFacts = {
   /** The User's current Role in the path Project; null for no Membership or no Project. */
   role: Role | null;
   /**
-   * False when a referenced Page, Feedback, Reply or Invite is missing or belongs to another
-   * Project. True when the request references no such resource.
+   * False when a referenced Page, Feedback, Reply, Invite or Membership is missing or belongs
+   * to another Project. True when the request references no such resource.
    */
   resourceInProject: boolean;
   /** Minimum Role for the operation (`PERMISSIONS[op]`). */
@@ -125,9 +125,9 @@ export function createPrismaMembershipReader(db: DbSource): MembershipReader {
 
 export const prismaMembershipReader: MembershipReader = createPrismaMembershipReader(appDb);
 
-export type ResourceKind = "page" | "feedback" | "reply" | "invite";
+export type ResourceKind = "page" | "feedback" | "reply" | "invite" | "membership";
 
-/** A Page, Feedback, Reply or Invite ID named by the request. */
+/** A Page, Feedback, Reply, Invite or Membership ID named by the request. */
 export type ResourceRef = { kind: ResourceKind; id: string };
 
 /** True when the resource exists and belongs to `projectId`. The default reads through Prisma. */
@@ -161,6 +161,8 @@ export function createPrismaResourceReader(db: DbSource): ResourceReader {
         );
       case "invite":
         return (await prisma.invite.findFirst({ where: { id, projectId }, select })) !== null;
+      case "membership":
+        return (await prisma.membership.findFirst({ where: { id, projectId }, select })) !== null;
     }
   };
 }
@@ -282,7 +284,7 @@ const noResource: ResourceReader = async () => {
 };
 
 /**
- * Verifies that a Page, Feedback, Reply or Invite belongs to `projectId`; otherwise throws the
+ * Verifies that a Page, Feedback, Reply, Invite or Membership belongs to `projectId`; otherwise throws the
  * Not_Found_Response, the same for a missing resource and one in another Project (Req 6.7,
  * 6.8). Call only after the Membership check.
  */

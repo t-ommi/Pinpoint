@@ -63,7 +63,7 @@ const STATUS: Record<AccessDecision, number> = {
 const role = fc.constantFrom<Role>(...ROLES);
 const roleOrNone = fc.option(role, { nil: null });
 const operation = fc.constantFrom(...(Object.keys(PERMISSIONS) as Operation[]));
-const kind = fc.constantFrom<ResourceKind>("page", "feedback", "reply", "invite");
+const kind = fc.constantFrom<ResourceKind>("page", "feedback", "reply", "invite", "membership");
 
 const projectId = "22222222-2222-4222-8222-222222222222";
 const otherProjectId = "33333333-3333-4333-8333-333333333333";

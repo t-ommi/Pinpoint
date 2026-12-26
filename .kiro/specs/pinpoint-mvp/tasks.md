@@ -400,7 +400,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 41: Invite acceptance decision**
     - **Validates: Requirements 22.3, 22.5, 22.6, 22.9**
 
-  - [~] 12.13 Implement Membership management
+  - [x] 12.13 Implement Membership management
     - `services/memberships.ts` and routes: list, change Role, remove; Project row `FOR UPDATE` lock and pure `wouldLeaveNoOwner` (409); foreign Membership IDs give the Not_Found_Response; Feedback and Replies kept on removal
     - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8_
 

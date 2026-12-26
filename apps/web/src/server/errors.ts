@@ -17,6 +17,7 @@ export type ApiErrorCode =
   | "registration_failed"
   | "project_not_created"
   | "invite_invalid"
+  | "last_owner"
   | "internal";
 
 export class ApiError extends Error {
@@ -128,6 +129,13 @@ export class InviteInvalid extends ApiError {
 export class InviteEmailMismatch extends ApiError {
   constructor() {
     super(403, "forbidden", "This invite was sent to a different email address.");
+  }
+}
+
+/** A Role change or removal that would leave the Project with zero Owners (Req 23.4). */
+export class LastOwner extends ApiError {
+  constructor() {
+    super(409, "last_owner", "A project must keep at least one owner.");
   }
 }
 

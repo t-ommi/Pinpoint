@@ -420,11 +420,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `packages/shared/src/design-tokens.ts` and `tokensToCssVariables()`; Tailwind and shadcn/ui theme mapped to the CSS variables; replace the provisional annotation stylesheet with token-based styles; original `pinpoint-logo.svg` used as `apps/web/app/icon.svg` and inlined in the launcher
     - _Requirements: 30.1, 30.2, 30.3, 30.4, 30.5, 30.7_
 
-  - [~] 14.2 Write unit tests for design tokens
+  - [x] 14.2 Write unit tests for design tokens
     - WCAG contrast ratios for every defined text and control pair, at most 6 font sizes in 12 to 30 px, distinct Status and Category badge colors
     - _Requirements: 29.6, 30.1, 30.6_
 
-  - [~] 14.3 Implement shared Dashboard UI-state components
+  - [x] 14.3 Implement shared Dashboard UI-state components
     - Loading indicator with accessible name, empty state (item type plus one Role-permitted action), error with retry, filtered-empty state with clear-filters control, live-region announcer, `StatusBadge`, `CategoryBadge`, a `useRequest` hook with a 15-second timeout
     - _Requirements: 29.1, 29.2, 29.3, 29.8, 29.10, 30.6_
 
@@ -456,7 +456,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Snippet text, Role-based controls, Reviewer read-only Status, Status rollback, Reply success and failure, polling only while visible, loading, empty, filtered-empty and error-with-retry states, live-region announcements, Invite_Link copy
     - _Requirements: 5.9, 6.14, 19.5, 19.6, 19.7, 20.6, 20.9, 21.6, 22.2, 29.1, 29.2, 29.3, 29.8, 29.10_
 
-  - [~] 14.11 Implement the Bridge endpoints
+  - [x] 14.11 Implement the Bridge endpoints
     - Shared receive filter (origin, source window, schema, protocol version, development-only warning) used by the widget Bridge PanelHost and the workspace Bridge controller; widget sends `handshake.request` to the app origin when framed, waits 3 seconds for `handshake.ack`, then uses the Bridge PanelHost or falls back; workspace records the iframe origin only if `isOriginAllowed` accepts it and never posts with `*`; `token.request` and `token.update` handling
     - _Requirements: 26.2, 26.3, 26.4, 26.5, 26.6, 26.7, 26.8, 26.9, 26.10, 26.11, 27.3_
 

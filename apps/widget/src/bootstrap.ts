@@ -2,9 +2,26 @@
 // the API origin, guards against a second instance, wires the Host_Interfaces into the
 // Annotation_Package and renders the launcher. Every failure path logs exactly one console
 // message and leaves the host page untouched.
-import { initAnnotation, type AnnotationHandle, type SignInResult } from "@pinpoint/annotation";
+//
+// Inside a frame the Widget also tries the Bridge handshake (Req 26.8 to 26.11, 27.3). It starts
+// with the in-page PanelHost; a `handshake.ack` within 3 seconds stores the handed-over
+// Review_Token (no popup) and restarts the Annotation_Package with the Bridge PanelHost.
+import {
+  initAnnotation,
+  type AnnotationHandle,
+  type PanelHost,
+  type SignInResult,
+} from "@pinpoint/annotation";
+import { normalizePageUrl } from "@pinpoint/shared";
 import { createApiClient } from "./api-client";
 import { createWidgetAuth, type WidgetAuth } from "./auth";
+import {
+  connectBridge,
+  isFramed,
+  type BridgeConnection,
+  type BridgePanelHost,
+  type BridgeToken,
+} from "./bridge-panel";
 import { createLauncher, type Launcher } from "./launcher";
 import { watchNavigation } from "./navigation";
 import { deriveApiOrigin } from "./origin";
@@ -35,6 +52,11 @@ export const SIGN_IN_MESSAGES: Record<Exclude<SignInResult, "ok">, string> = {
 
 export const SIGNED_OUT_MESSAGE = "Your Pinpoint sign-in has expired. Sign in again.";
 
+/** In bridge mode, `token.request` is sent this long before the Review_Token expires. */
+export const TOKEN_REFRESH_LEAD_MS = 60_000;
+/** Largest delay `setTimeout` accepts. */
+const MAX_TIMER_MS = 2_147_483_647;
+
 export interface BootstrapEnv {
   window: Window;
   /** `document.currentScript`, read synchronously when the script starts. */
@@ -45,6 +67,10 @@ export interface BootstrapEnv {
   console?: Pick<Console, "error" | "warn">;
   /** Defaults to the Annotation_Package's `initAnnotation`. */
   initAnnotation?: typeof initAnnotation;
+  /** Development-only warning for invalid Bridge messages (Req 26.6). Omitted in production. */
+  devWarn?: (message: string) => void;
+  /** Overrides the 3-second handshake wait (tests). */
+  handshakeTimeoutMs?: number;
 }
 
 export interface WidgetInstance {
@@ -54,6 +80,10 @@ export interface WidgetInstance {
   readonly auth: WidgetAuth;
   /** The current Annotation_Package handle; a new one is created after sign-out. */
   readonly handle: AnnotationHandle;
+  /** The PanelHost in use: `"bridge"` after a handshake, otherwise `"in-page"`. */
+  readonly panelKind: PanelHost["kind"];
+  /** Settles once the PanelHost choice is final (immediately when not framed). */
+  readonly panelReady: Promise<PanelHost["kind"]>;
   /** Removes every Pinpoint element and listener and releases the instance guard. Idempotent. */
   destroy(): void;
 }
@@ -97,6 +127,8 @@ export function bootstrap(env: BootstrapEnv): WidgetInstance | null {
   let stopNavigation: (() => void) | null = null;
   let unsubscribeAuth: (() => void) | null = null;
   let disposeAuth: (() => void) | null = null;
+  let bridge: BridgePanelHost | null = null;
+  let tokenTimer: number | undefined;
   let destroyed = false;
 
   const teardown = () => {
@@ -106,6 +138,8 @@ export function bootstrap(env: BootstrapEnv): WidgetInstance | null {
       () => stopNavigation?.(),
       () => unsubscribeAuth?.(),
       () => disposeAuth?.(),
+      () => win.clearTimeout(tokenTimer),
+      () => bridge?.destroy(),
       () => launcher?.destroy(),
       () => handle?.destroy(),
       // Remove a UiRoot left behind by an init that threw part-way (Req 10.10).
@@ -150,9 +184,15 @@ export function bootstrap(env: BootstrapEnv): WidgetInstance | null {
       projectId,
       fetch: fetchImpl,
       getToken: auth.readToken,
-      onUnauthorized: () => auth.clear(),
+      onUnauthorized: () => {
+        auth.clear();
+        // In bridge mode the workspace hands over a fresh token (`token.update`).
+        bridge?.requestToken();
+      },
     });
-    const panel = createPanelHostStub({ onReviewMode: (on) => launcher?.setReviewMode(on) });
+    let panel: PanelHost = createPanelHostStub({
+      onReviewMode: (on) => launcher?.setReviewMode(on),
+    });
     const startAnnotation = () => init({ projectId, auth, api, storage, panel, document: doc });
 
     // Host_Interfaces are wired before the launcher exists, so it is never interactive
@@ -161,6 +201,56 @@ export function bootstrap(env: BootstrapEnv): WidgetInstance | null {
 
     const loadCurrentPage = () => {
       if (auth.isSignedIn()) handle?.setPageUrl(win.location.href);
+    };
+
+    const setReviewMode = (on: boolean) => {
+      // No Review_Mode without a Review_Token (Req 10.7).
+      if (handle === null || !auth.isSignedIn()) {
+        if (on) bridge?.notifyReviewMode(false);
+        return;
+      }
+      if (on) handle.enable();
+      else handle.disable();
+      launcher?.setReviewMode(on);
+    };
+
+    /** Stores a token from the workspace and asks for the next one shortly before expiry. */
+    const acceptBridgeToken = (token: BridgeToken) => {
+      win.clearTimeout(tokenTimer);
+      const wasSignedIn = auth.isSignedIn();
+      auth.setToken(token.reviewToken);
+      if (wasSignedIn) loadCurrentPage();
+      const delay = Date.parse(token.expiresAt) - Date.now() - TOKEN_REFRESH_LEAD_MS;
+      tokenTimer = win.setTimeout(
+        () => bridge?.requestToken(),
+        Math.min(Math.max(delay, 0), MAX_TIMER_MS),
+      );
+    };
+
+    /** Switches to the Bridge PanelHost after a valid `handshake.ack` (Req 26.10). */
+    const adoptBridge = (connection: BridgeConnection) => {
+      const bridgePanel = connection.panel;
+      bridge = bridgePanel;
+      panel = {
+        ...bridgePanel,
+        notifyReviewMode(on) {
+          bridgePanel.notifyReviewMode(on);
+          launcher?.setReviewMode(on);
+        },
+      };
+      bridgePanel.onTokenUpdate((token) => {
+        if (!destroyed) acceptBridgeToken(token);
+      });
+      bridgePanel.onReviewModeRequested((on) => {
+        if (!destroyed) setReviewMode(on);
+      });
+      // A fresh handle picks up the Bridge PanelHost; the token below loads the Page again.
+      handle?.disable();
+      launcher?.setReviewMode(false);
+      handle?.destroy();
+      handle = null;
+      handle = startAnnotation();
+      acceptBridgeToken(connection.token);
     };
 
     launcher = createLauncher({
@@ -183,13 +273,7 @@ export function bootstrap(env: BootstrapEnv): WidgetInstance | null {
           },
         );
       },
-      onToggleReview: (on) => {
-        // No Review_Mode without a Review_Token (Req 10.7).
-        if (handle === null || !auth.isSignedIn()) return;
-        if (on) handle.enable();
-        else handle.disable();
-        launcher?.setReviewMode(on);
-      },
+      onToggleReview: (on) => setReviewMode(on),
     });
     launcher.setSignedIn(auth.isSignedIn());
 
@@ -217,9 +301,34 @@ export function bootstrap(env: BootstrapEnv): WidgetInstance | null {
 
     // SPA navigation (Req 7.11). Signed out, nothing is fetched (Req 10.7).
     stopNavigation = watchNavigation(win, (href) => {
+      const canonical = normalizePageUrl(href);
+      if (canonical.ok) bridge?.notifyPageChanged(canonical.value);
       if (auth.isSignedIn()) handle?.setPageUrl(href);
     });
     loadCurrentPage();
+
+    // Not framed: the In_Page_Panel stays (Req 26.11, 27.3).
+    const panelReady: Promise<PanelHost["kind"]> = isFramed(win)
+      ? connectBridge({
+          window: win,
+          appOrigin: apiOrigin,
+          pageUrl: win.location.href,
+          timeoutMs: env.handshakeTimeoutMs,
+          warn: env.devWarn,
+        }).then((connection) => {
+          if (connection === null) return panel.kind;
+          if (destroyed) {
+            connection.panel.destroy();
+            return panel.kind;
+          }
+          try {
+            adoptBridge(connection);
+          } catch (e) {
+            fail(e);
+          }
+          return panel.kind;
+        })
+      : Promise.resolve(panel.kind);
 
     const instanceLauncher = launcher;
     return {
@@ -231,6 +340,10 @@ export function bootstrap(env: BootstrapEnv): WidgetInstance | null {
         if (handle === null) throw new Error("The widget has been destroyed.");
         return handle;
       },
+      get panelKind() {
+        return panel.kind;
+      },
+      panelReady,
       destroy: teardown,
     };
   } catch (e) {

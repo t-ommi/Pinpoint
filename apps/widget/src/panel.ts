@@ -1,5 +1,5 @@
-// PanelHost stub for the in-page case. The In_Page_Panel (task 14.15) and the Bridge PanelHost
-// (task 14.11) replace it; until then thread and list requests are accepted and ignored.
+// PanelHost stub for the in-page case, used when the Bridge handshake does not complete. The
+// In_Page_Panel (task 14.15) replaces it; until then thread and list requests are ignored.
 import type { PanelHost, Unsubscribe } from "@pinpoint/annotation";
 
 export interface PanelStubOptions {

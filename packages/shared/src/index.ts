@@ -7,5 +7,6 @@ export * from "./url";
 export * from "./anchor";
 export * from "./api-schemas";
 export * from "./bridge";
+export * from "./bridge-receive";
 export * from "./widget-auth";
 export * from "./design-tokens";

@@ -13,6 +13,14 @@ export type {
   Unsubscribe,
 } from "./hosts";
 export {
+  assignPinNumbers,
+  createFeedbackStore,
+  type FeedbackLoadState,
+  type FeedbackStore,
+  type FeedbackStoreItem,
+  type FeedbackStoreOptions,
+} from "./feedback-store";
+export {
   AnnotationInitError,
   initAnnotation,
   type AnnotationArgument,

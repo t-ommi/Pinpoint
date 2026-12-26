@@ -106,6 +106,23 @@ describe("AnnotationHandle lifecycle", () => {
     expect(roots()).toHaveLength(0);
   });
 
+  it("setPageUrl requests Feedback only when the Canonical_URL changes", () => {
+    const hosts = testHosts();
+    const calls: string[] = [];
+    hosts.api.listPageFeedback = (url) => {
+      calls.push(url);
+      return Promise.resolve({ ok: true, data: [] });
+    };
+    const handle = initAnnotation(options(hosts));
+    handle.setPageUrl("https://example.test/a");
+    handle.setPageUrl("https://example.test/a#x");
+    handle.setPageUrl("not a url");
+    handle.setPageUrl("https://example.test/b");
+    handle.destroy();
+    handle.setPageUrl("https://example.test/c");
+    expect(calls).toEqual(["https://example.test/a", "https://example.test/b"]);
+  });
+
   it("leaves host page clicks reaching their targets after destroy", () => {
     const button = document.body.appendChild(document.createElement("button"));
     let clicks = 0;

@@ -1,9 +1,10 @@
 // initAnnotation: the single entry point of the Annotation_Package (Req 32.5 to 32.8).
-import { normalizePageUrl, type CanonicalUrl } from "@pinpoint/shared";
+import { isUnlocated, resolveAnchor } from "./anchor-resolver";
 import { createClickInterceptor, type SelectHandler } from "./click-interceptor";
+import { createFeedbackStore, type FeedbackStore } from "./feedback-store";
 import type { ApiClient, AuthProvider, PanelHost, Storage } from "./hosts";
 import { createReviewModeController, type ReviewModeHooks } from "./review-mode";
-import { createUiRoot, type UiRoot } from "./ui-root";
+import { createUiRoot, isInsideUiRoot, type UiRoot } from "./ui-root";
 
 export interface AnnotationOptions {
   projectId: string;
@@ -70,7 +71,15 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     onKeydown: interceptor.onKeydown,
   };
   const reviewMode = createReviewModeController({ ui, hooks: reviewHooks });
-  let canonicalUrl: CanonicalUrl | null = null;
+  const isExcluded = (node: Element) => isInsideUiRoot(ui, node);
+  const store: FeedbackStore<Element> = createFeedbackStore({
+    // Validated above.
+    api: opts.api as ApiClient,
+    resolve: (anchor) => {
+      const found = resolveAnchor(anchor, doc, isExcluded);
+      return isUnlocated(found) ? null : found;
+    },
+  });
 
   const handle: AnnotationHandle = {
     enable() {
@@ -84,14 +93,13 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     destroy() {
       if (destroyed) return;
       reviewMode.destroy();
+      store.destroy();
       destroyed = true;
       ui.remove();
     },
     setPageUrl(rawUrl: string) {
-      if (destroyed || typeof rawUrl !== "string") return;
-      const result = normalizePageUrl(rawUrl);
-      if (!result.ok || result.value === canonicalUrl) return;
-      canonicalUrl = result.value;
+      if (destroyed) return;
+      store.setPageUrl(rawUrl);
     },
   };
   return handle;

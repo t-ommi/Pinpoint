@@ -144,7 +144,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Snippet injection and missing-config notice, CTA click log, form confirmation, test switch on and off
     - _Requirements: 33.3, 33.4, 33.5, 33.6, 33.7, 33.8_
 
-- [ ] 6. Build the annotation package core
+- [x] 6. Build the annotation package core
   - [x] 6.1 Implement Host_Interfaces, initialization, UiRoot and the handle
     - `packages/annotation/src/hosts.ts` with `AuthProvider`, `ApiClient`, `Storage`, `PanelHost`, `ApiResult`
     - `init.ts` with `initAnnotation` validating all arguments before touching the DOM (`AnnotationInitError` naming each missing one), returning `AnnotationHandle` with idempotent `enable`, `disable`, `destroy`, `setPageUrl`
@@ -206,7 +206,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 28: Ambiguity yields unlocated**
     - **Validates: Requirements 15.4, 15.8**
 
-  - [~] 6.15 Write property test for the no-guess rule
+  - [x] 6.15 Write property test for the no-guess rule
     - **Property 29: The resolver never guesses**
     - **Validates: Requirements 15.2, 15.3, 15.5**
 

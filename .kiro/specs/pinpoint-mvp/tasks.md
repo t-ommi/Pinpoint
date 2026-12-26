@@ -62,7 +62,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 13: Equivalent URLs share one Canonical_URL**
     - **Validates: Requirements 7.7**
 
-  - [ ]* 2.9 Write property test for invalid page URLs
+  - [x] 2.9 Write property test for invalid page URLs
     - **Property 14: Invalid page URLs give a typed error**
     - **Validates: Requirements 7.8, 7.10**
 

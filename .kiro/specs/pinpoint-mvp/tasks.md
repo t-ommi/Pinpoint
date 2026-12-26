@@ -70,7 +70,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 7: Origin normalization and comparison**
     - **Validates: Requirements 5.2, 5.4, 5.5, 7.9, 9.2**
 
-  - [ ] 2.11 Implement the Anchor schema, printer and parser
+  - [x] 2.11 Implement the Anchor schema, printer and parser
     - `anchor.ts`: `AnchorV1Schema` (strict, bounds from Req 14.2), `printAnchor` (fixed key order, `-0` normalized to `0`), `parseAnchor` (4,096-byte UTF-8 cap, `invalid_json`, `unsupported_version`, `unknown_field`, first failing path), `parseAnchorValue`
     - Build Anchor generators in `packages/shared/test/arbitraries/anchor.ts` (boundary lengths, nulls, multi-byte strings, 0 and 1 fractions)
     - _Requirements: 3.7, 13.8, 14.1, 14.2, 14.3, 14.4, 14.5, 14.6_

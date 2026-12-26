@@ -1,5 +1,6 @@
 // initAnnotation: the single entry point of the Annotation_Package (Req 32.5 to 32.8).
 import { normalizePageUrl, type CanonicalUrl } from "@pinpoint/shared";
+import { createClickInterceptor, type SelectHandler } from "./click-interceptor";
 import type { ApiClient, AuthProvider, PanelHost, Storage } from "./hosts";
 import { createReviewModeController, type ReviewModeHooks } from "./review-mode";
 import { createUiRoot, type UiRoot } from "./ui-root";
@@ -60,9 +61,14 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
   // createUiRoot appends the host as its last step, so a failure leaves nothing in the page.
   const ui: UiRoot = createUiRoot(doc);
   let destroyed = false;
-  // Hook points: the ClickInterceptor (task 6.5) sets onPointerEvent/onKeydown and the Composer
-  // (task 7.9) sets isComposerOpen/closeComposer on this object.
-  const reviewHooks: ReviewModeHooks = {};
+  // Selection target for the ClickInterceptor. The Composer (task 7.9) replaces this no-op.
+  const onSelect: SelectHandler = () => undefined;
+  const interceptor = createClickInterceptor({ ui, onSelect });
+  // Hook points: the Composer (task 7.9) sets isComposerOpen/closeComposer on this object.
+  const reviewHooks: ReviewModeHooks = {
+    onPointerEvent: interceptor.onPointerEvent,
+    onKeydown: interceptor.onKeydown,
+  };
   const reviewMode = createReviewModeController({ ui, hooks: reviewHooks });
   let canonicalUrl: CanonicalUrl | null = null;
 

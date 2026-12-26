@@ -58,7 +58,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 12: Normalization is idempotent**
     - **Validates: Requirements 7.6**
 
-  - [ ]* 2.8 Write property test for equivalent URLs
+  - [x] 2.8 Write property test for equivalent URLs
     - **Property 13: Equivalent URLs share one Canonical_URL**
     - **Validates: Requirements 7.7**
 

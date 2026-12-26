@@ -6,3 +6,4 @@ export * from "./permissions";
 export * from "./url";
 export * from "./anchor";
 export * from "./api-schemas";
+export * from "./bridge";

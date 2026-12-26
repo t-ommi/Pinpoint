@@ -242,6 +242,812 @@
         "chatSessionId": "sess_6fe126cf-82c3-4eb0-94aa-612dc362e6e6",
         "timestamp": 1798311804886
       }
+    ],
+    "2.14 Implement request schemas and DTOs": [
+      {
+        "executionId": "0544a969-a587-490b-915e-66c0d4307f55",
+        "chatSessionId": "sess_62f0d29d-bbf7-40e4-89d4-5c27223765b9",
+        "timestamp": 1798311871807
+      },
+      {
+        "executionId": "0544a969-a587-490b-915e-66c0d4307f55",
+        "chatSessionId": "sess_62f0d29d-bbf7-40e4-89d4-5c27223765b9",
+        "timestamp": 1798312180870
+      }
+    ],
+    "2.15 Write property test for bounded text inputs": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313478931
+      }
+    ],
+    "2.16 Write property test for invalid field reporting": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313479051
+      }
+    ],
+    "2.17 Implement the Bridge message schemas": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313479145
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313508158
+      },
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313612709
+      }
+    ],
+    "2.18 Write property test for Bridge message round trip": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313479246
+      }
+    ],
+    "3. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313479356
+      }
+    ],
+    "4.1 Write the Prisma schema and initial migration": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313479456
+      }
+    ],
+    "4.2 Implement environment loading and the database client": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313479537
+      }
+    ],
+    "4.3 Write property test for environment validation": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313479626
+      }
+    ],
+    "4.4 Implement the idempotent seed script": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313479730
+      }
+    ],
+    "4.5 Write database integration tests for schema integrity": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313479820
+      }
+    ],
+    "5.1 Implement the Vite multi-page Demo_Site": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313479923
+      }
+    ],
+    "5.2 Write unit tests for the Demo_Site": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313480014
+      }
+    ],
+    "6.1 Implement Host_Interfaces, initialization, UiRoot and the handle": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313480120
+      }
+    ],
+    "6.2 Enforce annotation package boundaries in ESLint": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313480222
+      }
+    ],
+    "6.3 Write property test for the handle lifecycle": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313480331
+      }
+    ],
+    "6.4 Implement the ReviewModeController and Highlighter": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313480431
+      }
+    ],
+    "6.5 Implement the ClickInterceptor": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313480531
+      }
+    ],
+    "6.6 Write property test for interception and Review_Mode state": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313480620
+      }
+    ],
+    "6.7 Write unit tests for Review_Mode behavior": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313480712
+      }
+    ],
+    "6.8 Implement the Anchor_Generator": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313480813
+      }
+    ],
+    "6.9 Write property test for generated Anchors": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313480914
+      }
+    ],
+    "6.10 Write property test for text excerpt and label rules": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313481013
+      }
+    ],
+    "6.11 Write property test for relative click position": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313481104
+      }
+    ],
+    "6.12 Implement the Anchor_Resolver": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313481188
+      }
+    ],
+    "6.13 Write property test for generate-then-resolve": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313481298
+      }
+    ],
+    "6.14 Write property test for ambiguity": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313481404
+      }
+    ],
+    "6.15 Write property test for the no-guess rule": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313481506
+      }
+    ],
+    "7.1 Implement the FeedbackStore and Pin numbering": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313481616
+      }
+    ],
+    "7.2 Write property test for page-change fetches": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313481706
+      }
+    ],
+    "7.3 Write property test for invalid stored Anchors": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313481789
+      }
+    ],
+    "7.4 Write property test for Pin numbering": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313481900
+      }
+    ],
+    "7.5 Implement the PinRenderer and PositionLoop": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313482013
+      }
+    ],
+    "7.6 Write property test for Pin position": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313482093
+      }
+    ],
+    "7.7 Implement the ResolveWatcher": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313482192
+      }
+    ],
+    "7.8 Write unit tests for the watcher and Pin semantics": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313482271
+      }
+    ],
+    "7.9 Implement the Composer": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313482371
+      }
+    ],
+    "7.10 Write property test for Composer placement": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313482467
+      }
+    ],
+    "7.11 Write unit tests for the Composer": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313482563
+      }
+    ],
+    "8.1 Implement the widget bootstrap and Host_Interface wiring": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313482661
+      }
+    ],
+    "8.2 Write property test for API origin derivation": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313482745
+      }
+    ],
+    "8.3 Write unit tests for the widget bootstrap": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313482839
+      }
+    ],
+    "8.4 Implement the route pipeline skeleton and Review_Tokens": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313482926
+      }
+    ],
+    "8.5 Write property test for Review_Token verification": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313483032
+      }
+    ],
+    "8.6 Implement the first Feedback endpoints": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313483129
+      }
+    ],
+    "8.7 Write property test for author assignment": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313483214
+      }
+    ],
+    "8.8 Wire the widget slice into the app and the Demo_Site": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313483306
+      }
+    ],
+    "8.9 Write the slice end-to-end test": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313483417
+      }
+    ],
+    "9. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313483539
+      }
+    ],
+    "10.1 Implement Auth.js and registration": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313483645
+      }
+    ],
+    "10.2 Implement auth pages, route protection and the account page": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313483737
+      }
+    ],
+    "10.3 Write property test for the sign-in return path": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313483837
+      }
+    ],
+    "10.4 Write unit tests for authentication": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313483937
+      }
+    ],
+    "10.5 Complete the Permission_Guard and principal selection": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313484044
+      }
+    ],
+    "10.6 Write property test for access check order": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313484138
+      }
+    ],
+    "10.7 Complete CORS handling for Widget routes": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313484229
+      }
+    ],
+    "10.8 Write property test for CORS headers": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313484318
+      }
+    ],
+    "10.9 Implement project services and routes": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313484412
+      }
+    ],
+    "10.10 Implement Review_Token issue and the sign-in popup": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313484509
+      }
+    ],
+    "10.11 Write unit tests for the sign-in popup flow": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313484618
+      }
+    ],
+    "10.12 Write database integration tests for auth and projects": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313484721
+      }
+    ],
+    "11. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313484828
+      }
+    ],
+    "12.1 Implement the Feedback list mode and detail endpoint": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313484911
+      }
+    ],
+    "12.2 Write property test for cursor pagination": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313485002
+      }
+    ],
+    "12.3 Write property test for filters": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313485113
+      }
+    ],
+    "12.4 Implement Replies": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313485214
+      }
+    ],
+    "12.5 Write property test for thread ordering": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313485319
+      }
+    ],
+    "12.6 Implement Status changes and reattach on PATCH": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313485420
+      }
+    ],
+    "12.7 Write property test for the resolved timestamp invariant": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313485529
+      }
+    ],
+    "12.8 Write property test for PATCH minimum Role": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313485645
+      }
+    ],
+    "12.9 Write property test for reattach": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313485753
+      }
+    ],
+    "12.10 Implement Invites": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313485854
+      }
+    ],
+    "12.11 Write property test for Invite token storage": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313485953
+      }
+    ],
+    "12.12 Write property test for Invite acceptance": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313486054
+      }
+    ],
+    "12.13 Implement Membership management": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313486154
+      }
+    ],
+    "12.14 Write property test for last-Owner protection": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313486263
+      }
+    ],
+    "12.15 Write database integration tests for collaboration": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313486369
+      }
+    ],
+    "13. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313486451
+      }
+    ],
+    "14.1 Implement design tokens and the logo": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313486547
+      }
+    ],
+    "14.2 Write unit tests for design tokens": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313486646
+      }
+    ],
+    "14.3 Implement shared Dashboard UI-state components": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313486765
+      }
+    ],
+    "14.4 Implement the project list, new project and overview pages": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313486868
+      }
+    ],
+    "14.5 Write property test for project list and search": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313486979
+      }
+    ],
+    "14.6 Implement the feedback page and thread view": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313487079
+      }
+    ],
+    "14.7 Write property test for filter query round trip": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313487180
+      }
+    ],
+    "14.8 Write property test for counts and grouping": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313487287
+      }
+    ],
+    "14.9 Implement the Project settings page": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313487388
+      }
+    ],
+    "14.10 Write unit tests for Dashboard components": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313487493
+      }
+    ],
+    "14.11 Implement the Bridge endpoints": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313487647
+      }
+    ],
+    "14.12 Write property test for message filtering": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313487775
+      }
+    ],
+    "14.13 Implement the Review_Workspace page": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313487869
+      }
+    ],
+    "14.14 Write unit tests for the Bridge and workspace": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313487960
+      }
+    ],
+    "14.15 Implement the In_Page_Panel": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313488062
+      }
+    ],
+    "14.16 Implement unlocated display and the reattach flow": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313488168
+      }
+    ],
+    "14.17 Write unit tests for reattach": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313488269
+      }
+    ],
+    "14.18 Complete keyboard and layout accessibility": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313488369
+      }
+    ],
+    "15. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313488487
+      }
+    ],
+    "16.1 Implement write rate limiting": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313488587
+      }
+    ],
+    "16.2 Add a safe-text rendering guard to the web app": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313488687
+      }
+    ],
+    "16.3 Write property test for rolling-window rate limiting": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313488777
+      }
+    ],
+    "16.4 Audit request validation and error responses": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313488902
+      }
+    ],
+    "16.5 Write property test for safe rendering": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313489001
+      }
+    ],
+    "16.6 Write property test for error response leakage": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313489110
+      }
+    ],
+    "16.7 Write database integration tests for abuse limits": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313489218
+      }
+    ],
+    "17. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313489319
+      }
+    ],
+    "18.1 Set up Acceptance_Suite fixtures": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313489479
+      }
+    ],
+    "18.2 Write acceptance tests for the core review flow": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313490253
+      }
+    ],
+    "18.3 Write acceptance tests for collaboration and access control": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313491113
+      }
+    ],
+    "18.4 Write the production checks test": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313492543
+      }
+    ],
+    "18.5 Write supplementary end-to-end tests": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313493168
+      }
+    ],
+    "18.6 Configure Vercel deployment": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313494311
+      }
+    ],
+    "18.7 Write the README setup guide": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313495776
+      }
+    ],
+    "19. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "48b0b2b0-4fc2-41cb-9669-c8dee428d76d",
+        "chatSessionId": "sess_219c69c3-f197-4be0-a192-62b21b61adcc",
+        "timestamp": 1798313497625
+      }
     ]
   }
 }

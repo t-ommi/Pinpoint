@@ -54,7 +54,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 11: Canonical form**
     - **Validates: Requirements 7.1, 7.2, 7.3, 7.4, 7.5**
 
-  - [ ]* 2.7 Write property test for normalization idempotence
+  - [x] 2.7 Write property test for normalization idempotence
     - **Property 12: Normalization is idempotent**
     - **Validates: Requirements 7.6**
 

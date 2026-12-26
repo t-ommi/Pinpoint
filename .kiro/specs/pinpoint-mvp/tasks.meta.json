@@ -7,6 +7,10 @@
     "2.6 Write property test for the canonical form": {
       "status": "passed",
       "lastRunTimestamp": 1798310324271
+    },
+    "2.7 Write property test for normalization idempotence": {
+      "status": "passed",
+      "lastRunTimestamp": 1798310446043
     }
   },
   "executionHistory": {
@@ -133,6 +137,18 @@
         "executionId": "6bf9979d-63db-44c5-9ebf-753240d714ad",
         "chatSessionId": "sess_248d4103-4b74-4e38-8fd1-c90707c47e6f",
         "timestamp": 1798310350161
+      }
+    ],
+    "2.7 Write property test for normalization idempotence": [
+      {
+        "executionId": "5673bd68-b602-4dca-9ccb-c30656c23df3",
+        "chatSessionId": "sess_1a25e65c-f326-4132-b3f3-c2889a5c971d",
+        "timestamp": 1798310390686
+      },
+      {
+        "executionId": "5673bd68-b602-4dca-9ccb-c30656c23df3",
+        "chatSessionId": "sess_1a25e65c-f326-4132-b3f3-c2889a5c971d",
+        "timestamp": 1798310453925
       }
     ]
   }

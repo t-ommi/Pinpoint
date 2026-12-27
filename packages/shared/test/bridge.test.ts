@@ -28,6 +28,8 @@ const samples: BridgeMessage[] = [
   createBridgeMessage("reattach.start", { feedbackId }),
   createBridgeMessage("feedback.refresh", {}),
   createBridgeMessage("token.update", token),
+  createBridgeMessage("scroll.to", { feedbackId, scrollX: 0, scrollY: 10_000_000 }),
+  createBridgeMessage("scroll.applied", { feedbackId }),
 ];
 
 function errorOf(data: unknown) {
@@ -39,7 +41,7 @@ function errorOf(data: unknown) {
 describe("Bridge messages", () => {
   it("uses protocol version 1 and unique type discriminators", () => {
     expect(BRIDGE_PROTOCOL_VERSION).toBe(1);
-    expect(BRIDGE_MESSAGE_TYPES).toHaveLength(14);
+    expect(BRIDGE_MESSAGE_TYPES).toHaveLength(16);
     expect(new Set(BRIDGE_MESSAGE_TYPES).size).toBe(BRIDGE_MESSAGE_TYPES.length);
   });
 
@@ -93,5 +95,22 @@ describe("Bridge messages", () => {
         }),
       ).reason,
     ).toBe("invalid_message");
+  });
+
+  it("rejects scroll.to offsets that are not integers from 0 to 10,000,000 (Req 4.16)", () => {
+    const scroll = (scrollX: unknown, scrollY: unknown = 0) => ({
+      ...createBridgeMessage("scroll.to", { feedbackId, scrollX: 0, scrollY: 0 }),
+      payload: { feedbackId, scrollX, scrollY },
+    });
+    for (const bad of [-1, 10_000_001, 1.5, "10", null, Number.NaN]) {
+      expect(errorOf(scroll(bad)).reason).toBe("invalid_message");
+      expect(errorOf(scroll(0, bad)).reason).toBe("invalid_message");
+    }
+    expect(errorOf({ ...scroll(0), payload: { feedbackId, scrollX: 0 } }).reason).toBe(
+      "invalid_message",
+    );
+    expect(errorOf({ ...samples[16], payload: { feedbackId: "nope" } }).reason).toBe(
+      "invalid_message",
+    );
   });
 });

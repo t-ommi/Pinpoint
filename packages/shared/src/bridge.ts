@@ -21,6 +21,10 @@ const TokenPayloadSchema = z.strictObject({
 const FeedbackIdPayloadSchema = z.strictObject({ feedbackId: FeedbackIdSchema });
 const EmptyPayloadSchema = z.strictObject({});
 
+/** Upper bound of a requested scroll offset in CSS pixels, as in the Environment_Schema (Req 4.16, assumed). */
+export const MAX_BRIDGE_SCROLL_OFFSET = 10_000_000;
+const ScrollOffsetSchema = z.number().int().min(0).max(MAX_BRIDGE_SCROLL_OFFSET);
+
 function message<T extends string, P extends z.ZodType>(type: T, payload: P) {
   return z.strictObject({
     ns: z.literal(BRIDGE_NAMESPACE),
@@ -59,6 +63,8 @@ export const ReviewModeChangedMessage = message(
 export const FeedbackCreatedMessage = message("feedback.created", FeedbackIdPayloadSchema);
 export const FeedbackReattachedMessage = message("feedback.reattached", FeedbackIdPayloadSchema);
 export const TokenRequestMessage = message("token.request", EmptyPayloadSchema);
+/** The Widget has applied a `scroll.to` request (Req 4.6). */
+export const ScrollAppliedMessage = message("scroll.applied", FeedbackIdPayloadSchema);
 
 // Workspace to widget
 export const HandshakeAckMessage = message("handshake.ack", TokenPayloadSchema);
@@ -67,6 +73,15 @@ export const ThreadSelectMessage = message("thread.select", FeedbackIdPayloadSch
 export const ReattachStartMessage = message("reattach.start", FeedbackIdPayloadSchema);
 export const FeedbackRefreshMessage = message("feedback.refresh", EmptyPayloadSchema);
 export const TokenUpdateMessage = message("token.update", TokenPayloadSchema);
+/** Asks the Widget to scroll to a Feedback's captured scroll position in Recreate_Mode (Req 4.6, 4.16). */
+export const ScrollToMessage = message(
+  "scroll.to",
+  z.strictObject({
+    feedbackId: FeedbackIdSchema,
+    scrollX: ScrollOffsetSchema,
+    scrollY: ScrollOffsetSchema,
+  }),
+);
 
 /** Every Bridge message, discriminated on `type` (Req 26.1). */
 export const BridgeMessageSchema = z.discriminatedUnion("type", [
@@ -84,6 +99,8 @@ export const BridgeMessageSchema = z.discriminatedUnion("type", [
   ReattachStartMessage,
   FeedbackRefreshMessage,
   TokenUpdateMessage,
+  ScrollToMessage,
+  ScrollAppliedMessage,
 ]);
 
 export type BridgeMessage = z.infer<typeof BridgeMessageSchema>;

@@ -2,6 +2,7 @@
 import * as fc from "fast-check";
 import {
   createBridgeMessage,
+  MAX_BRIDGE_SCROLL_OFFSET,
   type BridgeMessage,
   type BridgeMessageType,
   type BridgePayload,
@@ -47,6 +48,13 @@ const tokenPayloadArb = fc.record({
 
 const emptyPayloadArb = fc.constant({});
 
+/** Scroll offsets across the accepted range, biased towards its bounds. */
+const scrollOffsetArb = fc.oneof(
+  fc.constantFrom(0, MAX_BRIDGE_SCROLL_OFFSET),
+  fc.integer({ min: 0, max: 10_000 }),
+  fc.integer({ min: 0, max: MAX_BRIDGE_SCROLL_OFFSET }),
+);
+
 const payloadArbs: { [T in BridgeMessageType]: fc.Arbitrary<BridgePayload<T>> } = {
   "handshake.request": fc.record({ pageUrl: pageUrlArb }),
   "page.changed": fc.record({ canonicalUrl: pageUrlArb }),
@@ -74,6 +82,12 @@ const payloadArbs: { [T in BridgeMessageType]: fc.Arbitrary<BridgePayload<T>> } 
   "reattach.start": feedbackIdPayloadArb,
   "feedback.refresh": emptyPayloadArb,
   "token.update": tokenPayloadArb,
+  "scroll.to": fc.record({
+    feedbackId: feedbackIdArb,
+    scrollX: scrollOffsetArb,
+    scrollY: scrollOffsetArb,
+  }),
+  "scroll.applied": feedbackIdPayloadArb,
 };
 
 /** A valid Bridge message of the given type. */

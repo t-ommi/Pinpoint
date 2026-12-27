@@ -39,7 +39,7 @@ function errorOf(data: unknown) {
 describe("Bridge messages", () => {
   it("uses protocol version 1 and unique type discriminators", () => {
     expect(BRIDGE_PROTOCOL_VERSION).toBe(1);
-    expect(BRIDGE_MESSAGE_TYPES).toHaveLength(14);
+    expect(BRIDGE_MESSAGE_TYPES).toHaveLength(19);
     expect(new Set(BRIDGE_MESSAGE_TYPES).size).toBe(BRIDGE_MESSAGE_TYPES.length);
   });
 

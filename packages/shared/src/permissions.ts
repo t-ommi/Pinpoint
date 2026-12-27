@@ -29,3 +29,13 @@ export const roleRank = (role: Role): number => RANK[role];
 export const roleMeets = (role: Role, min: Role): boolean => RANK[role] >= RANK[min];
 
 export const can = (role: Role, op: Operation): boolean => roleMeets(role, PERMISSIONS[op]);
+
+/**
+ * Whether a User may change the Markup of a Feedback item: a non-null `area` or any `group` on
+ * `PATCH` (Req 17.1, 17.9). The Feedback author may, and so may Owners and Members (assumed).
+ * The API check and the `canEditMarkup` DTO field both use this function, so they cannot
+ * disagree. `PERMISSIONS` is unchanged: the route minimum stays `feedback.reattach` and the
+ * service applies this check after loading the Feedback, so 404 still comes before 403.
+ */
+export const canEditMarkup = (role: Role, isAuthor: boolean): boolean =>
+  isAuthor || roleMeets(role, "Member");

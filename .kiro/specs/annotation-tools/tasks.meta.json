@@ -1,0 +1,649 @@
+{
+  "pbtResults": {
+    "1.2 Write property test for the Area round trip": {
+      "status": "passed",
+      "lastRunTimestamp": 1798408138368
+    },
+    "1.9 Write property test for Bridge isolation": {
+      "status": "passed",
+      "lastRunTimestamp": 1798408210746
+    },
+    "1.3 Write property test for Area rejection": {
+      "status": "passed",
+      "lastRunTimestamp": 1798408279875
+    },
+    "1.5 Write property test for the Group format": {
+      "status": "passed",
+      "lastRunTimestamp": 1798408402276
+    }
+  },
+  "executionHistory": {
+    "1.1 Implement the Area schema, printer and parser": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406290036
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798406319275
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408083589
+      }
+    ],
+    "1.2 Write property test for the Area round trip": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406290151
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408092538
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408301892
+      }
+    ],
+    "1.3 Write property test for Area rejection": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406290268
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408097684
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408302651
+      }
+    ],
+    "1.4 Implement the Group format": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406290370
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408100724
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408303640
+      }
+    ],
+    "1.5 Write property test for the Group format": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406290469
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408312178
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408474561
+      }
+    ],
+    "1.6 Extend API schemas, DTOs and permissions": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406290575
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408316736
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408474651
+      }
+    ],
+    "1.7 Write unit tests for the schema refinements and `canEditMarkup`": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406290658
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408483241
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408577789
+      }
+    ],
+    "1.8 Add the new Bridge message types": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406290751
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798406322864
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408083726
+      }
+    ],
+    "1.9 Write property test for Bridge isolation": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406290843
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408104215
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408304015
+      }
+    ],
+    "2. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406290944
+      },
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408587535
+      }
+    ],
+    "3.1 Add the Prisma fields and migration": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406291034
+      }
+    ],
+    "3.2 Write database tests for the migration": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406291119
+      }
+    ],
+    "3.3 Extend the repository and DTO mapping": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406291209
+      }
+    ],
+    "3.4 Accept `area` and `group` on Feedback creation": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406291310
+      }
+    ],
+    "3.5 Implement Markup `PATCH` with the version check": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406291408
+      }
+    ],
+    "3.6 Write property test for unchanged mvp behavior": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406291510
+      }
+    ],
+    "3.7 Write property test for the Markup `PATCH` permission matrix": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406291610
+      }
+    ],
+    "3.8 Write property test for the Markup_Version counter": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406291703
+      }
+    ],
+    "3.9 Write property test for stale versions": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406291794
+      }
+    ],
+    "3.10 Write property test for legacy readers": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406291892
+      }
+    ],
+    "3.11 Write API route tests": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406291977
+      }
+    ],
+    "3.12 Write database concurrency tests": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406292058
+      }
+    ],
+    "4. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406292142
+      }
+    ],
+    "5.1 Extend the Host_Interfaces and Review_Mode states": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406292234
+      }
+    ],
+    "5.2 Implement the MarkupDraft model": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406292324
+      }
+    ],
+    "5.3 Write property test for undo and limits": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406292415
+      }
+    ],
+    "5.4 Write property test for tiny gestures": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406292553
+      }
+    ],
+    "5.5 Implement the ToolController, ToolSwitcher and MarkupPanel": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406292720
+      }
+    ],
+    "5.6 Implement the PaintSurface": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406292845
+      }
+    ],
+    "5.7 Implement the PaintLayer and brush preview": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406292945
+      }
+    ],
+    "5.8 Implement keyboard Markup": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406293027
+      }
+    ],
+    "5.9 Write property test for tool switching": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406293128
+      }
+    ],
+    "5.10 Write property test for the Escape order": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406293227
+      }
+    ],
+    "5.11 Write unit tests for the switcher, surface and keyboard Markup": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406293319
+      }
+    ],
+    "6.1 Implement `computeArea`": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406293426
+      }
+    ],
+    "6.2 Write property test for the shape tolerance": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406293507
+      }
+    ],
+    "6.3 Write property test for computed Area validity": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406293593
+      }
+    ],
+    "6.4 Implement Reference element choice and the layer check": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406293694
+      }
+    ],
+    "6.5 Write property test for the Reference element": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406293986
+      }
+    ],
+    "6.6 Write property test for the layer check": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406294077
+      }
+    ],
+    "6.7 Implement broad anchor detection and Content_Anchors": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406294176
+      }
+    ],
+    "6.8 Write property test for Content_Anchor selection": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406294279
+      }
+    ],
+    "6.9 Implement AreaBuilder and connect Done to the Composer": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406294378
+      }
+    ],
+    "6.10 Write unit tests for the Done flow": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406294464
+      }
+    ],
+    "7. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406294567
+      }
+    ],
+    "8.1 Extend the FeedbackStore": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406294651
+      }
+    ],
+    "8.2 Write property test for independent item resolution": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406294749
+      }
+    ],
+    "8.3 Write property test for invalid stored Markup": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406294840
+      }
+    ],
+    "8.4 Implement the MarkupResolver": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406294945
+      }
+    ],
+    "8.5 Write property test for placement": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406295036
+      }
+    ],
+    "8.6 Write property test for Content_Anchor placement": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406295117
+      }
+    ],
+    "8.7 Implement the AreaHighlightRenderer": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406295228
+      }
+    ],
+    "8.8 Extend the PinRenderer": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406295333
+      }
+    ],
+    "8.9 Write property test for Group Pin labels": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406295423
+      }
+    ],
+    "8.10 Write property test for Area Pin placement": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406295533
+      }
+    ],
+    "8.11 Write unit tests for rendering": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406295630
+      }
+    ],
+    "9.1 Implement the GroupDraft and GroupList": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406295728
+      }
+    ],
+    "9.2 Extend the reattach flow": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406295828
+      }
+    ],
+    "9.3 Implement the MarkupEditFlow": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406295926
+      }
+    ],
+    "9.4 Implement the ConflictDialog": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406296017
+      }
+    ],
+    "9.5 Wire the new components into `initAnnotation` and the In_Page_Panel": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406296111
+      }
+    ],
+    "9.6 Write unit tests for grouping, reattach, editing and conflicts": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406296211
+      }
+    ],
+    "10. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406296302
+      }
+    ],
+    "11.1 Extend the Widget ApiClient": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406296392
+      }
+    ],
+    "11.2 Extend the Widget Bridge PanelHost": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406296492
+      }
+    ],
+    "11.3 Write unit tests for the Widget changes": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406296583
+      }
+    ],
+    "11.4 Add Dashboard indicators": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406296677
+      }
+    ],
+    "11.5 Extend the Review_Workspace": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406296776
+      }
+    ],
+    "11.6 Write component tests for the Dashboard and Review_Workspace": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406296885
+      }
+    ],
+    "12.1 Prepare the Demo_Site and the legacy Widget build": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406296984
+      }
+    ],
+    "12.2 Write acceptance tests for creating and editing Markup": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406297087
+      }
+    ],
+    "12.3 Write the compatibility acceptance test": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406297166
+      }
+    ],
+    "12.4 Write acceptance tests for fixed elements and broad anchors": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406297249
+      }
+    ],
+    "12.5 Write acceptance tests for conflicts, accessibility and cleanup": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406297352
+      }
+    ],
+    "13. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "f35b1493-472d-442c-9cc5-07c9ca677460",
+        "chatSessionId": "sess_85c67755-d1ef-49e1-99f3-b04e8a4f6761",
+        "timestamp": 1798406297443
+      }
+    ],
+    "1. Build the shared contracts": [
+      {
+        "executionId": "2d2a27d9-ccf4-42f2-b57e-d5e6aa5b1c3d",
+        "chatSessionId": "sess_f6f0324b-c0b8-4966-978d-498184fcd559",
+        "timestamp": 1798408577900
+      }
+    ]
+  }
+}

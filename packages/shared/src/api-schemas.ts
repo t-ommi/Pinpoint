@@ -2,8 +2,10 @@
 // (Req 31.1). Every object schema is strict, so unknown keys fail validation (Req 31.2).
 import { z } from "zod";
 import { type Anchor, parseAnchorValue } from "./anchor";
+import { AreaFieldSchema } from "./area";
 import { EmailSchema } from "./email";
 import { type Category, CategorySchema, RoleSchema, type Status, StatusSchema } from "./enums";
+import { GroupFieldSchema } from "./group";
 import { MAX_PAGE_URL_LENGTH, normalizeOrigin, originOf } from "./url";
 
 // ---------------------------------------------------------------------------------------------
@@ -116,7 +118,8 @@ export type UpdateProjectInput = z.infer<typeof UpdateProjectInput>;
 
 /**
  * `pageUrl` is the raw host page URL; the API normalizes it afterwards (Req 17.1). The output
- * never contains `authorId` or `author`.
+ * never contains `authorId` or `author`. `area` and `group` are optional, so a body without them
+ * parses exactly as before (annotation-tools Req 6.1, 6.2, 16.14).
  */
 export const CreateFeedbackInput = z
   .strictObject({
@@ -125,21 +128,45 @@ export const CreateFeedbackInput = z
     body: FeedbackBodySchema,
     category: CategorySchema,
     anchor: AnchorFieldSchema,
+    area: AreaFieldSchema.optional(),
+    group: GroupFieldSchema.optional(),
     ...ignoredAuthorKeys,
   })
   .transform(omitAuthor);
 export type CreateFeedbackInput = z.output<typeof CreateFeedbackInput>;
 
-/** `status`, `anchor`, or both (Req 20.1, 20.7, 28.5). */
+/**
+ * `status`, `anchor`, or both (Req 20.1, 20.7, 28.5). `area` and `group` (each may be `null`) are
+ * accepted only together with `anchor` and `expectedMarkupVersion` (annotation-tools Req 6.3,
+ * 20.5). A present key counts, so `area: null` without `anchor` is rejected too. Each failure
+ * names its field, so `fieldErrors` gives the usual `validation_failed` body (Req 6.4).
+ */
 export const PatchFeedbackInput = z
   .strictObject({
     status: StatusSchema.optional(),
     anchor: AnchorFieldSchema.optional(),
+    area: AreaFieldSchema.nullable().optional(),
+    group: GroupFieldSchema.nullable().optional(),
+    expectedMarkupVersion: z.number().int().min(1).optional(),
   })
   .superRefine((value, ctx) => {
-    if (value.status !== undefined || value.anchor !== undefined) return;
-    for (const key of ["status", "anchor"] as const) {
-      ctx.addIssue({ code: "custom", message: "Provide status or anchor", path: [key] });
+    if (value.status === undefined && value.anchor === undefined) {
+      for (const key of ["status", "anchor"] as const) {
+        ctx.addIssue({ code: "custom", message: "Provide status or anchor", path: [key] });
+      }
+    }
+    const markupKeys = (["area", "group"] as const).filter((key) => value[key] !== undefined);
+    if (value.anchor === undefined) {
+      for (const key of markupKeys) {
+        ctx.addIssue({ code: "custom", message: `Provide anchor with ${key}`, path: [key] });
+      }
+    }
+    if (markupKeys.length > 0 && value.expectedMarkupVersion === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Provide expectedMarkupVersion with ${markupKeys.join(" and ")}`,
+        path: ["expectedMarkupVersion"],
+      });
     }
   });
 export type PatchFeedbackInput = z.output<typeof PatchFeedbackInput>;
@@ -268,6 +295,19 @@ export type FeedbackDTO = {
   createdAt: string;
   resolvedAt: string | null;
   replyCount?: number;
+  // The fields below are optional so existing implementers of this type still compile. The API
+  // always sends all five; a client that gets none of them treats every Feedback as element
+  // Feedback (annotation-tools Req 11.4).
+  /** Area of the Primary_Item or `null`; parsed client-side with `parseAreaValue` (Req 6.5). */
+  area?: unknown | null;
+  /** Group_Items 2..n or `null`; parsed client-side with `parseGroupValue` (Req 16.13). */
+  group?: unknown | null;
+  /** Markup_Version, sent back as `expectedMarkupVersion` on a Markup `PATCH` (Req 20.2). */
+  markupVersion?: number;
+  /** ISO time of the last Markup_Edit, or `null` (Req 17.10, 17.11). */
+  markupEditedAt?: string | null;
+  /** `canEditMarkup` computed for the requesting principal (Req 17.1, 17.9). */
+  canEditMarkup?: boolean;
 };
 
 export type ReplyDTO = {
@@ -281,4 +321,12 @@ export type ReplyDTO = {
 
 export type ListResponse<T> = { items: T[]; nextCursor?: string };
 
-export type ErrorResponse = { error: { code: string; message: string; fields?: string[] } };
+export type ErrorResponse = {
+  error: {
+    code: string;
+    message: string;
+    fields?: string[];
+    /** The current Feedback, sent only with `markup_conflict` (annotation-tools Req 20.7). */
+    current?: FeedbackDTO;
+  };
+};

@@ -124,7 +124,7 @@ describe("Property 35: resolvedAt is set exactly when Resolved", () => {
         };
         const created = await createFeedback(
           repo,
-          { userId, projectId },
+          { userId, projectId, role: "Member" },
           {
             pageUrl: `${site}/pricing`,
             title: "Clipped",

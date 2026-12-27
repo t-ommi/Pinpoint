@@ -50,6 +50,7 @@ import { prismaRateLimiter } from "./rate-limit";
 import type { WriteRateLimiter } from "./rate-limit";
 import {
   ApiError,
+  MarkupConflict,
   NotFound,
   OriginNotAllowed,
   PayloadTooLarge,
@@ -94,6 +95,8 @@ export function toErrorResponse(err: unknown): Response {
   if (err instanceof ApiError) {
     const body: ErrorResponse = { error: { code: err.code, message: err.publicMessage } };
     if (err.fields !== undefined) body.error.fields = [...err.fields];
+    // Only `markup_conflict` carries the current Feedback (annotation-tools Req 20.7).
+    if (err instanceof MarkupConflict) body.error.current = err.current;
     return json(body, { status: err.status, headers: err.headers });
   }
   return json(INTERNAL_ERROR_BODY, { status: 500 });

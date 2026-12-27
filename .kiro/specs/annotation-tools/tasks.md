@@ -53,67 +53,67 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - **Property 23: New Bridge messages are isolated**
     - **Validates: Requirements 9.3, 16.16, 19.7**
 
-- [-] 2. Checkpoint - Ensure all tests pass
+- [x] 2. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
   - Then commit every change made since the previous checkpoint, including tasks.md, in one commit whose message names this checkpoint and the section it closes (for example `feat(annotation-tools): checkpoint 4 - storage and API`). Do not push.
 
-- [ ] 3. Add storage and API support
-  - [~] 3.1 Add the Prisma fields and migration
+- [x] 3. Add storage and API support
+  - [x] 3.1 Add the Prisma fields and migration
     - `prisma/schema.prisma`: `area Json?`, `groupItems Json?`, `markupVersion Int @default(1)`, `markupEditedAt DateTime?` on `Feedback`
     - New migration `prisma/migrations/<timestamp>_annotation_tools/migration.sql` with the four columns and the `area`, `groupItems` and `markupVersion` `CHECK` constraints from the design; the `anchor` column and its `CHECK` untouched
     - _Requirements: 5.6, 11.1, 16.13, 20.1_
 
-  - [~] 3.2 Write database tests for the migration
+  - [x] 3.2 Write database tests for the migration
     - Migrating a database seeded with mvp rows leaves every existing column unchanged, sets `markupVersion` to 1 and the new JSON and timestamp columns to null; `prisma migrate diff --exit-code` returns 0; the new `CHECK` constraints reject a non-object `area` and a `markupVersion` of 0
     - Confirm the SQL Prisma generates for `markupVersion: { increment: 1 }` (design research note)
     - _Requirements: 5.6, 11.1, 16.13, 20.1_
 
-  - [~] 3.3 Extend the repository and DTO mapping
+  - [x] 3.3 Extend the repository and DTO mapping
     - `apps/web/src/server/services/feedback.ts`: `feedbackSelect` and `FeedbackRow` gain the new fields; `toFeedbackDTO(row, viewer)` adds `area`, `group` (from `groupItems`), `markupVersion`, `markupEditedAt` and `canEditMarkup`
     - Pass the principal and Membership to every DTO builder in routes and `services/dashboard.ts`
     - Add `invalid_area`, `invalid_group` and `markup_conflict` to `API_ERROR_CODES` and the typed errors `InvalidAreaError`, `InvalidGroupError` and `MarkupConflict` (409 carrying `current`) in `errors.ts`
     - _Requirements: 6.5, 6.7, 17.10, 20.2, 20.7_
 
-  - [~] 3.4 Accept `area` and `group` on Feedback creation
+  - [x] 3.4 Accept `area` and `group` on Feedback creation
     - `CreateFeedbackBody` adds `area` and `group` as `z.unknown().optional()`; the service validates them after the Anchor and writes nothing on failure; requests without them build the mvp record
     - _Requirements: 6.1, 6.2, 6.4, 6.6, 16.5, 16.14_
 
-  - [~] 3.5 Implement Markup `PATCH` with the version check
+  - [x] 3.5 Implement Markup `PATCH` with the version check
     - `operationForPatch` maps bodies with `area` or `group` and no `status` to `feedback.reattach`
     - `patchFeedback`: 403 when the body has a non-null `area` or a `group` key and `canEditMarkup` is false; anchor-only bodies clear `area` and keep `groupItems`; any of `anchor`, `area` or `group` increases `markupVersion` in the same `UPDATE`; an `area` or `group` key sets `markupEditedAt`
     - `updateFeedback` adds `markupVersion = expectedMarkupVersion` to the `WHERE`; on zero rows with an expected version, re-read and throw `MarkupConflict` with the current DTO; Status-only and mvp bodies keep their existing behavior
     - _Requirements: 6.3, 10.2, 10.3, 10.5, 16.12, 17.6, 17.9, 17.10, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8_
 
-  - [~] 3.6 Write property test for unchanged mvp behavior
+  - [x] 3.6 Write property test for unchanged mvp behavior
     - **Property 18: Requests without new fields behave as before**
     - **Validates: Requirements 6.2, 6.7, 10.5, 11.5, 16.14**
 
-  - [~] 3.7 Write property test for the Markup `PATCH` permission matrix
+  - [x] 3.7 Write property test for the Markup `PATCH` permission matrix
     - **Property 19: Markup `PATCH` permission matrix**
     - **Validates: Requirements 6.5, 10.1, 16.12, 17.1, 17.9**
 
-  - [~] 3.8 Write property test for the Markup_Version counter
+  - [x] 3.8 Write property test for the Markup_Version counter
     - **Property 20: Markup_Version follows a counter model**
     - **Validates: Requirements 20.1, 20.3, 20.4**
 
-  - [~] 3.9 Write property test for stale versions
+  - [x] 3.9 Write property test for stale versions
     - **Property 21: Stale versions never write**
     - **Validates: Requirements 20.6, 20.7**
 
-  - [~] 3.10 Write property test for legacy readers
+  - [x] 3.10 Write property test for legacy readers
     - Run the new DTOs through the mvp Widget `asFeedback` check and the unchanged FeedbackStore code path
     - **Property 22: Legacy readers see valid element Feedback**
     - **Validates: Requirements 11.3, 15.11, 16.15, 17.13, 19.9**
 
-  - [~] 3.11 Write API route tests
+  - [x] 3.11 Write API route tests
     - Create with and without `area` and `group`; each invalid `area` and `group` reason; reattach with `area`; unchanged responses without the new fields; every row of the design's `PATCH` table; 409 body with `current`; 413 for an oversized Group
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.6, 14.3, 16.7, 20.5, 20.7_
 
-  - [~] 3.12 Write database concurrency tests
+  - [x] 3.12 Write database concurrency tests
     - Two Markup `PATCH`es with the same `expectedMarkupVersion` on separate connections: exactly one 200 and one 409, repeated 20 times; a Status change between two Markup `PATCH`es causes no conflict
     - _Requirements: 20.4, 20.6, 20.13_
 
-- [~] 4. Checkpoint - Ensure all tests pass
+- [-] 4. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
   - Then commit every change made since the previous checkpoint, including tasks.md, in one commit whose message names this checkpoint and the section it closes (for example `feat(annotation-tools): checkpoint 4 - storage and API`). Do not push.
 

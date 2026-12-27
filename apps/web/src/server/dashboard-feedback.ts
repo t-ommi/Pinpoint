@@ -1,6 +1,7 @@
 // Server-side data for the Dashboard feedback page and thread view (design "Dashboard and
 // Review_Workspace pages"; Req 19.1, 21.7, 24.4, 24.8). Every read happens per request. Callers
-// check Membership first with `getProjectContext`.
+// check Membership first with `getProjectContext` and pass the Session User and Role as the
+// DTO viewer, which decides `canEditMarkup` (annotation-tools Req 17.1).
 import type { FeedbackDTO, ListResponse, ReplyDTO } from "@pinpoint/shared";
 import { UuidSchema } from "@pinpoint/shared";
 import { notFound } from "next/navigation";
@@ -8,6 +9,7 @@ import type { FeedbackFilters } from "@/lib/feedback-query";
 import { appDb } from "./db-source";
 import { NotFound } from "./errors";
 import { getFeedbackDetail, listProjectFeedback, prismaFeedbackRepo } from "./services/feedback";
+import type { FeedbackViewer } from "./services/feedback";
 import { listReplies, prismaReplyRepo } from "./services/replies";
 
 /**
@@ -17,9 +19,10 @@ import { listReplies, prismaReplyRepo } from "./services/replies";
 export async function loadFeedbackList(
   projectId: string,
   filters: FeedbackFilters,
+  viewer: FeedbackViewer,
 ): Promise<ListResponse<FeedbackDTO>> {
   try {
-    return await listProjectFeedback(prismaFeedbackRepo, projectId, filters);
+    return await listProjectFeedback(prismaFeedbackRepo, projectId, filters, viewer);
   } catch (error) {
     if (error instanceof NotFound) return { items: [] };
     throw error;
@@ -54,10 +57,11 @@ export async function loadFilterOptions(projectId: string): Promise<FeedbackFilt
 export async function loadThread(
   projectId: string,
   feedbackId: string,
+  viewer: FeedbackViewer,
 ): Promise<{ feedback: FeedbackDTO; replies: ReplyDTO[] }> {
   if (!UuidSchema.safeParse(feedbackId).success) notFound();
   try {
-    const feedback = await getFeedbackDetail(prismaFeedbackRepo, projectId, feedbackId);
+    const feedback = await getFeedbackDetail(prismaFeedbackRepo, projectId, feedbackId, viewer);
     const replies = await listReplies(prismaReplyRepo, feedbackId);
     return { feedback, replies };
   } catch (error) {

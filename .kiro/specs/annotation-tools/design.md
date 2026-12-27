@@ -692,14 +692,14 @@ ALTER TABLE "Feedback"
     ADD COLUMN "markupEditedAt" TIMESTAMP(3);
 
 ALTER TABLE "Feedback" ADD CONSTRAINT "Feedback_area_version_check"
-    CHECK ("area" IS NULL OR (jsonb_typeof("area") = 'object' AND jsonb_typeof("area" -> 'version') = 'number'));
+    CHECK ("area" IS NULL OR (jsonb_typeof("area") = 'object' AND jsonb_typeof("area" -> 'version') IS NOT DISTINCT FROM 'number'));
 ALTER TABLE "Feedback" ADD CONSTRAINT "Feedback_groupItems_version_check"
-    CHECK ("groupItems" IS NULL OR (jsonb_typeof("groupItems") = 'object' AND jsonb_typeof("groupItems" -> 'version') = 'number'));
+    CHECK ("groupItems" IS NULL OR (jsonb_typeof("groupItems") = 'object' AND jsonb_typeof("groupItems" -> 'version') IS NOT DISTINCT FROM 'number'));
 ALTER TABLE "Feedback" ADD CONSTRAINT "Feedback_markupVersion_positive_check"
     CHECK ("markupVersion" >= 1);
 ```
 
-`ADD COLUMN ... NOT NULL DEFAULT 1` is a metadata-only change in PostgreSQL 11 and later, so existing rows get 1 without a table rewrite (Req 20.1). The `anchor` column and its `CHECK` are untouched (Req 5.6, 16.13). Nothing in the migration rewrites an existing row (Req 11.1).
+`IS NOT DISTINCT FROM` matters: for an object without `version`, `jsonb_typeof` returns NULL, and a `CHECK` that evaluates to NULL passes, so a plain `=` would accept `{}` (found by the task 3.2 database test). `ADD COLUMN ... NOT NULL DEFAULT 1` is a metadata-only change in PostgreSQL 11 and later, so existing rows get 1 without a table rewrite (Req 20.1). The `anchor` column and its `CHECK` are untouched (Req 5.6, 16.13). Nothing in the migration rewrites an existing row (Req 11.1).
 
 ### JSON examples
 

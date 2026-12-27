@@ -21,6 +21,8 @@ import type { FeedbackFilter, FeedbackRow } from "./services/feedback";
 const secret = "feedback-filters-property-secret";
 const projectId = "33333333-3333-4333-8333-333333333333";
 const otherProjectId = "44444444-4444-4444-8444-444444444444";
+/** The DTO viewer; the filters do not depend on it. */
+const viewerId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const site = "https://site.example.test";
 
 const validAnchor: Anchor = {
@@ -117,6 +119,10 @@ function toRow(s: Spec, pid: string): FeedbackRow {
     anchor: s.anchor,
     createdAt: new Date(BASE_TIME + s.minute * 60_000),
     resolvedAt: null,
+    area: null,
+    groupItems: null,
+    markupVersion: 1,
+    markupEditedAt: null,
     page: { projectId: pid, canonicalUrl: `${site}/${s.pageId}` },
     author: { name: "n" },
   };
@@ -134,6 +140,7 @@ async function collect(
       repo,
       projectId,
       cursor === undefined ? { ...filter } : { ...filter, cursor },
+      { userId: viewerId, role: "Owner" },
       { secret },
     );
     out.push(...page.items);

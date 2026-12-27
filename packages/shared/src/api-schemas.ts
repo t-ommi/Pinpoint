@@ -141,34 +141,50 @@ export type CreateFeedbackInput = z.output<typeof CreateFeedbackInput>;
  * 20.5). A present key counts, so `area: null` without `anchor` is rejected too. Each failure
  * names its field, so `fieldErrors` gives the usual `validation_failed` body (Req 6.4).
  */
-export const PatchFeedbackInput = z
-  .strictObject({
-    status: StatusSchema.optional(),
-    anchor: AnchorFieldSchema.optional(),
-    area: AreaFieldSchema.nullable().optional(),
-    group: GroupFieldSchema.nullable().optional(),
-    expectedMarkupVersion: z.number().int().min(1).optional(),
-  })
-  .superRefine((value, ctx) => {
-    if (value.status === undefined && value.anchor === undefined) {
-      for (const key of ["status", "anchor"] as const) {
-        ctx.addIssue({ code: "custom", message: "Provide status or anchor", path: [key] });
-      }
+export const PatchFeedbackFieldsSchema = z.strictObject({
+  status: StatusSchema.optional(),
+  anchor: AnchorFieldSchema.optional(),
+  area: AreaFieldSchema.nullable().optional(),
+  group: GroupFieldSchema.nullable().optional(),
+  expectedMarkupVersion: z.number().int().min(1).optional(),
+});
+
+/**
+ * The cross-field rules of `PatchFeedbackInput`. Exported so the API can apply the same rules to
+ * a body schema that leaves `area` and `group` unvalidated and reports them as `invalid_area` and
+ * `invalid_group` (annotation-tools design, "API errors added").
+ */
+export function refinePatchFeedback(
+  value: {
+    status?: unknown;
+    anchor?: unknown;
+    area?: unknown;
+    group?: unknown;
+    expectedMarkupVersion?: unknown;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.status === undefined && value.anchor === undefined) {
+    for (const key of ["status", "anchor"] as const) {
+      ctx.addIssue({ code: "custom", message: "Provide status or anchor", path: [key] });
     }
-    const markupKeys = (["area", "group"] as const).filter((key) => value[key] !== undefined);
-    if (value.anchor === undefined) {
-      for (const key of markupKeys) {
-        ctx.addIssue({ code: "custom", message: `Provide anchor with ${key}`, path: [key] });
-      }
+  }
+  const markupKeys = (["area", "group"] as const).filter((key) => value[key] !== undefined);
+  if (value.anchor === undefined) {
+    for (const key of markupKeys) {
+      ctx.addIssue({ code: "custom", message: `Provide anchor with ${key}`, path: [key] });
     }
-    if (markupKeys.length > 0 && value.expectedMarkupVersion === undefined) {
-      ctx.addIssue({
-        code: "custom",
-        message: `Provide expectedMarkupVersion with ${markupKeys.join(" and ")}`,
-        path: ["expectedMarkupVersion"],
-      });
-    }
-  });
+  }
+  if (markupKeys.length > 0 && value.expectedMarkupVersion === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      message: `Provide expectedMarkupVersion with ${markupKeys.join(" and ")}`,
+      path: ["expectedMarkupVersion"],
+    });
+  }
+}
+
+export const PatchFeedbackInput = PatchFeedbackFieldsSchema.superRefine(refinePatchFeedback);
 export type PatchFeedbackInput = z.output<typeof PatchFeedbackInput>;
 
 export const CreateReplyInput = z

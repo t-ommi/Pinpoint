@@ -57,6 +57,10 @@ function setup(seeds: Seed[]) {
       // Few distinct ticks force many ties in createdAt; `ms` adds sub-second variation.
       createdAt: new Date(base + s.tick * 1000 + s.ms),
       resolvedAt: null,
+      area: null,
+      groupItems: null,
+      markupVersion: 1,
+      markupEditedAt: null,
       page: { projectId: page.projectId, canonicalUrl: page.canonicalUrl },
       author: { name: "Rita" },
     };

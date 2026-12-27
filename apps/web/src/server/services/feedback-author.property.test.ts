@@ -88,7 +88,11 @@ describe("Property 10: Author always comes from the principal", () => {
           const repo = repoFor(who.userId, who.name);
           // The service type has no author keys; a caller passing them anyway must not win.
           const input = { ...other, ...author, ...base, anchor } as CreateFeedbackRequest;
-          const dto = await createFeedback(repo, { userId: who.userId, projectId }, input);
+          const dto = await createFeedback(
+            repo,
+            { userId: who.userId, projectId, role: "Reviewer" },
+            input,
+          );
 
           expect(repo.created).toHaveLength(1);
           expect(repo.created[0]?.authorId).toBe(who.userId);

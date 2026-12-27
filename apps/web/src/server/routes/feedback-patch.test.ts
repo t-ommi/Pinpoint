@@ -5,6 +5,7 @@ import { STATUSES } from "@pinpoint/shared";
 import type { Anchor } from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
 import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
+import { fromDbRole } from "../enum-map";
 import type { MembershipRow } from "../guard";
 import type { RouteDeps } from "../http";
 import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
@@ -64,7 +65,7 @@ async function setup(role: MembershipRow["role"] = "MEMBER", options: { archived
   };
   const feedback = await createFeedback(
     repo,
-    { userId, projectId },
+    { userId, projectId, role: fromDbRole(role) },
     {
       pageUrl: `${site}/pricing`,
       title: "Clipped",
@@ -167,7 +168,13 @@ describe("PATCH feedback: reattach", () => {
     const { repo, feedback, routes } = await setup("REVIEWER");
     const res = await patch(routes.PATCH, feedback.id, { anchor: newAnchor });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ...feedback, anchor: newAnchor });
+    // Every mvp field is unchanged; writing the Anchor increases the Markup_Version
+    // (annotation-tools Req 10.5, 20.3).
+    expect(await res.json()).toEqual({
+      ...feedback,
+      anchor: newAnchor,
+      markupVersion: (feedback.markupVersion ?? 1) + 1,
+    });
     expect(repo.updates).toEqual([
       { feedbackId: feedback.id, expectedStatus: null, update: { anchor: newAnchor } },
     ]);

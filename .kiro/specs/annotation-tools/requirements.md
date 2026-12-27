@@ -53,7 +53,7 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 1. WHILE Review_Mode is on, THE Annotation_Package SHALL show a tool switcher inside the Pinpoint_UI_Root with one control for each of the Element_Tool, the Area_Tool and the Arrow_Tool, and SHALL mark the active Selection_Tool.
 2. WHEN a reviewer turns Review_Mode on, THE Annotation_Package SHALL activate the Element_Tool.
 3. WHEN a reviewer selects a Selection_Tool through the switcher or its keyboard shortcut, THE Annotation_Package SHALL activate that tool without turning Review_Mode off and without registering additional document listeners beyond the single set required by `pinpoint-mvp` Requirement 11.
-4. WHEN the reviewer switches Selection_Tool while a Composer is open, THE Annotation_Package SHALL keep the Composer open with its entered title, body and Category.
+4. WHEN the reviewer switches Selection_Tool while a Composer is open, THE Annotation_Package SHALL keep the Composer open with its entered Feedback text and Category.
 5. THE tool switcher controls SHALL be reachable with Tab, operable with Enter or Space, expose the active state to assistive technology, and show a visible focus indicator that meets `pinpoint-mvp` Requirement 31 (accessibility).
 6. WHILE Review_Mode is in reattach mode, THE Annotation_Package SHALL offer the Element_Tool and, for Feedback that has an Area, the tools allowed by Requirement 10.
 7. WHILE Review_Mode is off, THE Annotation_Package SHALL leave host page pointer events, links, buttons and forms unaffected by the Area_Tool and the Arrow_Tool.
@@ -86,7 +86,7 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 2. WHEN the reviewer chooses Done with no Stroke painted, THE Annotation_Package SHALL show a message inside the Pinpoint_UI_Root asking the reviewer to paint an area, and SHALL open no Composer.
 3. WHILE the Composer is open for an Area, THE Annotation_Package SHALL keep the painted region visible on the Paint_Layer.
 4. WHEN the reviewer cancels the Composer, THE Annotation_Package SHALL return to the Area_Tool with the Strokes still present so the reviewer can adjust them.
-5. WHEN the reviewer submits the Composer, THE Annotation_Package SHALL send the title, body, Category, Reference_Anchor and Area through the `ApiClient` Host_Interface, and WHEN the API confirms, SHALL clear the Paint_Layer and render the Area_Highlight and Pin.
+5. WHEN the reviewer submits the Composer, THE Annotation_Package SHALL send the title and body produced from the Feedback text by `pinpoint-mvp` Requirement 16 criterion 11, the Category, the Reference_Anchor and the Area through the `ApiClient` Host_Interface, and WHEN the API confirms, SHALL clear the Paint_Layer and render the Area_Highlight and Pin.
 6. IF the Anchor_Generator cannot produce a Reference_Anchor for the painted region, THEN THE Annotation_Package SHALL show an error inside the Pinpoint_UI_Root, keep the Strokes and keep Review_Mode on.
 7. IF the painted region is smaller than 8 by 8 CSS pixels (assumed), THEN THE Annotation_Package SHALL treat the gesture as a click, SHALL NOT create an Area, and SHALL select the element under the pointer with the Element_Tool behavior.
 

@@ -819,7 +819,7 @@ DOM-dependent functions take injected `rectOf`, `elementsAt` and `computedPositi
 *For any* sequence of tool switches, Group toggles, Strokes and Arrows, with a Composer open or closed:
 
 - the draft's Strokes and Arrows are unchanged by switches;
-- the Composer's title, body and Category are unchanged;
+- the Composer's Feedback text and Category are unchanged;
 - the number of listeners on `document` and `window` equals the mvp listener set while Review_Mode is on and zero after it turns off.
 
 **Validates: Requirements 1.3, 1.4, 1.7, 1.8, 12.2**

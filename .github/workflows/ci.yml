@@ -68,6 +68,8 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/pinpoint_unused
       DIRECT_URL: postgresql://postgres:postgres@localhost:5432/pinpoint_unused
       APP_URL: http://localhost:3000
+      # The seed test runs prisma/seed.ts, which needs the Demo_Site URL as the Project Base_URL.
+      DEMO_URL: http://localhost:5173
       AUTH_SECRET: ci-database-tests-not-a-secret
     steps:
       - uses: actions/checkout@v7

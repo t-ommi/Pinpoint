@@ -520,7 +520,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - 31 writes within 60 seconds: the 31st gets 429 and writes nothing; an injected fault returns 500 and leaves no rows
     - _Requirements: 31.4, 31.8_
 
-- [~] 17. Checkpoint - Ensure all tests pass
+- [x] 17. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 18. Build the acceptance suite and deployment

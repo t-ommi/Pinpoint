@@ -162,7 +162,7 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 
 1. THE Dashboard SHALL show an "Area" indicator on Feedback that has an Area, in the feedback list and the thread view, with a text label and not color alone.
 2. WHEN a thread is open in the Review_Workspace, THE Review_Workspace SHALL cause the matching Area_Highlight to be emphasized in the iframe through the Bridge.
-3. THE Bridge messages SHALL carry any new data as optional fields, and THE Bridge receiver SHALL ignore unknown fields so an older Widget and a newer Pinpoint_App work together in both directions.
+3. THE Bridge SHALL keep every existing message type and payload unchanged and SHALL carry new data only in new message types. Each side SHALL announce support with a capabilities message after the handshake and SHALL send other new message types only after receiving the peer's capabilities message, so an older Widget and a newer Pinpoint_App work together in both directions.
 4. WHERE a Feedback filter exists for Category or Status, THE Dashboard SHALL keep those filters working unchanged for Area_Feedback.
 
 ### Requirement 10: Reattaching Area_Feedback
@@ -171,10 +171,11 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 
 #### Acceptance Criteria
 
-1. WHEN a reviewer reattaches Unlocated_Feedback that has an Area, THE Annotation_Package SHALL let the reviewer choose between selecting a single element and repainting the area.
+1. WHEN a reviewer reattaches Unlocated_Feedback that has an Area, THE Annotation_Package SHALL let the reviewer select a single element, and SHALL also offer repainting the area only to Users allowed to change Markup by Requirement 17 criterion 9.
 2. WHEN the reviewer repaints, THE Annotation_Package SHALL send the new Anchor, the new Area and the `expectedMarkupVersion` (Requirement 20) together in one `PATCH` request.
 3. WHEN the reviewer selects a single element, THE Annotation_Package SHALL send the new Anchor, a null Area and the `expectedMarkupVersion`, and the Feedback SHALL become element Feedback.
 4. IF the `PATCH` request fails, THEN THE Annotation_Package SHALL behave as `pinpoint-mvp` Requirement 28 for failed reattachments.
+5. WHEN the API receives a `PATCH` request that contains `anchor` and no `area` field, for example a reattachment from a Legacy_Widget, THE API SHALL replace the Anchor, set the stored Area to null, keep the stored Group_Items after the Primary_Item unchanged, and increase the Markup_Version as in Requirement 20 criterion 3.
 
 ### Requirement 11: Backward compatibility
 
@@ -259,11 +260,11 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 9. WHEN a reviewer activates any Pin of a Group, or hovers or focuses it, THE Annotation_Package SHALL open or emphasize the same thread and SHALL emphasize every Group_Item of that Group.
 10. THE Anchor_Resolver SHALL resolve each Group_Item independently. IF a Group_Item cannot be resolved, THEN THE Annotation_Package SHALL render the Pins and Area_Highlights of the others, mark the unresolved Group_Item as "Unlocated" in the thread, and keep showing the Feedback's data.
 11. THE Annotation_Package SHALL treat the Feedback as Unlocated_Feedback only when no Group_Item resolves.
-12. WHEN a reviewer reattaches an unresolved Group_Item, THE Annotation_Package SHALL replace only that Group_Item's Anchor and Area, using the reattach flow of Requirement 10 and `pinpoint-mvp` Requirement 28, and SHALL send the `expectedMarkupVersion` (Requirement 20).
+12. WHEN a reviewer reattaches an unresolved Group_Item, THE Annotation_Package SHALL replace only that Group_Item's Anchor and Area, using the reattach flow of Requirement 10 and `pinpoint-mvp` Requirement 28, and SHALL send the `expectedMarkupVersion` (Requirement 20). Because the request carries `group`, THE Annotation_Package SHALL offer this reattachment only to Users allowed to change Markup by Requirement 17 criterion 9.
 13. THE `packages/shared` package SHALL define the Group schema, parser and printer, with the same validation rules as Requirement 5 applied to each Group_Item, and the Pinpoint_App SHALL store the additional Group_Items in a new nullable column separate from `anchor` and `area`, through a Prisma migration that changes no existing row.
 14. THE API SHALL accept an optional `group` field on `POST /api/projects/:projectId/feedback`; WHEN the request omits `group`, THE API SHALL behave as before this spec; THE API SHALL require `anchor` to be the Primary_Item Anchor; AND THE API SHALL return `group` (or `null`) in Feedback responses under the same Permission_Guard rules as other Feedback fields.
 15. WHEN a Legacy_Widget loads Group_Feedback, THE Legacy_Widget SHALL render it as element Feedback at the Primary_Item and SHALL NOT fail to load other Feedback.
-16. THE Dashboard SHALL show a "Group" indicator with the number of Group_Items on Group_Feedback, with a text label and not color alone, and the Review_Workspace SHALL emphasize all Group_Items of an open thread through the Bridge using optional fields.
+16. THE Dashboard SHALL show a "Group" indicator with the number of Group_Items on Group_Feedback, with a text label and not color alone, and the Review_Workspace SHALL emphasize all Group_Items of an open thread through the Bridge as defined in Requirement 9 criterion 3.
 17. THE Acceptance_Suite SHALL include a scenario that groups three elements on the demo site, submits one Feedback item, reloads, and sees three Pins for one thread.
 ### Requirement 17: Editing Markup after submission
 **User Story:** As a reviewer, I want to fix the area, arrows or grouped items of feedback I already submitted, so that I do not have to delete the feedback and lose its thread.
@@ -276,7 +277,7 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 6. WHEN the reviewer saves a Markup_Edit, THE Annotation_Package SHALL recompute the Area and Reference_Anchor as in Requirements 3, 4, 18 and 19, and SHALL send the complete new `anchor`, `area` and `group` values and the `expectedMarkupVersion` (Requirement 20) in one `PATCH` request without opening the Composer.
 7. WHEN the reviewer cancels a Markup_Edit or presses Escape with no Composer open, THE Annotation_Package SHALL discard the draft, send no request, and render the stored Markup again.
 8. IF the `PATCH` request for a Markup_Edit fails, THEN THE Annotation_Package SHALL show an error inside the Pinpoint_UI_Root, keep the draft open so the reviewer can retry or cancel, and leave the rendered stored Markup unchanged.
-9. WHEN the API receives a `PATCH` request with `area` or `group` from a User who is neither the Feedback author nor an Owner or Member (assumed), THE API SHALL return HTTP 403 and change no Feedback field.
+9. WHEN the API receives a `PATCH` request with a non-null `area` or with a `group` field from a User who is neither the Feedback author nor an Owner or Member (assumed), THE API SHALL return HTTP 403 and change no Feedback field. This rule SHALL apply to Markup_Edits and reattachments alike, because the API cannot tell them apart. A `PATCH` request with `anchor`, `area: null` and no `group` field SHALL remain open to every Role, as in `pinpoint-mvp` Requirement 28.
 10. WHEN the API applies a Markup_Edit, THE API SHALL validate `anchor`, `area` and `group` as on creation, replace all three in one database transaction, set a new nullable `markupEditedAt` timestamp on the Feedback, and keep the title, body, Category, Status, author, Replies, creation timestamp and resolved timestamp unchanged.
 11. THE thread view in the Dashboard, the Review_Workspace and the In_Page_Panel SHALL show "Markup edited" with the `markupEditedAt` time on Feedback that has one.
 12. THE Annotation_Package SHALL NOT offer "Edit markup" for Unlocated_Feedback or for an unresolved Group_Item, which use the reattach flow of Requirement 10 and Requirement 16 criterion 12.
@@ -303,7 +304,7 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 4. WHEN the Annotation_Package renders Area_Feedback with Content_Anchors, THE Annotation_Package SHALL resolve the Content_Anchors in stored order and position the Area_Highlight and Pin relative to the first one that resolves.
 5. IF no Content_Anchor resolves, THEN THE Annotation_Package SHALL position the Area_Highlight and Pin relative to the Reference_Anchor element, show the Moved_Indicator on the Pin and in the thread, and keep showing the Feedback's other data.
 6. IF the Content_Anchors resolve to positions that disagree with each other by more than 32 CSS pixels (assumed) relative to the stored Markup, THEN THE Annotation_Package SHALL use the first resolved Content_Anchor and show the Moved_Indicator.
-7. THE Dashboard SHALL show the Moved_Indicator, with a text label and not color alone, on Feedback that the Review_Workspace reports as moved through the Bridge using optional fields.
+7. THE Dashboard SHALL show the Moved_Indicator, with a text label and not color alone, on Feedback that the Widget reports as moved through the Bridge as defined in Requirement 9 criterion 3.
 8. WHEN the reviewer reattaches (Requirement 10) or edits (Requirement 17) Feedback that shows the Moved_Indicator, THE Annotation_Package SHALL generate new Content_Anchors and SHALL remove the Moved_Indicator once the new Markup is saved.
 9. WHEN a Legacy_Widget loads Area_Feedback with Content_Anchors, THE Legacy_Widget SHALL render it as element Feedback using its Reference_Anchor, as in Requirement 11.
 10. THE API SHALL apply the request size limits of Requirement 6 criterion 6 to the Area including its Content_Anchors.

@@ -38,11 +38,11 @@ The design rests on four decisions:
 
 ### Requirement gaps found during design
 
-These are design interpretations. They should be confirmed or folded back into requirements.md.
+These are design interpretations. Gaps 1 to 3 are folded into requirements.md. The others are design defaults that can be confirmed or changed later.
 
-1. **Bridge strictness (Req 9.3, 16.16, 19.7).** The `pinpoint-mvp` Bridge schemas are strict, so an existing receiver discards a known message type that carries an extra field. Optional fields on existing messages would therefore break an old Widget talking to a new Pinpoint_App. The design carries new data in new message types only, and each side sends them only after the peer announces support with a capabilities message. Req 9.3 should say "new message types" instead of "optional fields".
-2. **Repaint reattach versus edit permission (Req 10.2, 17.9).** The server cannot tell a repaint reattach from a Markup_Edit, because both send `anchor` plus a non-null `area`. The design applies one rule: a `PATCH` with a non-null `area` or any `group` key needs the Feedback author or Role Owner or Member. A `PATCH` with `anchor` and `area: null` (reattach to one element, Req 10.3) stays open to every Role, as in `pinpoint-mvp` Req 28.5. The Widget offers "Repaint" in reattach mode only to Users who pass the rule. Reattaching one Group_Item (Req 16.12) sends `group`, so it follows the same rule.
-3. **Anchor-only `PATCH` on Area_Feedback.** A Legacy_Widget reattaches with `anchor` only. Keeping the old Area would draw it relative to a different element. The API sets `area` to null on any `PATCH` that has `anchor` and no `area` key, keeps `groupItems`, and increases `markupVersion` (Req 20.3).
+1. **Bridge strictness (Req 9.3, 16.16, 19.7).** The `pinpoint-mvp` Bridge schemas are strict, so an existing receiver discards a known message type that carries an extra field. Optional fields on existing messages would therefore break an old Widget talking to a new Pinpoint_App. The design carries new data in new message types only, and each side sends them only after the peer announces support with a capabilities message. Resolved: Req 9.3, 16.16 and 19.7 now say this.
+2. **Repaint reattach versus edit permission (Req 10.2, 17.9).** The server cannot tell a repaint reattach from a Markup_Edit, because both send `anchor` plus a non-null `area`. The design applies one rule: a `PATCH` with a non-null `area` or any `group` key needs the Feedback author or Role Owner or Member. A `PATCH` with `anchor` and `area: null` (reattach to one element, Req 10.3) stays open to every Role, as in `pinpoint-mvp` Req 28.5. The Widget offers "Repaint" in reattach mode only to Users who pass the rule. Reattaching one Group_Item (Req 16.12) sends `group`, so it follows the same rule. Resolved: Req 10.1, 16.12 and 17.9 now say this.
+3. **Anchor-only `PATCH` on Area_Feedback.** A Legacy_Widget reattaches with `anchor` only. Keeping the old Area would draw it relative to a different element. The API sets `area` to null on any `PATCH` that has `anchor` and no `area` key, keeps `groupItems`, and increases `markupVersion` (Req 20.3). Resolved: Req 10.5 now says this.
 4. **Simplification limits (Req 5.5).** Very detailed Markup can exceed 64 vertices per polygon or 8192 bytes at the 4 px tolerance. The design never stores a shape outside the tolerance. It shows "This area is too detailed. Undo some strokes or use the Group_Tool." and keeps the Strokes.
 5. **Tiny gestures (Req 3.7).** A Stroke whose centerline extent is under 8 by 8 CSS pixels is treated as a click only when it is the only Markup. With other Markup present it is kept as a dot.
 6. **Moved_Indicator in the Dashboard (Req 19.7).** Content_Anchor resolution happens in the host page, so the indicator is known only while the Review_Workspace has the page loaded. The design shows it in the Review_Workspace sidebar and thread view and does not store it. A stored flag would need a write on every page view.
@@ -858,13 +858,13 @@ DOM-dependent functions take injected `rectOf`, `elementsAt` and `computedPositi
 
 *For any* valid mvp `POST` or `PATCH` body (no `area`, `group` or `expectedMarkupVersion`), the new service produces the same stored mvp columns and the same response fields as the mvp service model, with `area` null. The one exception is that an `anchor` `PATCH` also clears `area` and increases `markupVersion`.
 
-**Validates: Requirements 6.2, 6.7, 11.5, 16.14**
+**Validates: Requirements 6.2, 6.7, 10.5, 11.5, 16.14**
 
 ### Property 19: Markup `PATCH` permission matrix
 
 *For any* Role, author flag and body shape from the `PATCH` table, the API returns 403 exactly when the body has a non-null `area` or a `group` key and `canEditMarkup(role, isAuthor)` is false. On 403 no field changes. The `canEditMarkup` DTO field equals the same function.
 
-**Validates: Requirements 17.1, 17.9, 6.5**
+**Validates: Requirements 6.5, 10.1, 16.12, 17.1, 17.9**
 
 ### Property 20: Markup_Version follows a counter model
 

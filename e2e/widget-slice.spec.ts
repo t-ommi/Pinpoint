@@ -23,9 +23,17 @@ async function rect(locator: Locator) {
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const isLocal = (url: string) => ["localhost", "127.0.0.1"].includes(new URL(url).hostname);
+
 test("Feedback on the hero CTA is saved and its Pin is inside the CTA after reload", async ({
   page,
 }) => {
+  // The dev token minter needs AUTH_SECRET, DATABASE_URL and the seeded Owner of the Demo_Site
+  // Project, which exist only locally. core-review-flow.spec.ts covers this flow on deployments.
+  test.skip(
+    !isLocal(e2eUrls.appUrl),
+    "Local only: mints a dev Review_Token with the database credentials.",
+  );
   const projectId = await demoProjectId(page);
   const token = await mintDevReviewToken(projectId);
 

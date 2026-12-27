@@ -101,6 +101,7 @@ async function createProject(ownerId: string) {
       body: "B",
       category: "BUG",
       anchor: ANCHOR,
+      pinNumber: 1,
     },
   });
   return { project, page, feedback };
@@ -180,6 +181,7 @@ describe("cleanup as the cleanup role", () => {
         body: "B",
         category: "BUG",
         anchor: ANCHOR,
+        pinNumber: 2,
       },
     });
 

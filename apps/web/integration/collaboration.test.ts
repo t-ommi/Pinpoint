@@ -314,17 +314,23 @@ describe("Feedback list mode on the database (Req 17.4, 21.1)", () => {
       category: categories[Math.floor(i / 3) % 3] as Row["category"],
       createdAt: new Date(base + Math.floor(i / 3) * 1000),
     }));
-    const insert = (r: Row) => ({
+    const insert = (r: Row, pinNumber: number) => ({
       ...r,
+      pinNumber,
       title: "Generated",
       body: "Generated body",
       anchor: ANCHOR,
       resolvedAt: r.status === "RESOLVED" ? r.createdAt : null,
     });
-    await prisma.feedback.createMany({ data: [...rows].reverse().map(insert) });
+    // Pin numbers only need to be unique per Page; the row index is unique overall.
+    await prisma.feedback.createMany({
+      data: rows.map((r, i) => insert(r, i + 1)).reverse(),
+    });
     // Feedback of another Project, at the same times, never appears.
     await prisma.feedback.createMany({
-      data: rows.slice(0, 20).map((r) => insert({ ...r, id: randomUUID(), pageId: otherPage.id })),
+      data: rows
+        .slice(0, 20)
+        .map((r, i) => insert({ ...r, id: randomUUID(), pageId: otherPage.id }, i + 1)),
     });
   });
 

@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
-export const tokenStorageKey = (projectId: string) => `pinpoint:token:${projectId}`;
+export { tokenStorageKey } from "./browser";
 
 export async function mintDevReviewToken(projectId: string, email?: string): Promise<string> {
   const args = ["--import", "tsx", "apps/web/scripts/dev-review-token.ts", "--project", projectId];

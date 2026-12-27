@@ -524,7 +524,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 18. Build the acceptance suite and deployment
-  - [~] 18.1 Set up Acceptance_Suite fixtures
+  - [x] 18.1 Set up Acceptance_Suite fixtures
     - Playwright fixtures for run-unique emails and names, API helpers for Users, Projects and Invites, Chromium-only project, base URLs from `E2E_APP_URL` and `E2E_DEMO_URL`
     - _Requirements: 34.14, 34.15_
 
@@ -544,7 +544,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Review_Workspace handshake, sidebar, Pin-to-thread, thread-to-element, toggle, navigation, presets and unlocated selection; embed fallback with a `frame-ancestors 'none'` page; keyboard traversal, focus ring, axe scan, no horizontal scroll from 360 to 1920 px; Highlighter leaves host rectangles and scroll size unchanged; style isolation both ways
     - _Requirements: 10.9, 11.3, 16.8, 18.10, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.8, 25.9, 27.1, 27.2, 29.4, 29.5, 29.7_
 
-  - [~] 18.6 Configure Vercel deployment
+  - [x] 18.6 Configure Vercel deployment
     - `apps/web/vercel.json` (or project settings file) with build command `pnpm prisma migrate deploy && pnpm --filter web build`, security headers (`frame-ancestors 'none'`, `frame-src`, `nosniff`); Demo_Site Vercel config as a separate project; Neon branch env for previews; all domains supplied through environment configuration
     - _Requirements: 2.3, 2.6, 33.9, 33.10, 34.11, 34.12_
 

@@ -2,19 +2,17 @@
 // Demo_Site, a click on the hero CTA opens the Composer, the Feedback is saved, and after a
 // reload its Pin is rendered inside the CTA rectangle.
 //
-// The widget renders into closed shadow roots, which Playwright cannot pierce. Only in this
-// test, an init script makes `attachShadow` create open roots; production code is unchanged.
+// The widget renders into closed shadow roots, which Playwright cannot pierce; `openShadowRoots`
+// makes them open in this test only. Production code is unchanged.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { e2eUrls } from "../playwright.config";
-import { mintDevReviewToken, tokenStorageKey } from "./support/review-token";
+import { demoSnippetProjectId, openShadowRoots, storeReviewToken } from "./support/browser";
+import { mintDevReviewToken } from "./support/review-token";
 
 const CTA = 'a[data-review-id="hero-cta"]';
 
 async function demoProjectId(page: Page): Promise<string> {
-  const html = await (await page.request.get(e2eUrls.demoUrl)).text();
-  const match = /data-project-id="([^"]+)"/.exec(html);
-  if (!match?.[1]) throw new Error("The Demo_Site page has no Widget_Snippet; check its env.");
-  return match[1];
+  return demoSnippetProjectId(await (await page.request.get(e2eUrls.demoUrl)).text());
 }
 
 async function rect(locator: Locator) {
@@ -31,16 +29,8 @@ test("Feedback on the hero CTA is saved and its Pin is inside the CTA after relo
   const projectId = await demoProjectId(page);
   const token = await mintDevReviewToken(projectId);
 
-  await page.addInitScript(
-    ({ key, value }) => {
-      const attach = Element.prototype.attachShadow;
-      Element.prototype.attachShadow = function (init: ShadowRootInit) {
-        return attach.call(this, { ...init, mode: "open" });
-      };
-      window.sessionStorage.setItem(key, value);
-    },
-    { key: tokenStorageKey(projectId), value: token },
-  );
+  await openShadowRoots(page);
+  await storeReviewToken(page, projectId, token);
 
   await page.goto(e2eUrls.demoUrl);
   const pageUrl = page.url();

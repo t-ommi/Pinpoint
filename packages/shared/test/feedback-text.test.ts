@@ -1,7 +1,7 @@
 // Feature: pinpoint-mvp, Property 49: Splitting Feedback text keeps every character and fits the title limit
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { ELLIPSIS, LIMITS, splitFeedbackText } from "../src/index";
+import { ELLIPSIS, LIMITS, joinFeedbackText, splitFeedbackText } from "../src/index";
 
 const MAX = LIMITS.feedbackTitle.max;
 const length = (s: string) => Array.from(s).length;
@@ -81,5 +81,45 @@ describe("splitFeedbackText", () => {
         expect(stored).toBe(normalized.replace(/\s+/g, ""));
       }),
     );
+  });
+});
+
+describe("joinFeedbackText", () => {
+  const roundTrip = (text: string) => {
+    const { title, body } = splitFeedbackText(text);
+    expect(splitFeedbackText(joinFeedbackText(title, body))).toEqual({ title, body });
+  };
+
+  it("gives the title alone when the body is empty", () => {
+    expect(joinFeedbackText("Logo is blurry", "")).toBe("Logo is blurry");
+  });
+
+  it("puts a blank line between the title and the body", () => {
+    expect(joinFeedbackText("Logo is blurry", "Fine on my laptop.\nFuzzy on the iMac.")).toBe(
+      "Logo is blurry\n\nFine on my laptop.\nFuzzy on the iMac.",
+    );
+  });
+
+  it("gives the body alone when the title was cut from its first line", () => {
+    const line = `${"word ".repeat(30)}end`;
+    const { title, body } = splitFeedbackText(`${line}\nTested on Safari.`);
+    expect(joinFeedbackText(title, body)).toBe(`${line}\nTested on Safari.`);
+    const single = splitFeedbackText(line);
+    expect(joinFeedbackText(single.title, single.body)).toBe(line);
+  });
+
+  it("keeps a title that ends in an ellipsis but was not cut", () => {
+    expect(joinFeedbackText(`Wait${ELLIPSIS}`, "Then it loads.")).toBe(
+      `Wait${ELLIPSIS}\n\nThen it loads.`,
+    );
+  });
+
+  it("round-trips through splitFeedbackText", () => {
+    roundTrip("Logo is blurry");
+    roundTrip("Logo is blurry\nFine on my laptop.\n\nFuzzy on the iMac.");
+    roundTrip(`${"word ".repeat(30)}end\nTested on Safari.`);
+    roundTrip("x".repeat(200));
+    roundTrip("??".repeat(MAX + 5));
+    roundTrip(" \n\t ");
   });
 });

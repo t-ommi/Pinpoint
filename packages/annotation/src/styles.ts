@@ -159,6 +159,9 @@ ${PIN_STATUS_RULES}
   display: flex;
   flex-direction: column;
   gap: 8px;
+  font-family: var(--pp-font-family-sans);
+  font-size: var(--pp-font-size-sm);
+  line-height: 1.4;
   background: var(--pp-color-surface);
   color: var(--pp-color-text);
   border: ${BORDER} var(--pp-color-border);
@@ -215,6 +218,7 @@ ${PIN_STATUS_RULES}
   border-radius: var(--pp-radius-sm);
   background: var(--pp-color-inverse);
   color: var(--pp-color-inverse-fg);
+  font-family: var(--pp-font-family-sans);
   font-size: var(--pp-font-size-sm);
 }
 .${NOTICE_CLASS}[data-tone="error"] { background: var(--pp-color-danger); color: var(--pp-color-danger-fg); }
@@ -230,6 +234,7 @@ ${PIN_STATUS_RULES}
   background: var(--pp-color-surface);
   color: var(--pp-color-text);
   border: ${BORDER} var(--pp-color-border);
+  font-family: var(--pp-font-family-sans);
   font-size: var(--pp-font-size-sm);
   overflow-wrap: anywhere;
 }

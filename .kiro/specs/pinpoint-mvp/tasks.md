@@ -552,7 +552,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Steps to create a Project, copy and install the Widget_Snippet, add the website origin to Allowed_Origins, and start a review in the Review_Workspace; local development and test commands
     - _Requirements: 34.16_
 
-- [~] 19. Final checkpoint - Ensure all tests pass
+- [x] 19. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

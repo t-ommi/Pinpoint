@@ -491,7 +491,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
 - [x] 15. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 16. Harden validation, rate limits and safe rendering
+- [x] 16. Harden validation, rate limits and safe rendering
   - [x] 16.1 Implement write rate limiting
     - `rate-limit.ts` with pure `decideRateLimit` and `checkWriteRateLimit` (advisory lock, rolling 60-second window, insert hit, prune old hits) inside the write transaction; wired into `defineRoute` for `POST`/`PATCH` Feedback, `POST` Replies, `POST`/`DELETE` Invites and `POST` review-token; 429 with `Retry-After`
     - _Requirements: 31.4, 31.5_
@@ -508,15 +508,15 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Confirm every route validates path, query and body with Shared_Package schemas before any database read; streamed-body byte count for the 413 cap; `toErrorResponse` with request ID header, generic 500, and server logs without request bodies
     - _Requirements: 31.1, 31.2, 31.3, 31.7, 31.8_
 
-  - [~] 16.5 Write property test for safe rendering
+  - [x] 16.5 Write property test for safe rendering
     - **Property 47: User strings render as literal text**
     - **Validates: Requirements 19.8, 31.6**
 
-  - [~] 16.6 Write property test for error response leakage
+  - [x] 16.6 Write property test for error response leakage
     - **Property 48: Error responses never leak internals**
     - **Validates: Requirements 31.7, 31.8**
 
-  - [~] 16.7 Write database integration tests for abuse limits
+  - [x] 16.7 Write database integration tests for abuse limits
     - 31 writes within 60 seconds: the 31st gets 429 and writes nothing; an injected fault returns 500 and leaves no rows
     - _Requirements: 31.4, 31.8_
 

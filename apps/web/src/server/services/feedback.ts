@@ -175,7 +175,8 @@ export function isUniqueViolation(err: unknown): boolean {
  * Creates Feedback with Status Open for the principal (Req 6.9, 17.1). Checks run in this order
  * and each failure writes nothing: invalid page URL (Req 7.10), page origin not allowed
  * (Req 7.9), invalid Anchor (Req 14.7, 14.8). The Page upsert and the Feedback insert share one
- * transaction; when two requests create the same Page at once, the transaction is retried once.
+ * transaction. The Prisma `upsertPage` never raises P2002 for a concurrent first write of the
+ * same Page; the one retry on P2002 remains for repositories that do.
  */
 export async function createFeedback(
   repo: FeedbackRepo,
@@ -455,13 +456,17 @@ const feedbackSelect = {
 
 function prismaWriter(tx: Prisma.TransactionClient): FeedbackWriter {
   return {
-    upsertPage: (projectId, canonicalUrl) =>
-      tx.page.upsert({
+    // `INSERT ... ON CONFLICT DO NOTHING`, then a read. A concurrent first write of the same Page
+    // waits for the other transaction and then skips the insert, so no P2002 aborts the
+    // surrounding transaction (the rate-limit transaction a retry could not recover from).
+    // `page.upsert` here ran as SELECT then INSERT and raised P2002 under that race.
+    upsertPage: async (projectId, canonicalUrl) => {
+      await tx.page.createMany({ data: [{ projectId, canonicalUrl }], skipDuplicates: true });
+      return tx.page.findUniqueOrThrow({
         where: { projectId_canonicalUrl: { projectId, canonicalUrl } },
-        create: { projectId, canonicalUrl },
-        update: {},
         select: { id: true },
-      }),
+      });
+    },
     createFeedback: (record) =>
       tx.feedback.create({
         data: { ...record, anchor: record.anchor as Prisma.InputJsonObject },

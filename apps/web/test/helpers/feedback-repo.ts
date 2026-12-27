@@ -1,7 +1,7 @@
 // In-memory `FeedbackRepo` for service and route tests. Transactions apply all their writes or
 // none, and every call is recorded so tests can assert what reached the repository.
 import { randomUUID } from "node:crypto";
-import { fromDbCategory, fromDbStatus } from "@/server/enum-map";
+import { fromDbCategory, fromDbPriority, fromDbStatus } from "@/server/enum-map";
 import type { DbStatus } from "@/server/enum-map";
 import { selectFeedbackPage } from "@/server/services/feedback";
 import type {
@@ -39,7 +39,13 @@ export type MemoryFeedbackRepo = FeedbackRepo & {
   replyCounts: Record<string, number>;
   /** Every `updateFeedback` call, including ones that matched no row. */
   updates: { feedbackId: string; expectedStatus: DbStatus | null; update: FeedbackUpdate }[];
+  /** Every `softDeleteFeedback` call, including ones that matched no row. */
+  deletions: { feedbackId: string; deletedById: string; at: Date }[];
 };
+
+/** True for a Deleted_Item; rows without `deletedAt` are visible. */
+const isDeleted = (row: FeedbackRow): boolean =>
+  row.deletedAt !== undefined && row.deletedAt !== null;
 
 export function memoryFeedbackRepo(
   projects: MemoryProject[],
@@ -57,6 +63,7 @@ export function memoryFeedbackRepo(
     contentUpdates: [],
     replyCounts: {},
     updates: [],
+    deletions: [],
 
     async readProjectOrigins(projectId) {
       const project = projects.find((p) => p.id === projectId);
@@ -141,7 +148,8 @@ export function memoryFeedbackRepo(
             (f) =>
               f.id === feedbackId &&
               f.page.projectId === projectId &&
-              f.contentVersion === expectedVersion,
+              f.contentVersion === expectedVersion &&
+              !isDeleted(f),
           );
           const row = feedback[index];
           if (row === undefined) return null;
@@ -160,7 +168,10 @@ export function memoryFeedbackRepo(
 
     async listPageFeedback(projectId, canonicalUrl, limit) {
       return repo.feedback
-        .filter((f) => f.page.projectId === projectId && f.page.canonicalUrl === canonicalUrl)
+        .filter(
+          (f) =>
+            f.page.projectId === projectId && f.page.canonicalUrl === canonicalUrl && !isDeleted(f),
+        )
         .sort(
           (a, b) =>
             a.createdAt.getTime() - b.createdAt.getTime() ||
@@ -184,13 +195,38 @@ export function memoryFeedbackRepo(
           authorId: row.authorId,
           status: fromDbStatus(row.status),
           category: fromDbCategory(row.category),
+          priority: fromDbPriority(row.priority),
+          deletedAt: row.deletedAt ?? null,
         }));
+      // `selectFeedbackPage` drops Deleted_Items through `matchesFeedbackFilter`.
       return selectFeedbackPage(views, filter, after, limit).map((v) => v.row);
     },
 
-    async findFeedback(projectId, feedbackId) {
-      const row = repo.feedback.find((f) => f.id === feedbackId && f.page.projectId === projectId);
-      return row ? { ...row, replyCount: repo.replyCounts[row.id] ?? 0 } : null;
+    async findFeedback(projectId, feedbackId, options) {
+      const row = repo.feedback.find(
+        (f) =>
+          f.id === feedbackId &&
+          f.page.projectId === projectId &&
+          (options?.includeDeleted === true || !isDeleted(f)),
+      );
+      if (!row) return null;
+      const deletedBy =
+        row.deletedById !== undefined && row.deletedById !== null
+          ? { name: users[row.deletedById] ?? "Unknown" }
+          : null;
+      // `replyCounts` holds the Visible_Reply count the database query would return.
+      return { ...row, replyCount: repo.replyCounts[row.id] ?? 0, deletedBy };
+    },
+
+    async softDeleteFeedback(projectId, feedbackId, deletedById, at) {
+      repo.deletions.push({ feedbackId, deletedById, at });
+      const index = repo.feedback.findIndex(
+        (f) => f.id === feedbackId && f.page.projectId === projectId && !isDeleted(f),
+      );
+      const row = repo.feedback[index];
+      if (row === undefined) return false;
+      repo.feedback[index] = { ...row, deletedAt: at, deletedById };
+      return true;
     },
 
     async updateFeedback(projectId, feedbackId, expectedStatus, update) {
@@ -199,6 +235,7 @@ export function memoryFeedbackRepo(
         (f) =>
           f.id === feedbackId &&
           f.page.projectId === projectId &&
+          !isDeleted(f) &&
           (expectedStatus === null || f.status === expectedStatus),
       );
       const row = repo.feedback[index];

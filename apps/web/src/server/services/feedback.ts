@@ -21,6 +21,7 @@ import type {
   FeedbackDTO,
   ListResponse,
   Operation,
+  Priority,
   Role,
   SelectablePriority,
   Status,
@@ -87,6 +88,13 @@ export type FeedbackRow = {
   editedAt: Date | null;
   createdAt: Date;
   resolvedAt: Date | null;
+  /**
+   * Deleted timestamp; null or absent for a Visible_Feedback (Req 13.3). Optional so rows built
+   * without it, as in older tests, count as visible.
+   */
+  deletedAt?: Date | null;
+  /** The deleting User; set exactly when `deletedAt` is (Req 13.3). */
+  deletedById?: string | null;
   page: { projectId: string; canonicalUrl: string };
   author: { name: string };
 };
@@ -161,12 +169,15 @@ export interface FeedbackRepo {
   ): Promise<{ baseUrl: string; allowedOrigins: string[] } | null>;
   /** Runs `fn` in one transaction; a thrown error rolls every write back. */
   transaction<T>(fn: (tx: FeedbackWriter) => Promise<T>): Promise<T>;
-  /** Feedback of the Page with this Canonical_URL, `(createdAt, id)` ascending, at most `limit`. */
+  /**
+   * Visible_Feedback of the Page with this Canonical_URL, `(createdAt, id)` ascending, at most
+   * `limit`. Deleted_Items are excluded (Req 13.6).
+   */
   listPageFeedback(projectId: string, canonicalUrl: string, limit: number): Promise<FeedbackRow[]>;
   /** True when the Page exists and belongs to `projectId`. */
   pageInProject(projectId: string, pageId: string): Promise<boolean>;
   /**
-   * Feedback across the Project's Pages matching every supplied `filter` value, ordered
+   * Visible_Feedback across the Project's Pages matching every supplied `filter` value, ordered
    * `(createdAt desc, id desc)`, strictly after `after` when given, at most `limit`.
    */
   listFeedback(
@@ -175,12 +186,21 @@ export interface FeedbackRepo {
     after: CursorPosition | null,
     limit: number,
   ): Promise<FeedbackRow[]>;
-  /** The Feedback with its Reply count, or null when it is missing or in another Project. */
-  findFeedback(projectId: string, feedbackId: string): Promise<FeedbackDetailRow | null>;
+  /**
+   * The Feedback with its Visible_Reply count, or null when it is missing, in another Project or
+   * a Deleted_Item. With `includeDeleted` a Deleted_Item is returned too, with its deleted
+   * timestamp and deleting User name (the Owner read of Req 15.6).
+   */
+  findFeedback(
+    projectId: string,
+    feedbackId: string,
+    options?: FindFeedbackOptions,
+  ): Promise<FeedbackDetailRow | null>;
   /**
    * Writes `update` in one statement and returns the updated Feedback. When `expectedStatus` is
    * not null the write applies only while the stored Status still equals it. Returns null when
-   * no row matched: missing, in another Project, or (with `expectedStatus`) changed concurrently.
+   * no row matched: missing, deleted, in another Project, or (with `expectedStatus`) changed
+   * concurrently.
    */
   updateFeedback(
     projectId: string,
@@ -188,7 +208,24 @@ export interface FeedbackRepo {
     expectedStatus: DbStatus | null,
     update: FeedbackUpdate,
   ): Promise<FeedbackRow | null>;
+  /**
+   * `UPDATE ... SET deletedAt = at, deletedById WHERE id = ? AND deletedAt IS NULL` on a
+   * Feedback of `projectId`. Returns false when no row matched: missing, in another Project or
+   * already deleted (Req 13.3, 13.5).
+   */
+  softDeleteFeedback(
+    projectId: string,
+    feedbackId: string,
+    deletedById: string,
+    at: Date,
+  ): Promise<boolean>;
 }
+
+/** Options of `FeedbackRepo.findFeedback`. */
+export type FindFeedbackOptions = {
+  /** Also return a Deleted_Item; only for the Owner read of Req 15.6. */
+  includeDeleted?: boolean;
+};
 
 /** Fields a `PATCH feedback` writes. Status and resolved timestamp are always written together. */
 export type FeedbackUpdate = {
@@ -198,8 +235,14 @@ export type FeedbackUpdate = {
   anchor?: Anchor;
 };
 
-/** A stored Feedback with the number of its Replies. */
-export type FeedbackDetailRow = FeedbackRow & { replyCount: number };
+/**
+ * A stored Feedback with the number of its Visible_Replies. `deletedBy` is the deleting User of
+ * a Deleted_Item, read only with `includeDeleted`.
+ */
+export type FeedbackDetailRow = FeedbackRow & {
+  replyCount: number;
+  deletedBy?: { name: string } | null;
+};
 
 /** The authorized caller: the principal's User ID and the path Project. */
 export type FeedbackActor = { userId: string; projectId: string };
@@ -342,6 +385,8 @@ export type FeedbackFilter = {
   category?: Category;
   authorId?: string;
   pageId?: string;
+  /** Any Priority, including None (Req 7.1). */
+  priority?: Priority;
 };
 
 /** The Feedback fields the filters read. `FeedbackDTO` satisfies it. */
@@ -350,19 +395,25 @@ export type FilterableFeedback = {
   category: Category;
   authorId: string;
   pageId: string;
+  priority: Priority;
+  /** Non-null for a Deleted_Item, which never matches (Req 13.6). */
+  deletedAt?: Date | string | null;
 };
 
 /**
- * The filter predicate: true when `item` equals every supplied filter value. The Anchor is never
- * read, so Unlocated_Feedback matches like any other Feedback (Req 28.2). The Prisma query in
- * `feedbackFilterWhere` expresses the same conditions.
+ * The filter predicate: true when `item` is a Visible_Feedback (Req 13.6) and equals every
+ * supplied filter value (Req 7.1). The Anchor is never read, so Unlocated_Feedback matches like
+ * any other Feedback (Req 28.2). The Prisma query in `feedbackFilterWhere` expresses the same
+ * conditions.
  */
 export function matchesFeedbackFilter(item: FilterableFeedback, filter: FeedbackFilter): boolean {
   return (
+    (item.deletedAt === undefined || item.deletedAt === null) &&
     (filter.status === undefined || item.status === filter.status) &&
     (filter.category === undefined || item.category === filter.category) &&
     (filter.authorId === undefined || item.authorId === filter.authorId) &&
-    (filter.pageId === undefined || item.pageId === filter.pageId)
+    (filter.pageId === undefined || item.pageId === filter.pageId) &&
+    (filter.priority === undefined || item.priority === filter.priority)
   );
 }
 
@@ -424,6 +475,7 @@ export async function listProjectFeedback(
   if (request.category !== undefined) filter.category = request.category;
   if (request.authorId !== undefined) filter.authorId = request.authorId;
   if (request.pageId !== undefined) filter.pageId = request.pageId;
+  if (request.priority !== undefined) filter.priority = request.priority;
 
   // One extra row tells whether another page exists.
   const rows = await repo.listFeedback(projectId, filter, after, FEEDBACK_PAGE_SIZE + 1);
@@ -437,15 +489,57 @@ export async function listProjectFeedback(
   };
 }
 
-/** The Feedback with author name and Reply count, or the Not_Found_Response (Req 17.5). */
+/**
+ * The Feedback with author name and Visible_Reply count, or the Not_Found_Response (Req 17.5).
+ * A Deleted_Item is the Not_Found_Response (Req 13.6) unless `includeDeleted` is set, which the
+ * route passes only for an Owner; the DTO then carries `deletedAt` and `deletedByName`
+ * (Req 15.6).
+ */
 export async function getFeedbackDetail(
   repo: FeedbackRepo,
   projectId: string,
   feedbackId: string,
+  options: FindFeedbackOptions = {},
 ): Promise<FeedbackDTO> {
-  const row = await repo.findFeedback(projectId, feedbackId);
+  const row = await repo.findFeedback(
+    projectId,
+    feedbackId,
+    options.includeDeleted === true ? { includeDeleted: true } : undefined,
+  );
   if (row === null) throw new NotFound();
-  return { ...toFeedbackDTO(row), replyCount: row.replyCount };
+  const dto: FeedbackDTO = { ...toFeedbackDTO(row), replyCount: row.replyCount };
+  if (row.deletedAt !== undefined && row.deletedAt !== null) {
+    dto.deletedAt = row.deletedAt.toISOString();
+    dto.deletedByName = row.deletedBy?.name ?? "Unknown";
+  }
+  return dto;
+}
+
+/** The caller of `deleteFeedback`: User ID and whether the path Project is archived. */
+export type DeleteFeedbackActor = { userId: string; archived: boolean };
+
+/**
+ * Soft-deletes a Visible_Feedback (Req 13.3): sets its deleted timestamp to `now` and records
+ * the caller as the deleting User, keeping the Feedback, its Replies and every Revision stored.
+ * The route guard has already checked that the caller is the Item_Author or an Owner (Req 13.4).
+ * Checks, in the guard order: a missing, foreign or already deleted Feedback is the
+ * Not_Found_Response (Req 13.5); an archived Project is 409 `project_archived` (Req 13.11).
+ * The write is `UPDATE ... WHERE deletedAt IS NULL`, so of two concurrent deletions one
+ * succeeds and the other gets the Not_Found_Response.
+ */
+export async function deleteFeedback(
+  repo: FeedbackRepo,
+  projectId: string,
+  feedbackId: string,
+  actor: DeleteFeedbackActor,
+  now: Date,
+): Promise<void> {
+  if (actor.archived) {
+    if ((await repo.findFeedback(projectId, feedbackId)) === null) throw new NotFound();
+    throw new ProjectArchived();
+  }
+  const deleted = await repo.softDeleteFeedback(projectId, feedbackId, actor.userId, now);
+  if (!deleted) throw new NotFound();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -703,6 +797,8 @@ const feedbackSelect = {
   editedAt: true,
   createdAt: true,
   resolvedAt: true,
+  deletedAt: true,
+  deletedById: true,
   page: { select: { projectId: true, canonicalUrl: true } },
   author: { select: { name: true } },
 } as const satisfies Prisma.FeedbackSelect;
@@ -784,7 +880,7 @@ export function createPrismaFeedbackRepo(db: DbSource): FeedbackRepo {
     async listPageFeedback(projectId, canonicalUrl, limit) {
       const prisma = await db();
       return prisma.feedback.findMany({
-        where: { page: { projectId, canonicalUrl } },
+        where: { page: { projectId, canonicalUrl }, deletedAt: null },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         take: limit,
         select: feedbackSelect,
@@ -807,19 +903,38 @@ export function createPrismaFeedbackRepo(db: DbSource): FeedbackRepo {
         select: feedbackSelect,
       });
     },
-    async findFeedback(projectId, feedbackId) {
+    async findFeedback(projectId, feedbackId, options) {
       const prisma = await db();
+      const where: Prisma.FeedbackWhereInput = { id: feedbackId, page: { projectId } };
+      if (options?.includeDeleted !== true) where.deletedAt = null;
       const row = await prisma.feedback.findFirst({
-        where: { id: feedbackId, page: { projectId } },
-        select: { ...feedbackSelect, _count: { select: { replies: true } } },
+        where,
+        select: {
+          ...feedbackSelect,
+          deletedBy: { select: { name: true } },
+          // Only Visible_Replies count (Req 14.6).
+          _count: { select: { replies: { where: { deletedAt: null } } } },
+        },
       });
       if (row === null) return null;
       const { _count, ...rest } = row;
       return { ...rest, replyCount: _count.replies };
     },
+    async softDeleteFeedback(projectId, feedbackId, deletedById, at) {
+      const prisma = await db();
+      const { count } = await prisma.feedback.updateMany({
+        where: { id: feedbackId, page: { projectId }, deletedAt: null },
+        data: { deletedAt: at, deletedById },
+      });
+      return count === 1;
+    },
     async updateFeedback(projectId, feedbackId, expectedStatus, update) {
       const prisma = await db();
-      const where: Prisma.FeedbackWhereInput = { id: feedbackId, page: { projectId } };
+      const where: Prisma.FeedbackWhereInput = {
+        id: feedbackId,
+        page: { projectId },
+        deletedAt: null,
+      };
       if (expectedStatus !== null) where.status = expectedStatus;
       const data: Prisma.FeedbackUpdateManyMutationInput = {};
       if (update.status !== undefined) {
@@ -843,11 +958,13 @@ export function feedbackFilterWhere(
   filter: FeedbackFilter,
   after: CursorPosition | null,
 ): Prisma.FeedbackWhereInput {
-  const where: Prisma.FeedbackWhereInput = { page: { projectId } };
+  // Deleted_Items are never listed (Req 13.6).
+  const where: Prisma.FeedbackWhereInput = { page: { projectId }, deletedAt: null };
   if (filter.status !== undefined) where.status = toDbStatus(filter.status);
   if (filter.category !== undefined) where.category = toDbCategory(filter.category);
   if (filter.authorId !== undefined) where.authorId = filter.authorId;
   if (filter.pageId !== undefined) where.pageId = filter.pageId;
+  if (filter.priority !== undefined) where.priority = toDbPriority(filter.priority);
   if (after !== null) {
     where.OR = [
       { createdAt: { lt: after.createdAt } },

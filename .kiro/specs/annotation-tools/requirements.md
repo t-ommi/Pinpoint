@@ -38,6 +38,8 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 - **Fixed_Container**: The nearest ancestor of an element, or the element itself, whose computed `position` is `fixed` or `sticky`. An element with no such ancestor is in the page flow.
 - **Broad_Anchor**: A Reference_Anchor element that is `html`, `body` or `main`, or whose bounding box covers more than 50% (assumed) of the document's scrollable area.
 - **Content_Anchor**: An Anchor v1, stored in the Area, of an element that the painted region or an Arrow overlaps, together with the position of the Markup relative to that element. Used only when the Reference_Anchor element is a Broad_Anchor.
+- **Markup_Version**: An integer on each Feedback item, starting at 1, that the API increases by one whenever the Feedback `anchor`, `area` or `group` changes.
+- **Markup_Conflict**: A `PATCH` request whose `expectedMarkupVersion` differs from the stored Markup_Version.
 - **Moved_Indicator**: The "May have moved" label that the Annotation_Package and the Dashboard show on Area_Feedback whose Content_Anchors do not resolve.
 
 ## Requirements
@@ -120,7 +122,7 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 
 1. THE API SHALL accept an optional `area` field on `POST /api/projects/:projectId/feedback`, validated by the Area_Parser, and SHALL continue to require a valid Anchor v1 in `anchor`.
 2. WHEN a request omits `area`, THE API SHALL behave exactly as before this spec and store no Area.
-3. THE API SHALL keep the Anchor v1 schema, the `anchor` field validation and the `PATCH` behavior for requests without `area` or `group` unchanged, and SHALL accept `area` or `group` on `PATCH` only together with `anchor`, for reattachment (Requirement 10) and Markup_Edits (Requirement 17).
+3. THE API SHALL keep the Anchor v1 schema, the `anchor` field validation and the `PATCH` behavior for requests without `area` or `group` unchanged, and SHALL accept `area` or `group` on `PATCH` only together with `anchor`, for reattachment (Requirement 10) and Markup_Edits (Requirement 17), and in both cases only with `expectedMarkupVersion` (Requirement 20).
 4. IF `area` fails validation, THEN THE API SHALL respond with the same validation error shape as other invalid fields and SHALL store nothing.
 5. THE API SHALL include `area` (or `null`) in Feedback responses for every Permission_Guard role that can read the Feedback, and SHALL apply the same Permission_Guard rules to Areas as to other Feedback fields.
 6. THE API SHALL apply the existing request size limits and rate limits to requests that include an Area.
@@ -170,8 +172,8 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 #### Acceptance Criteria
 
 1. WHEN a reviewer reattaches Unlocated_Feedback that has an Area, THE Annotation_Package SHALL let the reviewer choose between selecting a single element and repainting the area.
-2. WHEN the reviewer repaints, THE Annotation_Package SHALL send the new Anchor and new Area together in one `PATCH` request.
-3. WHEN the reviewer selects a single element, THE Annotation_Package SHALL send the new Anchor and a null Area, and the Feedback SHALL become element Feedback.
+2. WHEN the reviewer repaints, THE Annotation_Package SHALL send the new Anchor, the new Area and the `expectedMarkupVersion` (Requirement 20) together in one `PATCH` request.
+3. WHEN the reviewer selects a single element, THE Annotation_Package SHALL send the new Anchor, a null Area and the `expectedMarkupVersion`, and the Feedback SHALL become element Feedback.
 4. IF the `PATCH` request fails, THEN THE Annotation_Package SHALL behave as `pinpoint-mvp` Requirement 28 for failed reattachments.
 
 ### Requirement 11: Backward compatibility
@@ -257,7 +259,7 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 9. WHEN a reviewer activates any Pin of a Group, or hovers or focuses it, THE Annotation_Package SHALL open or emphasize the same thread and SHALL emphasize every Group_Item of that Group.
 10. THE Anchor_Resolver SHALL resolve each Group_Item independently. IF a Group_Item cannot be resolved, THEN THE Annotation_Package SHALL render the Pins and Area_Highlights of the others, mark the unresolved Group_Item as "Unlocated" in the thread, and keep showing the Feedback's data.
 11. THE Annotation_Package SHALL treat the Feedback as Unlocated_Feedback only when no Group_Item resolves.
-12. WHEN a reviewer reattaches an unresolved Group_Item, THE Annotation_Package SHALL replace only that Group_Item's Anchor and Area, using the reattach flow of Requirement 10 and `pinpoint-mvp` Requirement 28.
+12. WHEN a reviewer reattaches an unresolved Group_Item, THE Annotation_Package SHALL replace only that Group_Item's Anchor and Area, using the reattach flow of Requirement 10 and `pinpoint-mvp` Requirement 28, and SHALL send the `expectedMarkupVersion` (Requirement 20).
 13. THE `packages/shared` package SHALL define the Group schema, parser and printer, with the same validation rules as Requirement 5 applied to each Group_Item, and the Pinpoint_App SHALL store the additional Group_Items in a new nullable column separate from `anchor` and `area`, through a Prisma migration that changes no existing row.
 14. THE API SHALL accept an optional `group` field on `POST /api/projects/:projectId/feedback`; WHEN the request omits `group`, THE API SHALL behave as before this spec; THE API SHALL require `anchor` to be the Primary_Item Anchor; AND THE API SHALL return `group` (or `null`) in Feedback responses under the same Permission_Guard rules as other Feedback fields.
 15. WHEN a Legacy_Widget loads Group_Feedback, THE Legacy_Widget SHALL render it as element Feedback at the Primary_Item and SHALL NOT fail to load other Feedback.
@@ -271,7 +273,7 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 3. WHILE a Markup_Edit draft is open, THE Annotation_Package SHALL let the reviewer add Strokes to the stored painted shape, clear the painted shape, add Arrows, delete a chosen Arrow and clear all Markup, using the controls and limits of Requirements 2 and 15, and SHALL let undo remove only changes made in the current Markup_Edit.
 4. WHILE a Markup_Edit draft is open, THE Annotation_Package SHALL let the reviewer select an element in place of the Markup, so that Area_Feedback can become element Feedback and element Feedback can gain Markup.
 5. WHILE a Markup_Edit draft is open for Group_Feedback, THE Annotation_Package SHALL let the reviewer add Group_Items, remove Group_Items and edit the Markup of one Group_Item, using the rules of Requirement 16. WHEN the Primary_Item is removed, THE Annotation_Package SHALL make the next Group_Item the Primary_Item. WHEN one Group_Item remains, THE Annotation_Package SHALL save the Feedback as ordinary Feedback with no Group data.
-6. WHEN the reviewer saves a Markup_Edit, THE Annotation_Package SHALL recompute the Area and Reference_Anchor as in Requirements 3, 4, 18 and 19, and SHALL send the complete new `anchor`, `area` and `group` values in one `PATCH` request without opening the Composer.
+6. WHEN the reviewer saves a Markup_Edit, THE Annotation_Package SHALL recompute the Area and Reference_Anchor as in Requirements 3, 4, 18 and 19, and SHALL send the complete new `anchor`, `area` and `group` values and the `expectedMarkupVersion` (Requirement 20) in one `PATCH` request without opening the Composer.
 7. WHEN the reviewer cancels a Markup_Edit or presses Escape with no Composer open, THE Annotation_Package SHALL discard the draft, send no request, and render the stored Markup again.
 8. IF the `PATCH` request for a Markup_Edit fails, THEN THE Annotation_Package SHALL show an error inside the Pinpoint_UI_Root, keep the draft open so the reviewer can retry or cancel, and leave the rendered stored Markup unchanged.
 9. WHEN the API receives a `PATCH` request with `area` or `group` from a User who is neither the Feedback author nor an Owner or Member (assumed), THE API SHALL return HTTP 403 and change no Feedback field.
@@ -306,3 +308,19 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 9. WHEN a Legacy_Widget loads Area_Feedback with Content_Anchors, THE Legacy_Widget SHALL render it as element Feedback using its Reference_Anchor, as in Requirement 11.
 10. THE API SHALL apply the request size limits of Requirement 6 criterion 6 to the Area including its Content_Anchors.
 11. THE `packages/shared` tests SHALL include Content_Anchors in the Area round trip and rejection property tests, THE `packages/annotation` tests SHALL cover Content_Anchor selection, resolution order, disagreement and the Moved_Indicator, and THE Acceptance_Suite SHALL include a scenario that paints across two sections of the demo site, reorders the sections, reloads, and sees the Area_Highlight follow the painted content.
+### Requirement 20: Concurrent Markup changes
+**User Story:** As a reviewer, I want to know when someone else changed the same feedback before I saved, so that neither of our changes is lost without anyone noticing.
+#### Acceptance Criteria
+1. THE Pinpoint_App SHALL store the Markup_Version in a new integer column on Feedback with default 1, through a Prisma migration that sets 1 on every existing row and changes no other field.
+2. THE API SHALL include `markupVersion` in Feedback responses under the same Permission_Guard rules as other Feedback fields, and THE Annotation_Package SHALL keep the Markup_Version of each loaded Feedback.
+3. WHEN the API changes the Feedback `anchor`, `area` or `group`, by reattachment, by a Markup_Edit or by an `anchor`-only `PATCH`, THE API SHALL increase the Markup_Version by one in the same database transaction.
+4. WHEN the API changes only the Status of a Feedback item or adds a Reply, THE API SHALL leave the Markup_Version unchanged.
+5. THE API SHALL accept an optional `expectedMarkupVersion` integer on `PATCH /api/projects/:projectId/feedback/:feedbackId`, and SHALL require it on every `PATCH` request that contains `area` or `group`, returning HTTP 400 naming the field when it is missing.
+6. WHEN a `PATCH` request contains `expectedMarkupVersion`, THE API SHALL apply the change only if it equals the stored Markup_Version, checking and writing in one conditional database statement so that two concurrent requests with the same `expectedMarkupVersion` cannot both succeed.
+7. IF a `PATCH` request is a Markup_Conflict, THEN THE API SHALL return HTTP 409 with the current Feedback, including its `anchor`, `area`, `group`, `markupVersion` and `markupEditedAt`, and SHALL change no Feedback field.
+8. WHEN a `PATCH` request omits `expectedMarkupVersion` and contains neither `area` nor `group`, THE API SHALL behave as `pinpoint-mvp` Requirement 28 and the Status rules of `pinpoint-mvp`, so that Legacy_Widgets and existing clients keep working.
+9. WHEN the Annotation_Package receives HTTP 409 for a Markup_Edit or a reattachment, THE Annotation_Package SHALL keep the reviewer's draft, show the current stored Markup alongside it inside the Pinpoint_UI_Root, and explain that another person changed the Markup.
+10. WHILE a Markup_Conflict is shown, THE Annotation_Package SHALL offer "Use theirs", which discards the draft and renders the current stored Markup, and "Keep mine", which sends the draft again with the `expectedMarkupVersion` from the 409 response.
+11. IF the repeated request in criterion 10 is also a Markup_Conflict, THEN THE Annotation_Package SHALL show the conflict again with the newer stored Markup, and SHALL NOT retry automatically.
+12. THE conflict controls SHALL meet the keyboard and focus rules of Requirement 1 criterion 5, and THE Annotation_Package SHALL announce the conflict through the live region of Requirement 13 criterion 3.
+13. THE API tests SHALL cover a matching `expectedMarkupVersion`, a stale one, a missing one with `area` or `group`, two concurrent requests with the same version of which exactly one succeeds, and Status changes that leave the Markup_Version unchanged; THE `packages/annotation` tests SHALL cover both conflict choices; AND THE Acceptance_Suite SHALL include a scenario in which two reviewers open the same Area_Feedback, the first saves a Markup_Edit, the second saves and sees the conflict, chooses "Keep mine", and both reviewers see the second reviewer's Markup after reload.

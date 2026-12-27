@@ -60,16 +60,12 @@ describe("Property 9: Priority validation", () => {
   /** **Validates: Requirements 5.7, 6.3** */
   it("rejects a triage PATCH body whose priority is None or not a Priority", () => {
     fc.assert(
-      fc.property(
-        validOf("PatchFeedbackInput (triage)"),
-        rejectedPriorityArb,
-        (body, priority) => {
-          const result = PatchFeedbackInput.safeParse({ ...body, priority });
-          expect(result.success).toBe(false);
-          if (result.success) return;
-          expect(fieldErrors(result.error)).toContain("priority");
-        },
-      ),
+      fc.property(validOf("PatchFeedbackInput (triage)"), rejectedPriorityArb, (body, priority) => {
+        const result = PatchFeedbackInput.safeParse({ ...body, priority });
+        expect(result.success).toBe(false);
+        if (result.success) return;
+        expect(fieldErrors(result.error)).toContain("priority");
+      }),
       { numRuns: 200 },
     );
   });

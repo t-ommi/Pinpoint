@@ -14,12 +14,7 @@ import type {
   Status,
 } from "@pinpoint/shared";
 import type { Prisma } from "../apps/web/src/generated/prisma/client";
-import {
-  toDbCategory,
-  toDbPriority,
-  toDbRole,
-  toDbStatus,
-} from "../apps/web/src/server/enum-map";
+import { toDbCategory, toDbPriority, toDbRole, toDbStatus } from "../apps/web/src/server/enum-map";
 import type { DbCategory, DbPriority, DbRole, DbStatus } from "../apps/web/src/server/enum-map";
 
 /** Fixed ids, so upserts by id find the same rows on every run. */

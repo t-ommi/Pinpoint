@@ -34,9 +34,7 @@ const currentFrom = <T>(
   equivalent: (value: T) => fc.Arbitrary<T>,
   other: fc.Arbitrary<T>,
 ): fc.Arbitrary<T | null> =>
-  captured === null
-    ? fc.option(other)
-    : fc.oneof(equivalent(captured), fc.constant(null), other);
+  captured === null ? fc.option(other) : fc.oneof(equivalent(captured), fc.constant(null), other);
 
 const currentArb = (captured: EnvironmentSnapshot): fc.Arbitrary<CurrentEnvironment> =>
   fc.record({

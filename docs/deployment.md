@@ -37,12 +37,14 @@ Migrations run before the new version is built, so the database is migrated befo
 
 The App validates these at `next build` and at server start, and stops with the names of the missing ones (Req 2.1, 2.7). Set them in **Settings → Environment Variables**.
 
-| Variable       | Production                                             | Preview                                                              |
-| -------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
-| `APP_URL`      | Public App URL, for example `https://<app-domain>`     | Preview URL, or the production URL if previews are only smoke-tested |
-| `DATABASE_URL` | Pooled Neon URL of the production branch (integration) | Pooled URL of the `preview/<git-branch>` branch (integration)        |
-| `DIRECT_URL`   | Direct (non-pooled) Neon URL of the production branch  | See "Neon preview branches" below                                    |
-| `AUTH_SECRET`  | Long random string (`openssl rand -base64 32`)         | A different long random string                                       |
+| Variable       | Production                                             | Preview                                                             |
+| -------------- | ------------------------------------------------------ | ------------------------------------------------------------------- |
+| `APP_URL`      | Public App URL, for example `https://<app-domain>`     | Leave unset: previews use `https://<VERCEL_BRANCH_URL>` (see below) |
+| `DATABASE_URL` | Pooled Neon URL of the production branch (integration) | Pooled URL of the `preview/<git-branch>` branch (integration)       |
+| `DIRECT_URL`   | Direct (non-pooled) Neon URL of the production branch  | See "Neon preview branches" below                                   |
+| `AUTH_SECRET`  | Long random string (`openssl rand -base64 32`)         | A different long random string                                      |
+
+On a preview deployment (`VERCEL_ENV=preview`) with no `APP_URL`, `env.ts` uses `https://<VERCEL_BRANCH_URL>`, the branch's stable preview address. Sign-in redirects, the same-origin check for Session requests, Invite links and the Widget_Snippet then all use the preview's own address. Open previews through that branch address (`<project>-git-<branch>-<team>.vercel.app`); the per-deployment URL is a different origin, so sign-in there sends you to the branch address.
 
 Mark `DATABASE_URL`, `DIRECT_URL` and `AUTH_SECRET` as **Sensitive**. Never scope a production `DIRECT_URL` to the Preview environment: a preview build would then migrate the production database.
 

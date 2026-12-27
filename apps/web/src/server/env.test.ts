@@ -76,6 +76,38 @@ describe("loadEnv", () => {
     expect(result.ok ? [] : result.error.names).toEqual(["DIRECT_URL"]);
   });
 
+  it("uses the branch address as APP_URL on a Vercel preview when APP_URL is missing or blank", () => {
+    for (const app of [undefined, "", " "]) {
+      const result = parseEnv({
+        ...VALID,
+        APP_URL: app,
+        VERCEL_ENV: "preview",
+        VERCEL_BRANCH_URL: "pinpoint-git-feature-team.vercel.app",
+      });
+      expect(result).toEqual({
+        ok: true,
+        value: { ...VALID, APP_URL: "https://pinpoint-git-feature-team.vercel.app" },
+      });
+    }
+  });
+
+  it("keeps an explicit APP_URL on a preview, and never falls back outside a preview", () => {
+    const branch = { VERCEL_BRANCH_URL: "pinpoint-git-feature-team.vercel.app" };
+    expect(parseEnv({ ...VALID, ...branch, VERCEL_ENV: "preview" })).toEqual({
+      ok: true,
+      value: VALID,
+    });
+    for (const vercelEnv of ["production", "development", undefined]) {
+      const result = parseEnv({ ...VALID, ...branch, APP_URL: undefined, VERCEL_ENV: vercelEnv });
+      expect(result.ok ? [] : result.error.names).toEqual(["APP_URL"]);
+    }
+  });
+
+  it("still names APP_URL on a preview without a branch address", () => {
+    const result = parseEnv({ ...VALID, APP_URL: undefined, VERCEL_ENV: "preview" });
+    expect(result.ok ? [] : result.error.names).toEqual(["APP_URL"]);
+  });
+
   it("names all four variables when the environment is empty", () => {
     const result = parseEnv({});
     expect(result.ok ? [] : result.error.names).toEqual([...ENV_KEYS]);

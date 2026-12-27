@@ -64,10 +64,29 @@ function directUrl(source: Record<string, string | undefined>): string | undefin
   return direct !== undefined && direct.trim() !== "" ? direct : source.DATABASE_URL_UNPOOLED;
 }
 
+/**
+ * APP_URL, or `https://<VERCEL_BRANCH_URL>` on a Vercel preview deployment when APP_URL is
+ * missing or blank. Each preview has its own address, and sign-in redirects, the same-origin
+ * check, Invite links and the Widget_Snippet all need that address rather than production's.
+ * VERCEL_ENV and VERCEL_BRANCH_URL are Vercel system variables; outside a preview, or with an
+ * explicit APP_URL, nothing changes.
+ */
+function appUrl(source: Record<string, string | undefined>): string | undefined {
+  const explicit = source.APP_URL;
+  if (explicit !== undefined && explicit.trim() !== "") return explicit;
+  const branchHost = source.VERCEL_BRANCH_URL?.trim();
+  if (source.VERCEL_ENV === "preview" && branchHost) return `https://${branchHost}`;
+  return explicit;
+}
+
 /** Validates `source`. Pure: no logging and no exit. */
 export function parseEnv(source: Record<string, string | undefined>): Result<Env, EnvError> {
+  const resolved: Partial<Record<EnvKey, string | undefined>> = {
+    APP_URL: appUrl(source),
+    DIRECT_URL: directUrl(source),
+  };
   const picked = Object.fromEntries(
-    ENV_KEYS.map((key) => [key, key === "DIRECT_URL" ? directUrl(source) : source[key]]),
+    ENV_KEYS.map((key) => [key, key in resolved ? resolved[key] : source[key]]),
   );
   const parsed = EnvSchema.safeParse(picked);
   if (parsed.success) return { ok: true, value: parsed.data };

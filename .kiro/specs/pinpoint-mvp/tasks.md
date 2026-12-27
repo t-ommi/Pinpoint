@@ -528,15 +528,15 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Playwright fixtures for run-unique emails and names, API helpers for Users, Projects and Invites, Chromium-only project, base URLs from `E2E_APP_URL` and `E2E_DEMO_URL`
     - _Requirements: 34.14, 34.15_
 
-  - [~] 18.2 Write acceptance tests for the core review flow
+  - [x] 18.2 Write acceptance tests for the core review flow
     - Register, sign out, sign in, create Project and see it listed; Review_Mode hover outline and click opens the Composer with no navigation or handler effect; submitted Feedback author, Project, Page and selector checked through the API; Pin inside the CTA after reload and within 100 ms after scroll and resize; Review_Mode off lets navigation and the CTA handler run
     - _Requirements: 34.1, 34.2, 34.3, 34.4, 34.5_
 
-  - [~] 18.3 Write acceptance tests for collaboration and access control
+  - [x] 18.3 Write acceptance tests for collaboration and access control
     - Invited Member accepts, reads the thread and replies; Owner resolves and Status plus resolved timestamp persist after reload; non-member and mixed-ID requests get the Not_Found_Response; Reviewer gets 403 for Status change and Invite creation with data unchanged; CTA removal produces Unlocated_Feedback that stays readable, is reattached and keeps its Pin after reload
     - _Requirements: 34.6, 34.7, 34.8, 34.9, 34.10_
 
-  - [~] 18.4 Write the production checks test
+  - [x] 18.4 Write the production checks test
     - HTTPS for Dashboard, API and `widget.js`; ACAO equals the Demo_Site origin for Demo_Site requests and is absent for a foreign origin; Session cookie has `Secure` and `HttpOnly`
     - _Requirements: 34.13_
 
@@ -548,7 +548,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - `apps/web/vercel.json` (or project settings file) with build command `pnpm prisma migrate deploy && pnpm --filter web build`, security headers (`frame-ancestors 'none'`, `frame-src`, `nosniff`); Demo_Site Vercel config as a separate project; Neon branch env for previews; all domains supplied through environment configuration
     - _Requirements: 2.3, 2.6, 33.9, 33.10, 34.11, 34.12_
 
-  - [~] 18.7 Write the README setup guide
+  - [x] 18.7 Write the README setup guide
     - Steps to create a Project, copy and install the Widget_Snippet, add the website origin to Allowed_Origins, and start a review in the Review_Workspace; local development and test commands
     - _Requirements: 34.16_
 

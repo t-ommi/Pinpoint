@@ -88,6 +88,9 @@ describe("ReviewWorkspace", () => {
     const { frame } = renderWorkspace();
     await flush();
     expect(screen.getByRole("heading", { name: "Demo site" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to project" }).getAttribute("href")).toBe(
+      `/projects/${PID}`,
+    );
     expect(screen.getByTestId("current-url").textContent).toBe(`${SITE}/`);
     expect(frame.getAttribute("src")).toBe(`${SITE}/`);
     const toggle = screen.getByRole("switch", { name: /Review mode/ });

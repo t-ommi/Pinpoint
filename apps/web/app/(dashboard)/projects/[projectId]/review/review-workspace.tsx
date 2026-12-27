@@ -16,6 +16,7 @@ import {
   type ReplyDTO,
   type Role,
 } from "@pinpoint/shared";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ThreadView } from "@/components/feedback/thread-view";
@@ -294,6 +295,12 @@ export function ReviewWorkspace({
     <div data-layout="wide" className="flex min-w-0 flex-col gap-4">
       <header className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-1 flex-col">
+          <Link
+            href={`/projects/${projectId}`}
+            className="self-start text-sm text-muted-foreground hover:text-foreground"
+          >
+            Back to project
+          </Link>
           <Text as="h1" value={projectName} className="truncate text-xl font-semibold" />
           <p className="break-all text-sm text-muted-foreground" data-testid="current-url">
             {currentUrl}

@@ -523,7 +523,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
 - [x] 17. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 18. Build the acceptance suite and deployment
+- [x] 18. Build the acceptance suite and deployment
   - [x] 18.1 Set up Acceptance_Suite fixtures
     - Playwright fixtures for run-unique emails and names, API helpers for Users, Projects and Invites, Chromium-only project, base URLs from `E2E_APP_URL` and `E2E_DEMO_URL`
     - _Requirements: 34.14, 34.15_
@@ -540,7 +540,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - HTTPS for Dashboard, API and `widget.js`; ACAO equals the Demo_Site origin for Demo_Site requests and is absent for a foreign origin; Session cookie has `Secure` and `HttpOnly`
     - _Requirements: 34.13_
 
-  - [~] 18.5 Write supplementary end-to-end tests
+  - [x] 18.5 Write supplementary end-to-end tests
     - Review_Workspace handshake, sidebar, Pin-to-thread, thread-to-element, toggle, navigation, presets and unlocated selection; embed fallback with a `frame-ancestors 'none'` page; keyboard traversal, focus ring, axe scan, no horizontal scroll from 360 to 1920 px; Highlighter leaves host rectangles and scroll size unchanged; style isolation both ways
     - _Requirements: 10.9, 11.3, 16.8, 18.10, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.8, 25.9, 27.1, 27.2, 29.4, 29.5, 29.7_
 

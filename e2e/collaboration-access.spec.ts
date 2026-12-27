@@ -6,7 +6,7 @@
 // Every test registers its own Users (fixtures.ts), so runs never share data and stay under the
 // per-User write limit.
 import { randomUUID } from "node:crypto";
-import type { Anchor, FeedbackDTO } from "@pinpoint/shared";
+import { STATUSES, type Anchor, type FeedbackDTO } from "@pinpoint/shared";
 import type { APIResponse, Locator, Page } from "@playwright/test";
 import { e2eUrls } from "../playwright.config";
 import { expect, test } from "./support/fixtures";
@@ -261,7 +261,7 @@ test("a Reviewer gets 403 for a Status change and for creating an Invite, with n
   expect(invitesBefore).toHaveLength(1);
 
   // Status change: 403, Feedback unchanged.
-  for (const status of ["Resolved", "In progress"] as const) {
+  for (const status of STATUSES.filter((s) => s !== "Open")) {
     const res = await reviewer.api.patchFeedbackStatus(project.id, feedback.id, status);
     expect(res.status(), status).toBe(403);
     expect(await owner.api.getFeedback(project.id, feedback.id)).toEqual(feedbackBefore);

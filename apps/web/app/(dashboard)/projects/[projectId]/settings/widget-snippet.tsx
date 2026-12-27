@@ -14,7 +14,9 @@ export function WidgetSnippet({ snippet }: { snippet: string }) {
       <p className="text-sm text-muted-foreground">
         Add this script to every page of the website you want reviewed.
       </p>
-      <pre className="overflow-x-auto rounded-md border bg-muted p-3 text-sm">
+      {/* Wrapped instead of scrolled: a scrolling <pre> would need its own Tab stop to be
+          reachable by keyboard (axe scrollable-region-focusable, Req 29.4). */}
+      <pre className="whitespace-pre-wrap break-all rounded-md border bg-muted p-3 text-sm">
         <code ref={codeRef} data-testid="widget-snippet">
           {snippet}
         </code>

@@ -205,15 +205,21 @@ export function ReviewWorkspace({
   }, [projectId, baseUrl, allowedOrigins]);
 
   // Each `src` assignment forgets the old handshake and starts the 10-second fallback timer
-  // (Req 27.1).
+  // (Req 27.1). The `src` is assigned here, after the Bridge controller above is listening, and
+  // not in the server-rendered markup: an iframe loading during hydration would send its one
+  // `handshake.request` before any listener exists, and the handshake would never complete.
   useEffect(() => {
     controllerRef.current?.reset();
     handshakeSeen.current = false;
+    // A remounted iframe (`frameKey`) has no `src` yet; the check skips a second assignment when
+    // development Strict Mode runs this effect twice.
+    const frame = frameRef.current;
+    if (frame !== null && frame.getAttribute("src") !== initialUrl) frame.src = initialUrl;
     const timer = setTimeout(() => {
       if (!handshakeSeen.current) setFallbackVisible(true);
     }, EMBED_FALLBACK_MS);
     return () => clearTimeout(timer);
-  }, [frameKey]);
+  }, [frameKey, initialUrl]);
 
   const reloadFrame = () => {
     setConnected(false);
@@ -352,7 +358,6 @@ export function ReviewWorkspace({
           <iframe
             key={frameKey}
             ref={frameRef}
-            src={initialUrl}
             title={`Reviewed site for ${projectName}`}
             className="mx-auto block h-[70vh] max-w-none border-0 bg-white"
             style={{ width: width === null ? "100%" : `${width}px` }}

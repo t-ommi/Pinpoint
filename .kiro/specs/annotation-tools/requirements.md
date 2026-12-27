@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Pinpoint feedback is anchored to one element, chosen by clicking it. This spec adds two selection tools and a grouping toggle. The Area_Tool lets a reviewer paint ("colour in") a region of the host page with the pointer and attach feedback to that region. The Arrow_Tool lets a reviewer draw arrows that point at things on the page, alone or together with a painted region. The Group_Tool lets a reviewer collect several selections on the same page into one Feedback item with one thread. The tool covers cases where an element click is too coarse or too precise: a cluster of elements, whitespace between elements, part of an image, or a visual region with no useful element.
+Pinpoint feedback is anchored to one element, chosen by clicking it. This spec adds two selection tools and a grouping toggle. The Area_Tool lets a reviewer paint ("colour in") a region of the host page with the pointer and attach feedback to that region. The Arrow_Tool lets a reviewer draw arrows that point at things on the page, alone or together with a painted region. The Group_Tool lets a reviewer collect several selections on the same page into one Feedback item with one thread. Submitted Markup can be edited later, and Areas stay placed correctly on fixed and sticky elements and across large regions. The tool covers cases where an element click is too coarse or too precise: a cluster of elements, whitespace between elements, part of an image, or a visual region with no useful element.
 
 This spec extends the annotation package (`packages/annotation`), the shared contracts (`packages/shared`), the feedback API and the Dashboard and Review_Workspace display of feedback. It builds on the `pinpoint-mvp` spec and must not break it.
 
@@ -34,6 +34,11 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 - **Area_Feedback**: Feedback that has an Area in addition to its Anchor.
 - **Area_Highlight**: The rendering of an Area in the host page: a translucent fill and outline over the painted region, and the Arrows with their arrowheads.
 - **Legacy_Widget**: A Widget build that predates this spec and does not know about Areas.
+- **Markup_Edit**: A change to the Markup or Group_Items of Feedback that has already been submitted, made by the flow in Requirement 17.
+- **Fixed_Container**: The nearest ancestor of an element, or the element itself, whose computed `position` is `fixed` or `sticky`. An element with no such ancestor is in the page flow.
+- **Broad_Anchor**: A Reference_Anchor element that is `html`, `body` or `main`, or whose bounding box covers more than 50% (assumed) of the document's scrollable area.
+- **Content_Anchor**: An Anchor v1, stored in the Area, of an element that the painted region or an Arrow overlaps, together with the position of the Markup relative to that element. Used only when the Reference_Anchor element is a Broad_Anchor.
+- **Moved_Indicator**: The "May have moved" label that the Annotation_Package and the Dashboard show on Area_Feedback whose Content_Anchors do not resolve.
 
 ## Requirements
 
@@ -92,6 +97,7 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 1. THE Annotation_Package SHALL choose as the Reference_Anchor element the deepest element that contains the whole painted bounding box, ignoring elements inside the Pinpoint_UI_Root.
 2. THE Annotation_Package SHALL generate the Reference_Anchor with the existing Anchor_Generator, so that it meets every Anchor v1 rule from `pinpoint-mvp` Requirement 14, including the 4096 byte limit.
 3. THE Annotation_Package SHALL set the Reference_Anchor `relativeX` and `relativeY` to the center of the painted bounding box relative to the Reference_Anchor element.
+4. THE Annotation_Package SHALL apply Requirement 18 when the Markup lies over a Fixed_Container, and Requirement 19 when the chosen element is a Broad_Anchor.
 
 ### Requirement 5: Area data model and storage
 
@@ -100,8 +106,8 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 #### Acceptance Criteria
 
 1. THE `packages/shared` package SHALL define an Area schema, a parser, a printer and TypeScript types, used by the Annotation_Package, the API and the Pinpoint_App.
-2. THE Area SHALL consist of a `version`, a bounding box, a simplified painted shape (a list of polygons or rectangles, possibly empty) and a list of Arrows (possibly empty) with at least one of the two non-empty, all coordinates relative to the Reference_Anchor element's bounding box and expressed as numbers in a bounded range.
-3. THE Area_Parser SHALL reject an Area larger than 8192 UTF-8 bytes (assumed), unknown fields, an unsupported version, out of range coordinates, more than 64 shape vertices per polygon (assumed), more than 10 Arrows (assumed), and an Area with neither a painted shape nor an Arrow.
+2. THE Area SHALL consist of a `version`, a bounding box, a simplified painted shape (a list of polygons or rectangles, possibly empty) and a list of Arrows (possibly empty) with at least one of the two non-empty, and an optional list of Content_Anchors (Requirement 19), all coordinates relative to the Reference_Anchor element's bounding box and expressed as numbers in a bounded range.
+3. THE Area_Parser SHALL reject an Area whose content other than its Content_Anchors is larger than 8192 UTF-8 bytes (assumed), more than 3 Content_Anchors (assumed), a Content_Anchor that the Anchor_Parser rejects, unknown fields, an unsupported version, out of range coordinates, more than 64 shape vertices per polygon (assumed), more than 10 Arrows (assumed), and an Area with neither a painted shape nor an Arrow.
 4. THE Area_Printer SHALL produce identical text for equal Areas, and parsing a printed Area SHALL return an equal Area (round trip).
 5. WHEN the Annotation_Package computes an Area from Strokes, THE Annotation_Package SHALL simplify the shape so the result meets the limits in criterion 3 while keeping the painted region within 4 CSS pixels (assumed) of the original.
 6. THE Pinpoint_App SHALL store the Area in a new nullable column on Feedback, separate from the `anchor` column, through a Prisma migration that leaves existing rows and the Anchor `CHECK` constraint unchanged.
@@ -114,7 +120,7 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 
 1. THE API SHALL accept an optional `area` field on `POST /api/projects/:projectId/feedback`, validated by the Area_Parser, and SHALL continue to require a valid Anchor v1 in `anchor`.
 2. WHEN a request omits `area`, THE API SHALL behave exactly as before this spec and store no Area.
-3. THE API SHALL keep the Anchor v1 schema, the `anchor` field validation and the `PATCH` contract unchanged, and SHALL accept `area` on `PATCH` only together with `anchor` for reattachment (see Requirement 10).
+3. THE API SHALL keep the Anchor v1 schema, the `anchor` field validation and the `PATCH` behavior for requests without `area` or `group` unchanged, and SHALL accept `area` or `group` on `PATCH` only together with `anchor`, for reattachment (Requirement 10) and Markup_Edits (Requirement 17).
 4. IF `area` fails validation, THEN THE API SHALL respond with the same validation error shape as other invalid fields and SHALL store nothing.
 5. THE API SHALL include `area` (or `null`) in Feedback responses for every Permission_Guard role that can read the Feedback, and SHALL apply the same Permission_Guard rules to Areas as to other Feedback fields.
 6. THE API SHALL apply the existing request size limits and rate limits to requests that include an Area.
@@ -257,3 +263,46 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 15. WHEN a Legacy_Widget loads Group_Feedback, THE Legacy_Widget SHALL render it as element Feedback at the Primary_Item and SHALL NOT fail to load other Feedback.
 16. THE Dashboard SHALL show a "Group" indicator with the number of Group_Items on Group_Feedback, with a text label and not color alone, and the Review_Workspace SHALL emphasize all Group_Items of an open thread through the Bridge using optional fields.
 17. THE Acceptance_Suite SHALL include a scenario that groups three elements on the demo site, submits one Feedback item, reloads, and sees three Pins for one thread.
+### Requirement 17: Editing Markup after submission
+**User Story:** As a reviewer, I want to fix the area, arrows or grouped items of feedback I already submitted, so that I do not have to delete the feedback and lose its thread.
+#### Acceptance Criteria
+1. WHILE Review_Mode is on and the thread of a located Feedback item is open, THE Annotation_Package SHALL show an "Edit markup" control to the Feedback author and to Users with Role Owner or Member (assumed), and SHALL NOT show it to other Reviewers.
+2. WHEN the reviewer chooses "Edit markup", THE Annotation_Package SHALL load the stored Markup and Group_Items onto the Paint_Layer as a draft, activate the Selection_Tool that matches the Markup, and hide the stored Area_Highlight and Pins of that Feedback while the draft is shown.
+3. WHILE a Markup_Edit draft is open, THE Annotation_Package SHALL let the reviewer add Strokes to the stored painted shape, clear the painted shape, add Arrows, delete a chosen Arrow and clear all Markup, using the controls and limits of Requirements 2 and 15, and SHALL let undo remove only changes made in the current Markup_Edit.
+4. WHILE a Markup_Edit draft is open, THE Annotation_Package SHALL let the reviewer select an element in place of the Markup, so that Area_Feedback can become element Feedback and element Feedback can gain Markup.
+5. WHILE a Markup_Edit draft is open for Group_Feedback, THE Annotation_Package SHALL let the reviewer add Group_Items, remove Group_Items and edit the Markup of one Group_Item, using the rules of Requirement 16. WHEN the Primary_Item is removed, THE Annotation_Package SHALL make the next Group_Item the Primary_Item. WHEN one Group_Item remains, THE Annotation_Package SHALL save the Feedback as ordinary Feedback with no Group data.
+6. WHEN the reviewer saves a Markup_Edit, THE Annotation_Package SHALL recompute the Area and Reference_Anchor as in Requirements 3, 4, 18 and 19, and SHALL send the complete new `anchor`, `area` and `group` values in one `PATCH` request without opening the Composer.
+7. WHEN the reviewer cancels a Markup_Edit or presses Escape with no Composer open, THE Annotation_Package SHALL discard the draft, send no request, and render the stored Markup again.
+8. IF the `PATCH` request for a Markup_Edit fails, THEN THE Annotation_Package SHALL show an error inside the Pinpoint_UI_Root, keep the draft open so the reviewer can retry or cancel, and leave the rendered stored Markup unchanged.
+9. WHEN the API receives a `PATCH` request with `area` or `group` from a User who is neither the Feedback author nor an Owner or Member (assumed), THE API SHALL return HTTP 403 and change no Feedback field.
+10. WHEN the API applies a Markup_Edit, THE API SHALL validate `anchor`, `area` and `group` as on creation, replace all three in one database transaction, set a new nullable `markupEditedAt` timestamp on the Feedback, and keep the title, body, Category, Status, author, Replies, creation timestamp and resolved timestamp unchanged.
+11. THE thread view in the Dashboard, the Review_Workspace and the In_Page_Panel SHALL show "Markup edited" with the `markupEditedAt` time on Feedback that has one.
+12. THE Annotation_Package SHALL NOT offer "Edit markup" for Unlocated_Feedback or for an unresolved Group_Item, which use the reattach flow of Requirement 10 and Requirement 16 criterion 12.
+13. WHEN a Legacy_Widget loads Feedback after a Markup_Edit, THE Legacy_Widget SHALL render it as element Feedback at the new `anchor`, as in Requirement 11.
+14. THE Acceptance_Suite SHALL include a scenario that submits Area_Feedback, edits its Markup to add an Arrow, reloads, and sees the new Markup, the same thread and the "Markup edited" label.
+### Requirement 18: Fixed and sticky elements
+**User Story:** As a reviewer, I want feedback on a fixed header or a sticky sidebar to stay on that element when the page scrolls, so that the highlight does not drift over other content.
+#### Acceptance Criteria
+1. WHEN the reviewer chooses Done, THE Annotation_Package SHALL find the topmost host page element under each sampled point of every Stroke and under the start and end point of every Arrow, ignoring the Pinpoint_UI_Root, and SHALL find the Fixed_Container of each such element.
+2. WHEN every sampled point lies over the same Fixed_Container, THE Annotation_Package SHALL choose the Reference_Anchor element inside that Fixed_Container by the rule of Requirement 4 criterion 1, and SHALL NOT choose an element in the page flow that lies under it.
+3. IF the sampled points lie over two or more different Fixed_Containers, or over a Fixed_Container and the page flow, THEN THE Annotation_Package SHALL show a message inside the Pinpoint_UI_Root that explains the Markup crosses fixed and scrolling content and suggests the Group_Tool, SHALL keep the Strokes and Arrows, and SHALL open no Composer.
+4. WHILE the reviewer paints or draws over a Fixed_Container, THE Annotation_Package SHALL keep the Strokes and Arrows attached to that Fixed_Container when the page scrolls, including during the automatic scrolling of Requirement 2 criterion 6.
+5. WHEN the Annotation_Package renders Feedback whose Reference_Anchor element is inside a Fixed_Container, THE Annotation_Package SHALL position the Area_Highlight and Pin from the element's current bounding box on every frame of the position loop, so that they follow the element when it is fixed, when a sticky element sticks or unsticks, and when the page scrolls.
+6. WHEN the Reference_Anchor element is inside a Fixed_Container and covers content in the page flow, THE Annotation_Package SHALL draw the Area_Highlight above the Fixed_Container and SHALL NOT draw it over the page flow content that scrolls under that container.
+7. IF a Fixed_Container that holds a Reference_Anchor element is hidden or removed, for example a dismissed cookie banner, THEN THE Annotation_Package SHALL apply Requirement 8 criterion 1.
+8. THE Annotation_Package SHALL apply this requirement to each Group_Item independently, so that one Group can hold Group_Items on fixed and on scrolling content.
+9. THE `packages/annotation` tests SHALL cover Markup over a fixed header, Markup over a sticky element before and after it sticks, Markup that crosses fixed and scrolling content, and rendering after the page scrolls, and THE Acceptance_Suite SHALL include a scenario that paints over the demo site header, scrolls, and sees the Area_Highlight stay on the header.
+### Requirement 19: Large areas and broad anchors
+**User Story:** As a reviewer, I want feedback on a large region to follow the content I painted, so that the highlight does not silently point at the wrong content after the layout changes.
+#### Acceptance Criteria
+1. WHEN the Reference_Anchor element chosen by Requirement 4 is a Broad_Anchor, THE Annotation_Package SHALL also generate Content_Anchors for up to 3 (assumed) elements in the page flow or the same Fixed_Container, chosen by the largest overlap with the painted region and Arrows, preferring elements whose Anchor has a `stableAttributes` entry and ignoring elements inside the Pinpoint_UI_Root.
+2. THE Annotation_Package SHALL generate each Content_Anchor with the Anchor_Generator so that it meets every Anchor v1 rule from `pinpoint-mvp` Requirement 14, and SHALL store with it the bounding box of the Markup relative to that element, within the bounds of Requirement 5.
+3. WHEN the reviewer chooses Done and the Reference_Anchor element is a Broad_Anchor, THE Annotation_Package SHALL show a notice inside the Pinpoint_UI_Root that the region is large and suggest the Group_Tool for separate parts, and SHALL still let the reviewer continue to the Composer.
+4. WHEN the Annotation_Package renders Area_Feedback with Content_Anchors, THE Annotation_Package SHALL resolve the Content_Anchors in stored order and position the Area_Highlight and Pin relative to the first one that resolves.
+5. IF no Content_Anchor resolves, THEN THE Annotation_Package SHALL position the Area_Highlight and Pin relative to the Reference_Anchor element, show the Moved_Indicator on the Pin and in the thread, and keep showing the Feedback's other data.
+6. IF the Content_Anchors resolve to positions that disagree with each other by more than 32 CSS pixels (assumed) relative to the stored Markup, THEN THE Annotation_Package SHALL use the first resolved Content_Anchor and show the Moved_Indicator.
+7. THE Dashboard SHALL show the Moved_Indicator, with a text label and not color alone, on Feedback that the Review_Workspace reports as moved through the Bridge using optional fields.
+8. WHEN the reviewer reattaches (Requirement 10) or edits (Requirement 17) Feedback that shows the Moved_Indicator, THE Annotation_Package SHALL generate new Content_Anchors and SHALL remove the Moved_Indicator once the new Markup is saved.
+9. WHEN a Legacy_Widget loads Area_Feedback with Content_Anchors, THE Legacy_Widget SHALL render it as element Feedback using its Reference_Anchor, as in Requirement 11.
+10. THE API SHALL apply the request size limits of Requirement 6 criterion 6 to the Area including its Content_Anchors.
+11. THE `packages/shared` tests SHALL include Content_Anchors in the Area round trip and rejection property tests, THE `packages/annotation` tests SHALL cover Content_Anchor selection, resolution order, disagreement and the Moved_Indicator, and THE Acceptance_Suite SHALL include a scenario that paints across two sections of the demo site, reorders the sections, reloads, and sees the Area_Highlight follow the painted content.

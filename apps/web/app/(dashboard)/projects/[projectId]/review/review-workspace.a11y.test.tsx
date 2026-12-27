@@ -27,6 +27,11 @@ const item = (id: string, title: string, createdAt: string): FeedbackDTO => ({
   anchor: null,
   createdAt,
   resolvedAt: null,
+  priority: "None",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
 });
 const A = item("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Located one", "2026-01-01T00:00:00.000Z");
 const B = item("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Lost one", "2026-01-02T00:00:00.000Z");

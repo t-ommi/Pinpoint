@@ -134,6 +134,11 @@ function feedback(id: string, createdAt: string, anchor: unknown, title: string)
     anchor,
     createdAt,
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
   };
 }
 

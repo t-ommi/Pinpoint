@@ -79,6 +79,11 @@ const toDto = (k: Key): FeedbackDTO => ({
   anchor: anchorFor(k.id),
   createdAt: k.createdAt,
   resolvedAt: null,
+  priority: "None",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
 });
 
 /** Loads `keys` into a real FeedbackStore whose resolver locates exactly the `located` ids. */

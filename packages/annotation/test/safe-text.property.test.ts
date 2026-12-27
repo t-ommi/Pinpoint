@@ -109,6 +109,11 @@ function feedbackDto(s: Strings, status: FeedbackDTO["status"] = "Open"): Feedba
     anchor,
     createdAt: "2026-01-01T10:00:00.000Z",
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
   };
 }
 
@@ -120,6 +125,8 @@ function replyDto(s: Strings): ReplyDTO {
     authorName: s.replyAuthor,
     body: s.reply,
     createdAt: "2026-01-02T10:00:00.000Z",
+    contentVersion: 1,
+    editedAt: null,
   };
 }
 

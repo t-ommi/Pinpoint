@@ -60,12 +60,26 @@ function feedback(id: string, overrides: Partial<FeedbackDTO> = {}): FeedbackDTO
     anchor: anchorFor(id),
     createdAt: "2026-01-01T10:00:00.000Z",
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
     ...overrides,
   };
 }
 
 function reply(id: string, body: string, createdAt: string): ReplyDTO {
-  return { id, feedbackId: "a", authorId: "u2", authorName: "Bo", body, createdAt };
+  return {
+    id,
+    feedbackId: "a",
+    authorId: "u2",
+    authorName: "Bo",
+    body,
+    contentVersion: 1,
+    editedAt: null,
+    createdAt,
+  };
 }
 
 type Deferred<T> = { promise: Promise<T>; resolve: (v: T) => void };

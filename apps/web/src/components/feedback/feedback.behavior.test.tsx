@@ -36,6 +36,11 @@ const feedback: FeedbackDTO = {
   anchor: null,
   createdAt: "2026-01-01T00:00:00.000Z",
   resolvedAt: null,
+  priority: "None",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
   replyCount: 1,
 };
 const reply: ReplyDTO = {
@@ -45,6 +50,8 @@ const reply: ReplyDTO = {
   authorName: "Ada",
   body: "First reply",
   createdAt: "2026-01-02T00:00:00.000Z",
+  contentVersion: 1,
+  editedAt: null,
 };
 
 const json = (status: number, body: unknown) =>

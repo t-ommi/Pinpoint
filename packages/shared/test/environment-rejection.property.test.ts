@@ -1,12 +1,30 @@
 // Feature: feedback-improvements, Property 3: Environment rejection names the field
 //
-// Covers the Environment_Schema half of Property 3. The API half (`environment` appearing in the
-// `fieldErrors` of a Feedback creation body) depends on CreateFeedbackInput gaining an
-// `environment` field, which task 1.12 adds.
+// Covers both halves of Property 3: the Environment_Schema names the invalid field, and a
+// Feedback creation body with an invalid `environment` value reports `environment` in its
+// `fieldErrors`.
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { EnvironmentSchema, fieldErrors, parseEnvironmentValue } from "../src/index";
+import {
+  CATEGORIES,
+  CreateFeedbackInput,
+  EnvironmentSchema,
+  fieldErrors,
+  parseEnvironmentValue,
+  SELECTABLE_PRIORITIES,
+} from "../src/index";
+import { anchorArb } from "./arbitraries/anchor";
 import { invalidEnvironmentArb } from "./arbitraries/environment";
+
+/** Valid Feedback creation bodies without an `environment` field. */
+const creationBodyArb = fc.record({
+  pageUrl: fc.constant("https://example.test/page"),
+  title: fc.constantFrom("Button overlaps", "Typo in footer"),
+  body: fc.constantFrom("", "It covers the footer."),
+  category: fc.constantFrom(...CATEGORIES),
+  anchor: anchorArb,
+  priority: fc.constantFrom(...SELECTABLE_PRIORITIES),
+});
 
 /** True when the issue's path, or its list of unrecognized keys, names `field`. */
 function issueNames(
@@ -34,6 +52,20 @@ describe("Property 3: Environment rejection names the field", () => {
         }
         expect(fieldErrors(result.error, "environment")).toEqual([field]);
         expect(parseEnvironmentValue(value)).toBeNull();
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  /** **Validates: Requirements 2.4** */
+  it("names environment when a Feedback creation body carries an invalid snapshot", () => {
+    fc.assert(
+      fc.property(creationBodyArb, invalidEnvironmentArb, (body, { value }) => {
+        expect(CreateFeedbackInput.safeParse(body).success).toBe(true);
+        const result = CreateFeedbackInput.safeParse({ ...body, environment: value });
+        expect(result.success).toBe(false);
+        if (result.success) return;
+        expect(fieldErrors(result.error)).toContain("environment");
       }),
       { numRuns: 200 },
     );

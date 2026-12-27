@@ -26,6 +26,11 @@ const feedback = (id: string, createdAt: string, status: FeedbackDTO["status"]):
   anchor: null,
   createdAt,
   resolvedAt: null,
+  priority: "None",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
 });
 
 describe("initialFrameUrl", () => {

@@ -41,6 +41,11 @@ function feedback(id: string, createdAt: string, anchor: unknown = anchorFor(id)
     anchor,
     createdAt,
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
   };
 }
 

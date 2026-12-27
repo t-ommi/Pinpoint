@@ -114,7 +114,12 @@ const fieldCases: FieldCase[] = [
         request: "CreateFeedbackInput",
         parse: field(
           CreateFeedbackInput,
-          (s, anchor) => ({ ...pick("pageUrl", "body", "category"), anchor, title: s }),
+          (s, anchor) => ({
+            ...pick("pageUrl", "body", "category"),
+            anchor,
+            priority: "Low",
+            title: s,
+          }),
           "title",
         ),
       },
@@ -138,7 +143,12 @@ const fieldCases: FieldCase[] = [
         request: "CreateFeedbackInput",
         parse: field(
           CreateFeedbackInput,
-          (s, anchor) => ({ ...pick("pageUrl", "title", "category"), anchor, body: s }),
+          (s, anchor) => ({
+            ...pick("pageUrl", "title", "category"),
+            anchor,
+            priority: "Low",
+            body: s,
+          }),
           "body",
         ),
       },

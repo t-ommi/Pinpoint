@@ -46,6 +46,11 @@ const created = (input: CreateFeedbackInput): FeedbackDTO => ({
   anchor: input.anchor,
   createdAt: "2026-01-01T00:00:00.000Z",
   resolvedAt: null,
+  priority: input.priority,
+  environment: input.environment ?? null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
 });
 
 function deferred<T>() {

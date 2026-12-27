@@ -2,13 +2,13 @@
 
 ## Introduction
 
-Pinpoint feedback is anchored to one element, chosen by clicking it. This spec adds two selection tools. The Area_Tool lets a reviewer paint ("colour in") a region of the host page with the pointer and attach feedback to that region. The Arrow_Tool lets a reviewer draw arrows that point at things on the page, alone or together with a painted region. The tool covers cases where an element click is too coarse or too precise: a cluster of elements, whitespace between elements, part of an image, or a visual region with no useful element.
+Pinpoint feedback is anchored to one element, chosen by clicking it. This spec adds two selection tools. The Area_Tool lets a reviewer paint ("colour in") a region of the host page with the pointer and attach feedback to that region. The Arrow_Tool lets a reviewer draw arrows that point at things on the page, alone or together with a painted region. The Group_Tool lets a reviewer collect several selections on the same page into one Feedback item with one thread. The tool covers cases where an element click is too coarse or too precise: a cluster of elements, whitespace between elements, part of an image, or a visual region with no useful element.
 
 This spec extends the annotation package (`packages/annotation`), the shared contracts (`packages/shared`), the feedback API and the Dashboard and Review_Workspace display of feedback. It builds on the `pinpoint-mvp` spec and must not break it.
 
 Compatibility is a hard requirement. Existing Feedback, existing Anchors, the existing click-to-select flow, the Host_Interfaces and the API contract keep working unchanged. Feedback created with the Area_Tool must degrade safely in an older Widget build that does not know about areas. The browser extension (Phase 6) must be able to reuse the Area_Tool through the same Host_Interfaces.
 
-Out of scope: other annotation types (text labels, shapes, freehand lines that are not arrows), screenshots, touch and pen pressure features, realtime collaboration, and changes to the browser extension itself.
+Out of scope: groups that span more than one Page (a Group lives on one Page), other annotation types (text labels, shapes, freehand lines that are not arrows), screenshots, touch and pen pressure features, realtime collaboration, and changes to the browser extension itself.
 
 Numeric limits marked "(assumed)" are proposed defaults for this spec.
 
@@ -20,6 +20,10 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 - **Selection_Tool**: The active tool in Review_Mode: the Element_Tool, the Area_Tool or the Arrow_Tool.
 - **Arrow_Tool**: The Annotation_Package tool that lets a reviewer draw arrows on the host page by dragging from a start point to an end point.
 - **Arrow**: A straight line with an arrowhead at the end point, stored as a start point and an end point relative to the Reference_Anchor element.
+- **Group_Tool**: The Annotation_Package toggle that, while on, makes each selection made with the Element_Tool, Area_Tool or Arrow_Tool add a Group_Item to a draft Group instead of opening the Composer.
+- **Group**: The set of Group_Items attached to one Feedback item. A Feedback item with two or more Group_Items is Group_Feedback.
+- **Group_Item**: One member of a Group: an Anchor, and optionally an Area, on the Page of the Feedback. The first Group_Item is the Primary_Item.
+- **Primary_Item**: The first Group_Item. Its Anchor is stored in the Feedback `anchor` field, so it behaves as the Feedback Anchor for every client that does not know about Groups.
 - **Markup**: The Area, the Arrows, or both, attached to one Feedback item.
 - **Element_Tool**: The existing click-to-select behavior of Review_Mode.
 - **Stroke**: One continuous pointer drag from pointer down to pointer up while the Area_Tool is active.
@@ -206,7 +210,7 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 #### Acceptance Criteria
 
 1. THE `packages/shared` tests SHALL include property tests for Area round trip, canonical printing and rejection of invalid Areas.
-2. THE `packages/annotation` tests SHALL cover tool switching, painting, drawing arrows, undo and clear, Area computation and simplification, Reference_Anchor selection, listener cleanup and rendering with resolution failures.
+2. THE `packages/annotation` tests SHALL cover grouping, tool switching, painting, drawing arrows, undo and clear, Area computation and simplification, Reference_Anchor selection, listener cleanup and rendering with resolution failures.
 3. THE API tests SHALL cover feedback creation with and without `area`, invalid `area`, reattachment with `area`, and unchanged responses for requests without `area`.
 4. THE Acceptance_Suite SHALL include a scenario that paints an area and draws an arrow on the demo site, submits feedback, reloads, and sees the Area_Highlight and Pin in place.
 5. THE Acceptance_Suite SHALL include a compatibility scenario in which an Area_Feedback item loads in the previous Widget build as element Feedback.
@@ -229,3 +233,27 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 10. WHEN the reviewer presses Escape while an Arrow is being drawn, THE Annotation_Package SHALL cancel that Arrow only and keep earlier Markup.
 11. WHEN a Legacy_Widget loads Feedback whose Area contains Arrows, THE Legacy_Widget SHALL render it as element Feedback using its Reference_Anchor, as in Requirement 11.
 12. THE Arrow geometry SHALL be validated by the Area_Parser (Requirement 5), with each start and end coordinate in the allowed numeric range.
+
+### Requirement 16: Grouping tool
+
+**User Story:** As a reviewer, I want to select several elements or regions on one page and give feedback once, so that a repeated issue has one thread instead of many.
+
+#### Acceptance Criteria
+
+1. WHILE Review_Mode is on, THE Annotation_Package SHALL show a Group_Tool toggle in the tool switcher that can be on with any Selection_Tool, is off by default and exposes its state to assistive technology.
+2. WHILE the Group_Tool is on, WHEN a reviewer completes a selection (an element click, a painted region confirmed with Done, or an Arrow), THE Annotation_Package SHALL add it to the draft Group as a Group_Item, keep the Group_Tool on, and open no Composer.
+3. THE Annotation_Package SHALL show each draft Group_Item on the Paint_Layer with an item number inside the Pinpoint_UI_Root, and SHALL list the draft Group_Items in a Group list where the reviewer can remove one Group_Item or clear the draft Group.
+4. WHEN the reviewer chooses Done with at least one Group_Item, THE Annotation_Package SHALL open the Composer once for the whole Group. WHEN the Group has one Group_Item, THE Annotation_Package SHALL submit it as ordinary Feedback with no Group data.
+5. WHEN the reviewer submits, THE Annotation_Package SHALL create one Feedback item with one title, body, Category, Status and thread, and one Group_Item entry for each selection.
+6. THE Annotation_Package SHALL place every Group_Item of one Group on the Page of the Feedback, and SHALL NOT let the reviewer add a Group_Item while the page URL has changed to a different Canonical_URL; WHEN the Canonical_URL changes with a draft Group present, THE Annotation_Package SHALL warn the reviewer and discard the draft Group only after the reviewer confirms.
+7. THE Annotation_Package SHALL set no limit on the number of Group_Items, and THE API SHALL enforce only the existing request size limit; IF a Group exceeds that limit, THEN THE Annotation_Package SHALL show an error inside the Pinpoint_UI_Root and keep the draft Group so that the reviewer can remove Group_Items.
+8. THE Pin_Renderer SHALL render one Pin for each Group_Item. Each Pin SHALL show the Feedback number and the item number (for example 3.2) (assumed), and the Pin of the Primary_Item SHALL carry the Feedback number as defined in `pinpoint-mvp` Requirement 16.
+9. WHEN a reviewer activates any Pin of a Group, or hovers or focuses it, THE Annotation_Package SHALL open or emphasize the same thread and SHALL emphasize every Group_Item of that Group.
+10. THE Anchor_Resolver SHALL resolve each Group_Item independently. IF a Group_Item cannot be resolved, THEN THE Annotation_Package SHALL render the Pins and Area_Highlights of the others, mark the unresolved Group_Item as "Unlocated" in the thread, and keep showing the Feedback's data.
+11. THE Annotation_Package SHALL treat the Feedback as Unlocated_Feedback only when no Group_Item resolves.
+12. WHEN a reviewer reattaches an unresolved Group_Item, THE Annotation_Package SHALL replace only that Group_Item's Anchor and Area, using the reattach flow of Requirement 10 and `pinpoint-mvp` Requirement 28.
+13. THE `packages/shared` package SHALL define the Group schema, parser and printer, with the same validation rules as Requirement 5 applied to each Group_Item, and the Pinpoint_App SHALL store the additional Group_Items in a new nullable column separate from `anchor` and `area`, through a Prisma migration that changes no existing row.
+14. THE API SHALL accept an optional `group` field on `POST /api/projects/:projectId/feedback`; WHEN the request omits `group`, THE API SHALL behave as before this spec; THE API SHALL require `anchor` to be the Primary_Item Anchor; AND THE API SHALL return `group` (or `null`) in Feedback responses under the same Permission_Guard rules as other Feedback fields.
+15. WHEN a Legacy_Widget loads Group_Feedback, THE Legacy_Widget SHALL render it as element Feedback at the Primary_Item and SHALL NOT fail to load other Feedback.
+16. THE Dashboard SHALL show a "Group" indicator with the number of Group_Items on Group_Feedback, with a text label and not color alone, and the Review_Workspace SHALL emphasize all Group_Items of an open thread through the Bridge using optional fields.
+17. THE Acceptance_Suite SHALL include a scenario that groups three elements on the demo site, submits one Feedback item, reloads, and sees three Pins for one thread.

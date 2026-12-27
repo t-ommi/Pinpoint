@@ -210,8 +210,7 @@ test("Review_Mode Feedback on the hero CTA is saved, checked through the API and
   // Req 34.3: submit, then read the Feedback back through the API.
   const title = `Core flow ${randomUUID().slice(0, 8)}`;
   const body = "Created by the core review flow acceptance test.";
-  await composer.getByLabel("Title").fill(title);
-  await composer.getByLabel("Description").fill(body);
+  await composer.getByLabel("Feedback", { exact: true }).fill(`${title}\n${body}`);
   await composer.getByLabel("Category").selectOption("Bug");
   const created = page.waitForResponse(
     (r) =>

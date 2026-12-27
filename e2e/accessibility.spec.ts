@@ -80,7 +80,9 @@ async function openDashboardPage(page: Page, path: string): Promise<void> {
       page.getByRole("complementary", { name: "Feedback on this page" }).getByRole("listitem"),
     ).not.toHaveCount(0);
   }
-  await page.waitForLoadState("networkidle");
+  // Give late data requests a moment to settle. Bounded, because one stalled request (seen once
+  // in the framed Demo_Site on the deployment) keeps the page from ever reaching networkidle.
+  await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => undefined);
 }
 
 /** Fails on serious or critical axe violations; reports the others as annotations. */
@@ -276,7 +278,7 @@ test("Tab reaches the Widget controls with the focus ring, and Escape closes the
   await page.locator(CTA).click({ position: { x: 6, y: 6 } });
   const composer = root.getByRole("dialog", { name: "New feedback" });
   await expect(composer).toBeVisible();
-  await expect(composer.getByLabel("Title")).toBeFocused();
+  await expect(composer.getByLabel("Feedback", { exact: true })).toBeFocused();
   const inComposer: Focused[] = [];
   for (let i = 0; i < 6; i++) {
     await page.keyboard.press("Tab");

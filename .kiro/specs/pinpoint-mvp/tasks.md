@@ -555,6 +555,20 @@ Implementation language is TypeScript throughout, as in the design. Property tes
 - [x] 19. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
+- [x] 20. Post-MVP fixes: Composer font, one Feedback field and back buttons
+  - [x] 20.1 Set the token font family on each top-level shadow root element
+    - Composer, notice and reattach indicator set `font-family: var(--pp-font-family-sans)` themselves, like the panel and Pins; `styles.test.ts` checks every top-level element
+    - _Requirements: 16.8_
+  - [x] 20.2 Combine the Composer title and description into one Feedback field
+    - `splitFeedbackText` in `packages/shared/src/feedback-text.ts`; `LIMITS.feedbackBody.min` is 0; the Composer has one `textarea name="text"` labelled "Feedback" with a hint, validates 1 to 5,000 code points and sends the split title and body; Composer tests and the E2E specs fill the single field. Replaces the separate title and body fields of task 7.9
+    - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.6, 16.9, 16.10, 16.11, 17.1_
+  - [x] 20.3 Write property test for splitting Feedback text
+    - **Property 49: Splitting Feedback text keeps every character and fits the title limit**
+    - **Validates: Requirements 16.11**
+  - [x] 20.4 Add back buttons to the project pages
+    - Shared `BackButton` (outline button, left arrow, `next/link`) on the Review_Workspace, Feedback list and Settings pages ("Back to project") and the Feedback thread page ("Back to Feedback")
+    - _Requirements: 24.9_
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. The Acceptance_Suite tasks 18.2 to 18.4 are not optional, because Requirement 34 defines MVP completion by those tests passing.
@@ -600,7 +614,9 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     { "id": 28, "tasks": ["16.5", "16.6", "16.7"] },
     { "id": 29, "tasks": ["18.1", "18.6"] },
     { "id": 30, "tasks": ["18.2", "18.3", "18.4", "18.7"] },
-    { "id": 31, "tasks": ["18.5"] }
+    { "id": 31, "tasks": ["18.5"] },
+    { "id": 32, "tasks": ["20.1", "20.2", "20.4"] },
+    { "id": 33, "tasks": ["20.3"] }
   ]
 }
 ```

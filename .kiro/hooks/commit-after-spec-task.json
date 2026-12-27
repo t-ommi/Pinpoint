@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Commit after spec task",
+      "trigger": "PostTaskExec",
+      "description": "After each spec task finishes, commit the files changed for that task. Never pushes.",
+      "action": {
+        "type": "agent",
+        "prompt": "The spec task just finished. Create a git commit for it:\n1. Run `git status --porcelain` to see changed files.\n2. Stage only the files you created, modified, or deleted while doing this task (`git add -- <paths>`). Do not stage unrelated changes the user made; if unsure whether a file belongs to the task, leave it unstaged and mention it.\n3. If nothing is staged, skip the commit and say so.\n4. Commit with a concise message: a summary line referencing the task (e.g. `feat: <task id> <short description>`), plus a short body if useful.\n5. Do NOT push, amend, rebase, or force anything. If the commit fails (e.g. a pre-commit hook rejects it), report the error instead of bypassing it."
+      }
+    }
+  ]
+}

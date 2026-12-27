@@ -86,4 +86,25 @@ The App also checks `DIRECT_URL` at runtime (Req 2.1), and the export in the bui
 
 1. Both projects build green on a preview deployment.
 2. Promote, or merge to the production branch.
-3. Run the Acceptance_Suite against the deployed domains: `E2E_APP_URL=https://<app-domain> E2E_DEMO_URL=https://<demo-domain> pnpm test:e2e` (Req 34.13, 34.14).
+3. Run the Acceptance_Suite against the deployed domains (Req 34.13, 34.14): in GitHub, **Actions → Acceptance_Suite (production) → Run workflow**. The workflow (`.github/workflows/acceptance-production.yml`) runs `pnpm test:e2e` against the domains and then deletes the test data with `pnpm e2e:cleanup --confirm`, also when tests fail.
+
+## Production acceptance runs
+
+The Acceptance_Suite registers its own Users (`run-…@example.com`) and Projects through the public API, so it needs no secrets. Removing that data afterwards needs a database connection, which the workflow makes as a dedicated role that can only do the cleanup.
+
+One-time setup:
+
+1. In the Neon SQL Editor, on the production branch, create the role with SQL. Roles created in the Neon Console are added to `neon_superuser`, so do not use the Console for this one.
+
+   ```sql
+   CREATE ROLE pinpoint_e2e_cleanup WITH LOGIN PASSWORD '<long random password>';
+   ```
+
+2. Run the grants in `prisma/cleanup-role.sql` in the same editor. The role can read only the columns the cleanup filters on, and delete only Projects, Users and rate-limit hits; the rest goes through `ON DELETE CASCADE`. It cannot read password hashes, Feedback text or Sessions. `pnpm test:db` runs the cleanup as this role (`prisma/integration/cleanup-role.test.ts`), so a schema change that needs a new grant fails there first. Rerun the file on production after changing it.
+3. In GitHub, **Settings → Secrets and variables → Actions**:
+   - Variables: `E2E_APP_URL` (`https://<app-domain>`) and `E2E_DEMO_URL` (`https://<demo-domain>`).
+   - Secret: `CLEANUP_DATABASE_URL`, the production branch's direct (non-pooled) connection string with `pinpoint_e2e_cleanup` and its password as the user.
+
+`e2e/widget-slice.spec.ts` skips itself on deployments: it mints a dev Review_Token with the local database credentials. `core-review-flow.spec.ts` covers the same flow through the normal sign-in.
+
+The cleanup deletes every test User, so do not run the Acceptance_Suite against production from your machine while the workflow runs. To clean up after a local run against production, set `CLEANUP_DATABASE_URL` in your shell and run `pnpm e2e:cleanup` (dry run), then `pnpm e2e:cleanup --confirm`.

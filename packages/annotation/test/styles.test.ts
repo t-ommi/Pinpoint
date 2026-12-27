@@ -1,7 +1,14 @@
 // The shadow root stylesheet uses only design-token colors, border widths and font sizes (Req 30.7).
 import { STATUSES, tokensToCssVariables } from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
-import { BASE_STYLES, PIN_CLASS } from "../src/styles";
+import {
+  BASE_STYLES,
+  COMPOSER_CLASS,
+  NOTICE_CLASS,
+  PANEL_CLASS,
+  PIN_CLASS,
+  REATTACH_INDICATOR_CLASS,
+} from "../src/styles";
 
 const variables = tokensToCssVariables();
 
@@ -34,6 +41,21 @@ describe("annotation stylesheet", () => {
     for (const border of borders) expect(border).toMatch(/^var\(--pp-border-width\) solid var\(/);
   });
 
+  it("sets the font family on each top-level element, so host page rules on :host do not leak in", () => {
+    // Host page styles that match the host element override :host rules, so inheriting the
+    // font from :host alone gives the host page's font.
+    for (const cls of [
+      COMPOSER_CLASS,
+      NOTICE_CLASS,
+      PANEL_CLASS,
+      PIN_CLASS,
+      REATTACH_INDICATOR_CLASS,
+    ]) {
+      const block = new RegExp(`\\.${cls} \\{([^}]*)\\}`).exec(rules);
+      expect(block, cls).not.toBeNull();
+      expect(block![1], cls).toContain("font-family: var(--pp-font-family-sans);");
+    }
+  });
   it("gives each Status its own Pin color variable", () => {
     for (const status of STATUSES) {
       expect(rules).toContain(`.${PIN_CLASS}[data-status="${status}"] { background: var(--pp-`);

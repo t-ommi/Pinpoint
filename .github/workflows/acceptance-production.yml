@@ -1,0 +1,70 @@
+# Runs the Acceptance_Suite against the production deployment (Req 34.13), then deletes the
+# test data it created. Started by hand from the Actions tab.
+#
+# Repository settings (Settings → Secrets and variables → Actions):
+#   Variables  E2E_APP_URL           https://<app-domain>
+#              E2E_DEMO_URL          https://<demo-domain>
+#   Secret     CLEANUP_DATABASE_URL  Direct (non-pooled) URL of the production branch for the
+#                                    pinpoint_e2e_cleanup role (prisma/cleanup-role.sql)
+#
+# The suite itself needs no secrets: it registers its own Users through the public API.
+name: Acceptance_Suite (production)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time: the cleanup deletes every test User, including those of a run in progress.
+concurrency:
+  group: acceptance-production
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  acceptance:
+    name: Acceptance_Suite against production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      E2E_APP_URL: ${{ vars.E2E_APP_URL }}
+      E2E_DEMO_URL: ${{ vars.E2E_DEMO_URL }}
+    steps:
+      - name: Check configuration
+        env:
+          CLEANUP_DATABASE_URL: ${{ secrets.CLEANUP_DATABASE_URL }}
+        run: |
+          missing=()
+          [ -n "$E2E_APP_URL" ] || missing+=("variable E2E_APP_URL")
+          [ -n "$E2E_DEMO_URL" ] || missing+=("variable E2E_DEMO_URL")
+          [ -n "$CLEANUP_DATABASE_URL" ] || missing+=("secret CLEANUP_DATABASE_URL")
+          if [ ${#missing[@]} -gt 0 ]; then
+            printf 'Missing repository %s\n' "${missing[@]}"
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - id: install
+        run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run test:e2e
+      - name: Delete test data
+        # Also after failed or cancelled test runs, as long as the cleanup script was installed.
+        if: always() && steps.install.outcome == 'success'
+        env:
+          CLEANUP_DATABASE_URL: ${{ secrets.CLEANUP_DATABASE_URL }}
+        run: pnpm run e2e:cleanup --confirm
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-results-production
+          path: test-results/
+          retention-days: 7

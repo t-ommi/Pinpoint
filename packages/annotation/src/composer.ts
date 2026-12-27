@@ -8,6 +8,7 @@ import {
   LIMITS,
   type Anchor,
   type Category,
+  splitFeedbackText,
   type FeedbackDTO,
 } from "@pinpoint/shared";
 import type { Rect } from "./anchor-generator";
@@ -18,6 +19,7 @@ import {
   COMPOSER_CLASS,
   COMPOSER_ERROR_CLASS,
   COMPOSER_FIELD_CLASS,
+  COMPOSER_HINT_CLASS,
   COMPOSER_STATUS_CLASS,
   INTERACTIVE_CLASS,
 } from "./styles";
@@ -65,15 +67,17 @@ export function placeBeside(rect: Rect, size: Size, viewport: Size): Position {
   return fit(right, rect.top);
 }
 
-type Field = "title" | "body";
+/** Most characters the Feedback field accepts, so the body (at most the whole text) fits. */
+export const FEEDBACK_TEXT_MAX = LIMITS.feedbackBody.max;
 
-/** Per-field message naming the violated limit (Req 16.9). */
-function fieldMessage(field: Field, value: string): string {
-  const label = field === "title" ? "Title" : "Description";
-  const { max } = field === "title" ? LIMITS.feedbackTitle : LIMITS.feedbackBody;
-  const length = value.trim().length;
-  if (length === 0) return `${label} is required (1 to ${max} characters).`;
-  return `${label} must be at most ${max} characters (currently ${length}).`;
+/** Message naming the violated limit, or null when the text is within it (Req 16.9). */
+function textMessage(value: string): string | null {
+  const length = Array.from(value.trim()).length;
+  if (length === 0) return `Feedback is required (1 to ${FEEDBACK_TEXT_MAX} characters).`;
+  if (length > FEEDBACK_TEXT_MAX) {
+    return `Feedback must be at most ${FEEDBACK_TEXT_MAX} characters (currently ${length}).`;
+  }
+  return null;
 }
 
 /** Message for a failed submission, naming the reason (Req 16.6). */
@@ -124,30 +128,23 @@ export function createComposer(options: ComposerOptions): Composer {
   const { ui, api, onCreated } = options;
   const doc = ui.doc;
 
-  const titleInput = el(doc, "input", {
+  // One field: the first line becomes the title and the rest the body (splitFeedbackText).
+  const textInput = el(doc, "textarea", {
     attrs: {
-      id: "pp-composer-title",
-      name: "title",
-      type: "text",
-      autocomplete: "off",
-      "aria-describedby": "pp-composer-title-error",
+      id: "pp-composer-text",
+      name: "text",
+      rows: "5",
+      "aria-describedby": "pp-composer-text-hint pp-composer-text-error",
     },
   });
-  const titleError = el(doc, "p", {
-    className: COMPOSER_ERROR_CLASS,
-    attrs: { id: "pp-composer-title-error" },
+  const textHint = el(doc, "p", {
+    className: COMPOSER_HINT_CLASS,
+    text: "The first line becomes the title.",
+    attrs: { id: "pp-composer-text-hint" },
   });
-  const bodyInput = el(doc, "textarea", {
-    attrs: {
-      id: "pp-composer-body",
-      name: "body",
-      rows: "4",
-      "aria-describedby": "pp-composer-body-error",
-    },
-  });
-  const bodyError = el(doc, "p", {
+  const textError = el(doc, "p", {
     className: COMPOSER_ERROR_CLASS,
-    attrs: { id: "pp-composer-body-error" },
+    attrs: { id: "pp-composer-text-error" },
   });
   const categorySelect = el(
     doc,
@@ -162,11 +159,11 @@ export function createComposer(options: ComposerOptions): Composer {
   const cancelButton = el(doc, "button", { text: "Cancel", attrs: { type: "button" } });
   const submitButton = el(doc, "button", { text: "Add feedback", attrs: { type: "submit" } });
 
-  const field = (id: string, label: string, control: HTMLElement, error?: HTMLElement) =>
+  const field = (id: string, label: string, control: HTMLElement, extra: HTMLElement[] = []) =>
     el(doc, "div", { className: COMPOSER_FIELD_CLASS }, [
       el(doc, "label", { text: label, attrs: { for: id } }),
       control,
-      ...(error ? [error] : []),
+      ...extra,
     ]);
 
   const form = el(
@@ -183,8 +180,7 @@ export function createComposer(options: ComposerOptions): Composer {
     },
     [
       el(doc, "h2", { text: "New feedback", attrs: { id: "pp-composer-heading" } }),
-      field("pp-composer-title", "Title", titleInput, titleError),
-      field("pp-composer-body", "Description", bodyInput, bodyError),
+      field("pp-composer-text", "Feedback", textInput, [textHint, textError]),
       field("pp-composer-category", "Category", categorySelect),
       status,
       el(doc, "div", { className: COMPOSER_ACTIONS_CLASS }, [cancelButton, submitButton]),
@@ -200,25 +196,17 @@ export function createComposer(options: ComposerOptions): Composer {
   let session = 0;
   let destroyed = false;
 
-  const errors: Record<Field, { input: HTMLElement; message: HTMLElement }> = {
-    title: { input: titleInput, message: titleError },
-    body: { input: bodyInput, message: bodyError },
-  };
-
-  function setFieldError(name: Field, message: string | null): void {
-    const { input, message: node } = errors[name];
-    node.textContent = message ?? "";
-    if (message === null) input.removeAttribute("aria-invalid");
-    else input.setAttribute("aria-invalid", "true");
+  function setTextError(message: string | null): void {
+    textError.textContent = message ?? "";
+    if (message === null) textInput.removeAttribute("aria-invalid");
+    else textInput.setAttribute("aria-invalid", "true");
   }
 
   function reset(): void {
     form.reset();
-    titleInput.value = "";
-    bodyInput.value = "";
+    textInput.value = "";
     categorySelect.value = DEFAULT_CATEGORY;
-    setFieldError("title", null);
-    setFieldError("body", null);
+    setTextError(null);
     status.textContent = "";
     pending = false;
     submitButton.disabled = false;
@@ -250,9 +238,7 @@ export function createComposer(options: ComposerOptions): Composer {
   }
 
   function focusables(): HTMLElement[] {
-    return [titleInput, bodyInput, categorySelect, cancelButton, submitButton].filter(
-      (n) => !isDisabled(n),
-    );
+    return [textInput, categorySelect, cancelButton, submitButton].filter((n) => !isDisabled(n));
   }
 
   function onKeydown(event: KeyboardEvent): void {
@@ -282,21 +268,21 @@ export function createComposer(options: ComposerOptions): Composer {
 
   async function submit(): Promise<void> {
     if (pending || anchor === null) return;
-    setFieldError("title", null);
-    setFieldError("body", null);
+    setTextError(null);
     status.textContent = "";
+    const message = textMessage(textInput.value);
+    if (message !== null) {
+      setTextError(message);
+      textInput.focus();
+      return;
+    }
+    // Within FEEDBACK_TEXT_MAX, the split always fits the title and body limits.
     const parsed = ComposerInputSchema.safeParse({
-      title: titleInput.value,
-      body: bodyInput.value,
+      ...splitFeedbackText(textInput.value),
       category: categorySelect.value,
     });
     if (!parsed.success) {
-      const invalid = new Set(parsed.error.issues.map((i) => i.path[0]));
-      const order: Field[] = ["title", "body"];
-      const failing = order.filter((f) => invalid.has(f));
-      const values: Record<Field, string> = { title: titleInput.value, body: bodyInput.value };
-      for (const f of failing) setFieldError(f, fieldMessage(f, values[f]));
-      (failing[0] === undefined ? categorySelect : errors[failing[0]].input).focus();
+      categorySelect.focus();
       return;
     }
     const mine = session;
@@ -351,7 +337,7 @@ export function createComposer(options: ComposerOptions): Composer {
         form.hidden = false;
       }
       position();
-      titleInput.focus();
+      textInput.focus();
     },
     close() {
       if (destroyed || form.hidden) return;

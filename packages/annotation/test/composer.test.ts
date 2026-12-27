@@ -68,8 +68,7 @@ function setup(respond?: (input: CreateFeedbackInput) => Promise<ApiResult<Feedb
   });
   const q = <E extends Element>(sel: string) => root.shadow.querySelector<E>(sel)!;
   const form = () => q<HTMLFormElement>('[role="dialog"]');
-  const title = () => q<HTMLInputElement>('[name="title"]');
-  const body = () => q<HTMLTextAreaElement>('[name="body"]');
+  const text = () => q<HTMLTextAreaElement>('[name="text"]');
   const category = () => q<HTMLSelectElement>('[name="category"]');
   const submit = () => q<HTMLButtonElement>('button[type="submit"]');
   const cancel = () => q<HTMLButtonElement>('button[type="button"]');
@@ -80,8 +79,7 @@ function setup(respond?: (input: CreateFeedbackInput) => Promise<ApiResult<Feedb
     calls,
     createdList,
     form,
-    title,
-    body,
+    text,
     category,
     submit,
     cancel,
@@ -107,37 +105,55 @@ describe("placeBeside", () => {
 });
 
 describe("Composer", () => {
-  it("opens as a dialog with fields, default Other, and focus on the title", () => {
+  it("opens as a dialog with fields, default Other, and focus on the Feedback field", () => {
     const t = setup();
     t.composer.open(t.target, anchor("button"));
     expect(t.composer.isOpen).toBe(true);
     expect(t.form().hidden).toBe(false);
     expect([...t.category().options].map((o) => o.value)).toHaveLength(6);
     expect(t.category().value).toBe("Other");
-    expect(t.root.shadow.activeElement).toBe(t.title());
+    expect(t.root.shadow.activeElement).toBe(t.text());
   });
 
-  it("shows per-field errors, sends nothing and focuses the first invalid field", async () => {
+  it("shows an error for blank text, sends nothing and focuses the field", async () => {
     const t = setup();
     t.composer.open(t.target, anchor("button"));
-    t.title().value = "  ok  ";
-    t.body().value = "   ";
+    t.text().value = " \n  ";
     t.submit().click();
     await flush();
     expect(t.calls).toHaveLength(0);
-    expect(t.body().getAttribute("aria-invalid")).toBe("true");
-    expect(t.title().hasAttribute("aria-invalid")).toBe(false);
-    expect(t.root.shadow.getElementById("pp-composer-body-error")!.textContent).toMatch(/5000/);
-    expect(t.root.shadow.activeElement).toBe(t.body());
-    expect(t.title().value).toBe("  ok  ");
+    expect(t.text().getAttribute("aria-invalid")).toBe("true");
+    expect(t.root.shadow.getElementById("pp-composer-text-error")!.textContent).toMatch(/5000/);
+    expect(t.root.shadow.activeElement).toBe(t.text());
+    expect(t.text().value).toBe(" \n  ");
   });
 
-  it("sends the raw URL and trimmed values, disables submit until the response, then closes", async () => {
+  it("sends one-line Feedback with an empty body", async () => {
+    const t = setup();
+    t.composer.open(t.target, anchor("button"));
+    t.text().value = "  Logo is blurry  ";
+    t.submit().click();
+    await flush();
+    expect(t.calls.map((c) => [c.title, c.body])).toEqual([["Logo is blurry", ""]]);
+  });
+
+  it("cuts a long first line for the title and keeps the full text in the body", async () => {
+    const t = setup();
+    t.composer.open(t.target, anchor("button"));
+    const line = `${"word ".repeat(30)}end`;
+    t.text().value = line;
+    t.submit().click();
+    await flush();
+    expect(t.calls[0]!.title).toMatch(/ word…$/);
+    expect(Array.from(t.calls[0]!.title)).toHaveLength(120);
+    expect(t.calls[0]!.body).toBe(line);
+  });
+
+  it("sends the raw URL and the split text, disables submit until the response, then closes", async () => {
     const pending = deferred<ApiResult<FeedbackDTO>>();
     const t = setup(() => pending.promise);
     t.composer.open(t.target, anchor("button"));
-    t.title().value = "  Broken  ";
-    t.body().value = " Details ";
+    t.text().value = "  Broken  \n Details ";
     t.category().value = "Bug";
     t.submit().click();
     expect(t.submit().disabled).toBe(true);
@@ -159,17 +175,12 @@ describe("Composer", () => {
   it("keeps values and shows the reason when the request fails", async () => {
     const t = setup(() => Promise.resolve({ ok: false, kind: "timeout", message: "timeout" }));
     t.composer.open(t.target, anchor("button"));
-    t.title().value = "Title";
-    t.body().value = "Body";
+    t.text().value = "Title\nBody";
     t.category().value = "Design";
     t.submit().click();
     await flush();
     expect(t.composer.isOpen).toBe(true);
-    expect([t.title().value, t.body().value, t.category().value]).toEqual([
-      "Title",
-      "Body",
-      "Design",
-    ]);
+    expect([t.text().value, t.category().value]).toEqual(["Title\nBody", "Design"]);
     expect(t.submit().disabled).toBe(false);
     expect(t.root.shadow.querySelector('[role="status"]')!.textContent).toMatch(/timed out/);
   });
@@ -177,13 +188,13 @@ describe("Composer", () => {
   it("cancel discards values and returns focus to the selected element", () => {
     const t = setup();
     t.composer.open(t.target, anchor("button"));
-    t.title().value = "Draft";
+    t.text().value = "Draft";
     t.cancel().click();
     expect(t.composer.isOpen).toBe(false);
     expect(t.calls).toHaveLength(0);
     expect(document.activeElement).toBe(t.target);
     t.composer.open(t.target, anchor("button"));
-    expect(t.title().value).toBe("");
+    expect(t.text().value).toBe("");
   });
 
   it("a new selection keeps the values and submits with the new Anchor", async () => {
@@ -191,11 +202,10 @@ describe("Composer", () => {
     const other = document.createElement("a");
     document.body.appendChild(other);
     t.composer.open(t.target, anchor("button"));
-    t.title().value = "Title";
-    t.body().value = "Body";
+    t.text().value = "Title\nBody";
     t.composer.open(other, anchor("a"));
     expect(t.composer.target).toBe(other);
-    expect(t.title().value).toBe("Title");
+    expect(t.text().value).toBe("Title\nBody");
     t.submit().click();
     await flush();
     expect(t.calls[0]!.anchor).toEqual(anchor("a"));
@@ -206,8 +216,8 @@ describe("Composer", () => {
     t.composer.open(t.target, anchor("button"));
     t.submit().focus();
     t.submit().dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
-    expect(t.root.shadow.activeElement).toBe(t.title());
-    t.title().dispatchEvent(
+    expect(t.root.shadow.activeElement).toBe(t.text());
+    t.text().dispatchEvent(
       new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }),
     );
     expect(t.root.shadow.activeElement).toBe(t.submit());

@@ -5,12 +5,13 @@ import { fromDbCategory, fromDbStatus } from "@/server/enum-map";
 import type { DbStatus } from "@/server/enum-map";
 import { selectFeedbackPage } from "@/server/services/feedback";
 import type {
+  FeedbackContentUpdate,
   FeedbackRepo,
+  FeedbackRevisionRecord,
   FeedbackRow,
   FeedbackUpdate,
   FeedbackWriter,
   NewFeedbackRecord,
-  NewFeedbackRevisionRecord,
 } from "@/server/services/feedback";
 
 export type MemoryProject = { id: string; baseUrl: string; allowedOrigins: string[] };
@@ -27,7 +28,13 @@ export type MemoryFeedbackRepo = FeedbackRepo & {
   /** Errors to throw from the next `nextPinNumber` calls, in order. */
   pinNumberFailures: unknown[];
   /** Committed Revision records. */
-  revisions: NewFeedbackRevisionRecord[];
+  revisions: FeedbackRevisionRecord[];
+  /** Every `updateContent` call, including ones in rolled-back transactions or matching no row. */
+  contentUpdates: {
+    feedbackId: string;
+    expectedVersion: number;
+    update: FeedbackContentUpdate;
+  }[];
   /** Reply count per Feedback ID, read by `findFeedback`; missing IDs count 0. */
   replyCounts: Record<string, number>;
   /** Every `updateFeedback` call, including ones that matched no row. */
@@ -47,6 +54,7 @@ export function memoryFeedbackRepo(
     upsertFailures: [],
     pinNumberFailures: [],
     revisions: [],
+    contentUpdates: [],
     replyCounts: {},
     updates: [],
 
@@ -117,7 +125,30 @@ export function memoryFeedbackRepo(
           if (!feedback.some((f) => f.id === record.feedbackId)) {
             throw new Error("foreign key: feedback");
           }
+          // The database unique index on (feedbackId, version).
+          if (
+            revisions.some(
+              (r) => r.feedbackId === record.feedbackId && r.version === record.version,
+            )
+          ) {
+            throw Object.assign(new Error("unique: feedbackId, version"), { code: "P2002" });
+          }
           revisions.push(record);
+        },
+        async updateContent(projectId, feedbackId, expectedVersion, update) {
+          repo.contentUpdates.push({ feedbackId, expectedVersion, update });
+          const index = feedback.findIndex(
+            (f) =>
+              f.id === feedbackId &&
+              f.page.projectId === projectId &&
+              f.contentVersion === expectedVersion,
+          );
+          const row = feedback[index];
+          if (row === undefined) return null;
+          // Replaced, not mutated, so a rolled-back transaction leaves the stored row intact.
+          const next: FeedbackRow = { ...row, ...update };
+          feedback[index] = next;
+          return next;
         },
       };
       const result = await fn(writer);
@@ -177,6 +208,7 @@ export function memoryFeedbackRepo(
         next.status = update.status.status;
         next.resolvedAt = update.status.resolvedAt;
       }
+      if (update.priority !== undefined) next.priority = update.priority;
       if (update.anchor !== undefined) next.anchor = update.anchor;
       // The database CHECK constraint: resolved timestamp set exactly when Resolved (Req 20.4).
       if ((next.status === "RESOLVED") !== (next.resolvedAt !== null)) {

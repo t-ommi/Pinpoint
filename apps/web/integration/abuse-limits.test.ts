@@ -254,6 +254,8 @@ describe("failed writes leave nothing behind (Req 31.8)", () => {
               return row;
             },
             createRevision: (record) => tx.createRevision(record),
+            updateContent: (pid, fid, expected, update) =>
+              tx.updateContent(pid, fid, expected, update),
           }),
         ),
     };

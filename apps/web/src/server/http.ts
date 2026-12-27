@@ -55,6 +55,7 @@ import {
   PayloadTooLarge,
   Unauthorized,
   ValidationFailed,
+  VersionConflict,
 } from "./errors";
 import {
   ARCHIVED_READ_ONLY_OPERATIONS,
@@ -92,8 +93,12 @@ export const INTERNAL_ERROR_BODY: Readonly<ErrorResponse> = Object.freeze({
  */
 export function toErrorResponse(err: unknown): Response {
   if (err instanceof ApiError) {
-    const body: ErrorResponse = { error: { code: err.code, message: err.publicMessage } };
+    const body: ErrorResponse & { current?: unknown } = {
+      error: { code: err.code, message: err.publicMessage },
+    };
     if (err.fields !== undefined) body.error.fields = [...err.fields];
+    // A Content_Edit conflict also returns the item as currently stored (Req 9.12).
+    if (err instanceof VersionConflict) body.current = err.current;
     return json(body, { status: err.status, headers: err.headers });
   }
   return json(INTERNAL_ERROR_BODY, { status: 500 });

@@ -10,6 +10,7 @@ import type { RouteDeps } from "../http";
 import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { issueReviewToken } from "../review-token";
 import {
+  applyContentEdit,
   applyReattach,
   applyStatusChange,
   createFeedback,
@@ -41,12 +42,22 @@ const anchor: Anchor = {
 const newAnchor: Anchor = { ...anchor, selector: "main > a.signup", relativeX: 0.1 };
 const IN_PROGRESS = STATUSES[1];
 
-async function setup(role: MembershipRow["role"] = "MEMBER", options: { archived?: boolean } = {}) {
+/** A second User; `setup` gives them `otherRole` when set. */
+const otherId = "33333333-3333-4333-8333-333333333333";
+
+async function setup(
+  role: MembershipRow["role"] = "MEMBER",
+  options: { archived?: boolean; otherRole?: MembershipRow["role"] } = {},
+) {
   const repo = memoryFeedbackRepo(
     [{ id: projectId, baseUrl: `${site}/`, allowedOrigins: [] }],
     { [userId]: "Mia Member" },
     () => created,
   );
+  const roles: Record<string, MembershipRow["role"] | undefined> = {
+    [userId]: role,
+    [otherId]: options.otherRole,
+  };
   const deps: Partial<RouteDeps> = {
     rateLimit: unlimitedRateLimiter,
     now: () => now,
@@ -54,10 +65,12 @@ async function setup(role: MembershipRow["role"] = "MEMBER", options: { archived
     reviewTokenSecret: () => secret,
     readProjectOrigins: async (pid) =>
       pid === projectId ? { baseUrl: `${site}/`, allowedOrigins: [] } : null,
-    readMembership: async (pid, uid) =>
-      pid === projectId && uid === userId
-        ? { role, project: { id: projectId, archivedAt: options.archived ? created : null } }
-        : null,
+    readMembership: async (pid, uid) => {
+      const r = pid === projectId ? roles[uid] : undefined;
+      return r === undefined
+        ? null
+        : { role: r, project: { id: projectId, archivedAt: options.archived ? created : null } };
+    },
     readResource: async (pid, kind, id) =>
       kind === "feedback" && repo.feedback.some((f) => f.id === id && f.page.projectId === pid),
     logError: () => undefined,
@@ -81,8 +94,9 @@ async function patch(
   handler: Awaited<ReturnType<typeof setup>>["routes"]["PATCH"],
   feedbackId: string,
   body: unknown,
+  caller: string = userId,
 ) {
-  const { token } = await issueReviewToken(userId, projectId, now, { secret });
+  const { token } = await issueReviewToken(caller, projectId, now, { secret });
   const req = new Request(`${appUrl}/api/projects/${projectId}/feedback/${feedbackId}`, {
     method: "PATCH",
     headers: { authorization: `Bearer ${token}`, origin: site, "content-type": "application/json" },
@@ -204,9 +218,21 @@ describe("PATCH feedback: reattach", () => {
     const empty = await patch(routes.PATCH, feedback.id, {});
     expect(empty.status).toBe(400);
     expect((await errorOf(empty)).fields).toEqual(expect.arrayContaining(["status", "anchor"]));
-    const extra = await patch(routes.PATCH, feedback.id, { anchor: newAnchor, title: "x" });
-    expect(extra.status).toBe(400);
-    expect((await errorOf(extra)).fields).toEqual(["title"]);
+    const unknown = await patch(routes.PATCH, feedback.id, { anchor: newAnchor, color: "red" });
+    expect(unknown.status).toBe(400);
+    expect((await errorOf(unknown)).fields).toEqual(["color"]);
+  });
+
+  it("rejects a body mixing an Anchor with a content field, naming every offending field", async () => {
+    const { repo, feedback, routes } = await setup("MEMBER");
+    const mixed = await patch(routes.PATCH, feedback.id, { anchor: newAnchor, title: "x" });
+    expect(mixed.status).toBe(400);
+    // The mixed keys, plus the Content_Edit fields the body is missing.
+    expect([...((await errorOf(mixed)).fields ?? [])].sort()).toEqual(
+      ["anchor", "body", "category", "expectedVersion", "title"].sort(),
+    );
+    expect(repo.updates).toHaveLength(0);
+    expect(repo.contentUpdates).toHaveLength(0);
   });
 });
 
@@ -229,6 +255,220 @@ describe("PATCH feedback: guard", () => {
     });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: { code: "not_found", message: "Not found" } });
+  });
+});
+
+type FullDto = Dto & {
+  body: string;
+  category: string;
+  priority: string;
+  contentVersion: number;
+  editedAt: string | null;
+};
+
+describe("PATCH feedback: Priority (Req 6.1 to 6.4)", () => {
+  it("saves a Priority from a Member and leaves Content_Version and history alone", async () => {
+    const { repo, feedback, routes } = await setup("MEMBER");
+    const res = await patch(routes.PATCH, feedback.id, { priority: "Urgent" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ...feedback, priority: "Urgent" });
+    expect(repo.feedback[0]).toMatchObject({
+      priority: "URGENT",
+      contentVersion: 1,
+      editedAt: null,
+    });
+    expect(repo.revisions).toHaveLength(1);
+    expect(repo.contentUpdates).toHaveLength(0);
+  });
+
+  it("lets the Item_Author change Priority as a Reviewer, and an Owner who is not the author", async () => {
+    const author = await setup("REVIEWER", { otherRole: "OWNER" });
+    const own = await patch(author.routes.PATCH, author.feedback.id, { priority: "Low" });
+    expect(own.status).toBe(200);
+    const byOwner = await patch(
+      author.routes.PATCH,
+      author.feedback.id,
+      { priority: "High" },
+      otherId,
+    );
+    expect(byOwner.status).toBe(200);
+    expect(author.repo.feedback[0]?.priority).toBe("HIGH");
+  });
+
+  it("rejects a Reviewer who is not the author with 403 and changes nothing", async () => {
+    const { repo, feedback, routes } = await setup("MEMBER", { otherRole: "REVIEWER" });
+    const before = structuredClone(repo.feedback);
+    for (const body of [{ priority: "High" }, { priority: "High", anchor: newAnchor }]) {
+      const res = await patch(routes.PATCH, feedback.id, body, otherId);
+      expect(res.status).toBe(403);
+      expect((await errorOf(res)).code).toBe("forbidden");
+    }
+    expect(repo.feedback).toEqual(before);
+    expect(repo.updates).toHaveLength(0);
+  });
+
+  it.each([["None"], ["urgent"], [3]])(
+    "rejects priority %j with 400 naming priority",
+    async (priority) => {
+      const { repo, feedback, routes } = await setup("OWNER");
+      const res = await patch(routes.PATCH, feedback.id, { priority });
+      expect(res.status).toBe(400);
+      expect(await errorOf(res)).toMatchObject({ code: "validation_failed", fields: ["priority"] });
+      expect(repo.updates).toHaveLength(0);
+    },
+  );
+
+  it("does not write when the Priority is unchanged", async () => {
+    const { repo, feedback, routes } = await setup("MEMBER");
+    const res = await patch(routes.PATCH, feedback.id, { priority: "Medium" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(feedback);
+    expect(repo.updates).toHaveLength(0);
+  });
+
+  it("rejects a Priority change on an archived Project with 409", async () => {
+    const { repo, feedback, routes } = await setup("OWNER", { archived: true });
+    const res = await patch(routes.PATCH, feedback.id, { priority: "High" });
+    expect(res.status).toBe(409);
+    expect((await errorOf(res)).code).toBe("project_archived");
+    expect(repo.updates).toHaveLength(0);
+  });
+});
+
+describe("PATCH feedback: Content_Edit (Req 9.7 to 9.11, 9.16, 13.11)", () => {
+  const edit = { title: "Clipped label", body: "The CTA label is cut off", category: "Content" };
+
+  it("saves the content, bumps Content_Version, sets editedAt and stores Revision 2", async () => {
+    const { repo, feedback, routes } = await setup("REVIEWER");
+    const res = await patch(routes.PATCH, feedback.id, { ...edit, expectedVersion: 1 });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      ...feedback,
+      ...edit,
+      contentVersion: 2,
+      editedAt: now.toISOString(),
+    });
+    expect(repo.revisions.map((r) => r.version)).toEqual([1, 2]);
+    expect(repo.revisions[1]).toEqual({
+      feedbackId: feedback.id,
+      version: 2,
+      title: edit.title,
+      body: edit.body,
+      category: "CONTENT",
+      editorId: userId,
+    });
+    expect(repo.updates).toHaveLength(0);
+  });
+
+  it("returns the Feedback unchanged without a write when the content is the same", async () => {
+    const { repo, feedback, routes } = await setup("MEMBER");
+    const res = await patch(routes.PATCH, feedback.id, {
+      title: feedback.title,
+      body: feedback.body,
+      category: feedback.category,
+      expectedVersion: 1,
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(feedback);
+    expect(repo.contentUpdates).toHaveLength(0);
+    expect(repo.revisions).toHaveLength(1);
+  });
+
+  it.each([["OWNER"], ["MEMBER"], ["REVIEWER"]] as const)(
+    "rejects a %s who is not the author with 403 and changes nothing",
+    async (otherRole) => {
+      const { repo, feedback, routes } = await setup("MEMBER", { otherRole });
+      const before = structuredClone(repo.feedback);
+      const res = await patch(routes.PATCH, feedback.id, { ...edit, expectedVersion: 1 }, otherId);
+      expect(res.status).toBe(403);
+      expect((await errorOf(res)).code).toBe("forbidden");
+      expect(repo.feedback).toEqual(before);
+      expect(repo.contentUpdates).toHaveLength(0);
+    },
+  );
+
+  it("returns 409 version_conflict with the current Feedback for a stale expectedVersion", async () => {
+    const { repo, feedback, routes } = await setup("MEMBER");
+    const res = await patch(routes.PATCH, feedback.id, { ...edit, expectedVersion: 2 });
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: { code: string }; current: FullDto };
+    expect(body.error.code).toBe("version_conflict");
+    expect(body.current).toEqual(feedback);
+    expect(repo.contentUpdates).toHaveLength(0);
+    expect(repo.revisions).toHaveLength(1);
+  });
+
+  it("returns 409 with the winner's content when another edit saves between read and write", async () => {
+    const { repo, feedback, routes } = await setup("MEMBER");
+    const read = repo.findFeedback.bind(repo);
+    let raced = false;
+    repo.findFeedback = async (pid, fid) => {
+      const row = await read(pid, fid);
+      if (!raced) {
+        raced = true;
+        // Another edit commits Content_Version 2 after this request read version 1.
+        const stored = repo.feedback[0];
+        if (stored) repo.feedback[0] = { ...stored, title: "Winner", contentVersion: 2 };
+      }
+      return row;
+    };
+    const res = await patch(routes.PATCH, feedback.id, { ...edit, expectedVersion: 1 });
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: { code: string }; current: FullDto };
+    expect(body.error.code).toBe("version_conflict");
+    expect(body.current).toMatchObject({ title: "Winner", contentVersion: 2 });
+    expect(repo.feedback[0]).toMatchObject({ title: "Winner", contentVersion: 2 });
+    expect(repo.revisions).toHaveLength(1);
+  });
+
+  it("rejects a Content_Edit on an archived Project with 409 project_archived", async () => {
+    const { repo, feedback, routes } = await setup("OWNER", { archived: true });
+    const res = await patch(routes.PATCH, feedback.id, { ...edit, expectedVersion: 1 });
+    expect(res.status).toBe(409);
+    expect((await errorOf(res)).code).toBe("project_archived");
+    expect(repo.contentUpdates).toHaveLength(0);
+  });
+
+  it("rejects a Content_Edit without expectedVersion with 400 naming it", async () => {
+    const { repo, feedback, routes } = await setup("MEMBER");
+    const res = await patch(routes.PATCH, feedback.id, edit);
+    expect(res.status).toBe(400);
+    expect((await errorOf(res)).fields).toEqual(["expectedVersion"]);
+    expect(repo.contentUpdates).toHaveLength(0);
+  });
+});
+
+describe("applyContentEdit", () => {
+  const row = {
+    id: "f",
+    title: "Clipped",
+    body: "Label cut off",
+    category: "BUG" as const,
+    contentVersion: 3,
+    editedAt: null,
+    status: "OPEN",
+    priority: "HIGH",
+  };
+
+  it("is a conflict for a stale version, even with equal content", () => {
+    const same = { title: row.title, body: row.body, category: "Bug" as const };
+    expect(applyContentEdit(row, { ...same, expectedVersion: 2 }, now)).toEqual({
+      kind: "conflict",
+    });
+    expect(applyContentEdit(row, { ...same, expectedVersion: 3 }, now)).toEqual({ kind: "noop" });
+  });
+
+  it("updates content, version and editedAt and keeps every other field", () => {
+    const result = applyContentEdit(
+      row,
+      { title: "New", body: "", category: "Design", expectedVersion: 3 },
+      now,
+    );
+    expect(result).toEqual({
+      kind: "update",
+      row: { ...row, title: "New", body: "", category: "DESIGN", contentVersion: 4, editedAt: now },
+      revision: { version: 4, title: "New", body: "", category: "DESIGN" },
+    });
   });
 });
 

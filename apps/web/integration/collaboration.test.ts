@@ -499,6 +499,68 @@ describe("Status changes on the database (Req 20.1 to 20.4)", () => {
   });
 });
 
+describe("Content_Edit and Priority on the database (Req 6.4, 9.7, 9.10)", () => {
+  let owner: Claims;
+  let projectId: string;
+  let feedbackId: string;
+
+  beforeEach(async () => {
+    await truncateAll(prisma);
+    owner = await signIn(await createUser(prisma, "Olive Owner"), store);
+    projectId = await createProject(owner, "Site");
+    feedbackId = (await createFeedback(owner, projectId)).id;
+  });
+
+  const patch = (body: unknown) =>
+    call(feedbackItem().PATCH, `/api/projects/${projectId}/feedback/${feedbackId}`, {
+      method: "PATCH",
+      claims: owner,
+      body,
+      params: { projectId, feedbackId },
+    });
+
+  const revisions = () =>
+    prisma.revision.findMany({
+      where: { feedbackId },
+      orderBy: { version: "asc" },
+      select: { version: true, title: true, body: true, category: true },
+    });
+
+  it("saves the content and Revision 2 together, then gives 409 to a stale version", async () => {
+    const edit = { title: "Edited title", body: "Edited body", category: "Design" };
+    const res = await patch({ ...edit, expectedVersion: 1 });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ...edit, contentVersion: 2 });
+    const row = await prisma.feedback.findUniqueOrThrow({
+      where: { id: feedbackId },
+      select: { contentVersion: true, editedAt: true },
+    });
+    expect(row.contentVersion).toBe(2);
+    expect(row.editedAt).not.toBeNull();
+    expect((await revisions()).map((r) => r.version)).toEqual([1, 2]);
+    expect((await revisions())[1]).toEqual({ version: 2, ...edit, category: "DESIGN" });
+
+    const stale = await patch({ title: "Lost", body: "Lost", category: "Bug", expectedVersion: 1 });
+    expect(stale.status).toBe(409);
+    const body = (await stale.json()) as { error: { code: string }; current: { title: string } };
+    expect(body.error.code).toBe("version_conflict");
+    expect(body.current.title).toBe(edit.title);
+    expect(await revisions()).toHaveLength(2);
+  });
+
+  it("changes Priority without touching Content_Version or the Revisions", async () => {
+    const res = await patch({ priority: "Urgent" });
+    expect(res.status).toBe(200);
+    expect(
+      await prisma.feedback.findUniqueOrThrow({
+        where: { id: feedbackId },
+        select: { priority: true, contentVersion: true, editedAt: true },
+      }),
+    ).toEqual({ priority: "URGENT", contentVersion: 1, editedAt: null });
+    expect(await revisions()).toHaveLength(1);
+  });
+});
+
 describe("Invites on the database (Req 22.3, 22.6, 22.7, 22.8)", () => {
   let owner: Claims;
   let projectId: string;

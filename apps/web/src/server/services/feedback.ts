@@ -7,6 +7,7 @@
 import {
   CreateFeedbackInput,
   PERMISSIONS,
+  canOnItem,
   isOriginAllowed,
   normalizePageUrl,
   originOf,
@@ -15,6 +16,7 @@ import {
 import type {
   Anchor,
   Category,
+  ContentEditInput,
   EnvironmentSnapshot,
   FeedbackDTO,
   ListResponse,
@@ -22,6 +24,7 @@ import type {
   Role,
   SelectablePriority,
   Status,
+  TriagePatchInput,
 } from "@pinpoint/shared";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -39,12 +42,15 @@ import {
 } from "../enum-map";
 import type { DbCategory, DbPriority, DbStatus } from "../enum-map";
 import {
+  Forbidden,
   InvalidAnchorError,
   InvalidPageUrlError,
   NotFound,
   PageOriginNotAllowed,
+  ProjectArchived,
   StatusConflict,
   ValidationFailed,
+  VersionConflict,
 } from "../errors";
 
 /** Most Feedback returned for one Page in `pageUrl` mode (design: requirement gap 2). */
@@ -111,6 +117,20 @@ export type NewFeedbackRevisionRecord = {
   editorId: string;
 };
 
+/** A Revision of a Feedback at any Content_Version (Req 9.7, 12.1). */
+export type FeedbackRevisionRecord = Omit<NewFeedbackRevisionRecord, "version"> & {
+  version: number;
+};
+
+/** The content a Content_Edit writes, with the new Content_Version and edited timestamp. */
+export type FeedbackContentUpdate = {
+  title: string;
+  body: string;
+  category: DbCategory;
+  contentVersion: number;
+  editedAt: Date;
+};
+
 /** Writes available inside one database transaction. */
 export interface FeedbackWriter {
   /** Finds or creates the Page for `(projectId, canonicalUrl)`. */
@@ -121,7 +141,18 @@ export interface FeedbackWriter {
    */
   nextPinNumber(pageId: string): Promise<number>;
   createFeedback(record: NewFeedbackRecord): Promise<FeedbackRow>;
-  createRevision(record: NewFeedbackRevisionRecord): Promise<void>;
+  createRevision(record: FeedbackRevisionRecord): Promise<void>;
+  /**
+   * Writes `update` with `UPDATE ... WHERE id = ? AND contentVersion = expectedVersion` on a
+   * Visible_Feedback of `projectId` and returns the updated Feedback, or null when no row
+   * matched: missing, deleted, in another Project, or saved by another edit meanwhile.
+   */
+  updateContent(
+    projectId: string,
+    feedbackId: string,
+    expectedVersion: number,
+    update: FeedbackContentUpdate,
+  ): Promise<FeedbackRow | null>;
 }
 
 export interface FeedbackRepo {
@@ -162,6 +193,8 @@ export interface FeedbackRepo {
 /** Fields a `PATCH feedback` writes. Status and resolved timestamp are always written together. */
 export type FeedbackUpdate = {
   status?: { status: DbStatus; resolvedAt: Date | null };
+  /** A Priority change leaves Content_Version, editedAt and Revisions alone (Req 6.4). */
+  priority?: DbPriority;
   anchor?: Anchor;
 };
 
@@ -435,14 +468,25 @@ export function applyStatusChange(current: StatusState, next: Status, now: Date)
 }
 
 /** The `PATCH feedback` body fields that decide the operation. */
-export type PatchFeedbackFields = { status?: Status | undefined; anchor?: unknown };
+export type PatchFeedbackFields = {
+  status?: Status | undefined;
+  priority?: SelectablePriority | undefined;
+  anchor?: unknown;
+  expectedVersion?: number | undefined;
+};
 
 /**
- * The operation of a `PATCH feedback` body: a Status change when `status` is present, even with
- * an Anchor; otherwise a reattach (Req 20.5, 28.5).
+ * The Role-only operation the route guard checks for a `PATCH feedback` body: a Status change
+ * when `status` is present, even with an Anchor or Priority (Req 20.5); a reattach when only an
+ * Anchor, optionally with a Priority, is present (Req 28.5). A Content_Edit or a Priority-only
+ * body needs only Membership here (`feedback.view`); `patchFeedback` then applies the
+ * author-aware item rules `feedback.edit` and `feedback.priority` (Req 6.1, 6.2, 9.9).
  */
 export function operationForPatch(body: PatchFeedbackFields): Operation {
-  return body.status !== undefined ? "feedback.status" : "feedback.reattach";
+  if (body.expectedVersion !== undefined) return "feedback.view";
+  if (body.status !== undefined) return "feedback.status";
+  if (body.anchor !== undefined) return "feedback.reattach";
+  return "feedback.view";
 }
 
 /** Member when the body contains `status`, Reviewer when it contains only `anchor`. */
@@ -461,23 +505,162 @@ export function applyReattach<T extends { anchor: unknown }>(
   return { ...feedback, anchor };
 }
 
+/** The content fields of a Feedback that a Content_Edit replaces. */
+export type FeedbackContent = {
+  title: string;
+  body: string;
+  category: DbCategory;
+  contentVersion: number;
+};
+
+/** A validated Content_Edit request: the new content and the Content_Version it was based on. */
+export type ContentEdit = {
+  title: string;
+  body: string;
+  category: Category;
+  expectedVersion: number;
+};
+
+/** The Revision a Content_Edit stores, without its parent ID and editor. */
+export type ContentRevision = {
+  version: number;
+  title: string;
+  body: string;
+  category: DbCategory;
+};
+
+export type ContentEditResult<T> =
+  { kind: "noop" } | { kind: "conflict" } | { kind: "update"; row: T; revision: ContentRevision };
+
 /**
- * Applies a validated `PATCH feedback` body. The Anchor was already accepted by the
- * Anchor_Parser in `PatchFeedbackInput` (Req 28.8). A Status change is written with the expected
- * current Status in the `where`, so a concurrent change gives 409 and writes nothing. A request
- * that changes nothing returns the Feedback as stored (Req 20.8).
+ * The Content_Edit decision (design "services/feedback.ts"), pure:
+ * - `conflict` when `expectedVersion` is not the stored Content_Version (Req 9.10), checked
+ *   first so a stale client never gets a silent success;
+ * - `noop` when title, body and Category equal the stored content (Req 9.8);
+ * - otherwise `update`: the new content, Content_Version + 1 and `editedAt = now` (Req 9.7),
+ *   with every other field of `row` kept (Req 9.16), and the Revision of the new content.
+ */
+export function applyContentEdit<T extends FeedbackContent & { editedAt: Date | null }>(
+  row: T,
+  edit: ContentEdit,
+  now: Date,
+): ContentEditResult<T> {
+  if (edit.expectedVersion !== row.contentVersion) return { kind: "conflict" };
+  const category = toDbCategory(edit.category);
+  if (edit.title === row.title && edit.body === row.body && category === row.category) {
+    return { kind: "noop" };
+  }
+  const version = row.contentVersion + 1;
+  return {
+    kind: "update",
+    row: {
+      ...row,
+      title: edit.title,
+      body: edit.body,
+      category,
+      contentVersion: version,
+      editedAt: now,
+    },
+    revision: { version, title: edit.title, body: edit.body, category },
+  };
+}
+
+/** The caller of `patchFeedback`: User ID, current Role and whether the Project is archived. */
+export type PatchActor = { userId: string; role: Role; archived: boolean };
+
+/** A validated `PATCH feedback` body: a triage patch or a Content_Edit. */
+export type PatchFeedbackRequest = TriagePatchInput | ContentEditInput;
+
+/**
+ * Applies a validated `PATCH feedback` body (design "services/feedback.ts").
+ *
+ * The route guard has already checked Membership and, for `status` and `anchor`, the Role
+ * (`operationForPatch`). Here the item rules that depend on authorship run against the stored
+ * Feedback, in the guard order Not_Found_Response, 403, 409:
+ * - a Content_Edit needs `feedback.edit`, so only the Item_Author, never another Owner (Req 9.9);
+ * - a `priority` needs `feedback.priority`: Owner, Member or the Item_Author (Req 6.1, 6.2);
+ * - either write on an archived Project is 409 `project_archived` (Req 13.11).
+ * No write happens before every check passes.
  */
 export async function patchFeedback(
   repo: FeedbackRepo,
   projectId: string,
   feedbackId: string,
-  input: PatchFeedbackFields & { anchor?: Anchor | undefined },
+  input: PatchFeedbackRequest,
   now: Date,
+  actor: PatchActor,
 ): Promise<FeedbackDTO> {
   const current = await repo.findFeedback(projectId, feedbackId);
   if (current === null) throw new NotFound();
   const { replyCount: _replyCount, ...row } = current;
+  const isAuthor = row.authorId === actor.userId;
 
+  if ("expectedVersion" in input) {
+    if (!canOnItem(actor.role, "feedback.edit", isAuthor)) throw new Forbidden();
+    if (actor.archived) throw new ProjectArchived();
+    return saveContentEdit(repo, projectId, row, input, now);
+  }
+
+  if (input.priority !== undefined) {
+    if (!canOnItem(actor.role, "feedback.priority", isAuthor)) throw new Forbidden();
+    if (actor.archived) throw new ProjectArchived();
+  }
+  return saveTriagePatch(repo, projectId, row, input, now);
+}
+
+/**
+ * Writes a Content_Edit and its Revision in one transaction. The update is conditional on the
+ * Content_Version read, so of two edits with the same `expectedVersion` exactly one saves; the
+ * other gets 409 `version_conflict` with the Feedback as now stored (Req 9.10, 9.12).
+ */
+async function saveContentEdit(
+  repo: FeedbackRepo,
+  projectId: string,
+  row: FeedbackRow,
+  edit: ContentEdit,
+  now: Date,
+): Promise<FeedbackDTO> {
+  const result = applyContentEdit(row, edit, now);
+  if (result.kind === "noop") return toFeedbackDTO(row);
+  if (result.kind === "update") {
+    const next = result.row;
+    const updated = await repo.transaction(async (tx) => {
+      const saved = await tx.updateContent(projectId, row.id, row.contentVersion, {
+        title: next.title,
+        body: next.body,
+        category: next.category,
+        contentVersion: next.contentVersion,
+        editedAt: now,
+      });
+      if (saved === null) return null;
+      // Only the Item_Author can save a Content_Edit, so the author is the editor.
+      await tx.createRevision({ feedbackId: row.id, editorId: row.authorId, ...result.revision });
+      return saved;
+    });
+    if (updated !== null) return toFeedbackDTO(updated);
+  }
+  // Stale `expectedVersion`, or another edit won the conditional write.
+  const latest = await repo.findFeedback(projectId, row.id);
+  if (latest === null) throw new NotFound();
+  const { replyCount: _replyCount, ...latestRow } = latest;
+  throw new VersionConflict(toFeedbackDTO(latestRow));
+}
+
+/**
+ * Writes the Status, Priority and Anchor of a triage patch. The Anchor was already accepted by
+ * the Anchor_Parser in `PatchFeedbackInput` (Req 28.8). A Status change is written with the
+ * expected current Status in the `where`, so a concurrent change gives 409 and writes nothing. A
+ * request that changes nothing returns the Feedback as stored (Req 20.8). Content, Content_Version
+ * and editedAt are never written here (Req 6.4).
+ */
+async function saveTriagePatch(
+  repo: FeedbackRepo,
+  projectId: string,
+  row: FeedbackRow,
+  input: TriagePatchInput,
+  now: Date,
+): Promise<FeedbackDTO> {
+  const feedbackId = row.id;
   const update: FeedbackUpdate = {};
   if (input.status !== undefined) {
     const before: StatusState = { status: fromDbStatus(row.status), resolvedAt: row.resolvedAt };
@@ -486,8 +669,14 @@ export async function patchFeedback(
       update.status = { status: toDbStatus(after.status), resolvedAt: after.resolvedAt };
     }
   }
+  if (input.priority !== undefined) {
+    const priority = toDbPriority(input.priority);
+    if (priority !== row.priority) update.priority = priority;
+  }
   if (input.anchor !== undefined) update.anchor = applyReattach(row, input.anchor).anchor;
-  if (update.status === undefined && update.anchor === undefined) return toFeedbackDTO(row);
+  if (update.status === undefined && update.priority === undefined && update.anchor === undefined) {
+    return toFeedbackDTO(row);
+  }
 
   const expectedStatus = update.status !== undefined ? row.status : null;
   const updated = await repo.updateFeedback(projectId, feedbackId, expectedStatus, update);
@@ -560,6 +749,21 @@ function prismaWriter(tx: Prisma.TransactionClient): FeedbackWriter {
     createRevision: async (record) => {
       await tx.revision.create({ data: record, select: { id: true } });
     },
+    // `UPDATE ... WHERE id = ? AND contentVersion = expected`: a concurrent edit that committed
+    // first changed the Content_Version, so this one matches no row (Req 9.10).
+    updateContent: async (projectId, feedbackId, expectedVersion, update) => {
+      const { count } = await tx.feedback.updateMany({
+        where: {
+          id: feedbackId,
+          page: { projectId },
+          contentVersion: expectedVersion,
+          deletedAt: null,
+        },
+        data: update,
+      });
+      if (count === 0) return null;
+      return tx.feedback.findFirst({ where: { id: feedbackId }, select: feedbackSelect });
+    },
   };
 }
 
@@ -622,6 +826,7 @@ export function createPrismaFeedbackRepo(db: DbSource): FeedbackRepo {
         data.status = update.status.status;
         data.resolvedAt = update.status.resolvedAt;
       }
+      if (update.priority !== undefined) data.priority = update.priority;
       if (update.anchor !== undefined) data.anchor = update.anchor as Prisma.InputJsonObject;
       return prisma.$transaction(async (tx) => {
         const { count } = await tx.feedback.updateMany({ where, data });

@@ -6,6 +6,7 @@ import {
   FeedbackParams,
   PatchFeedbackInput,
   ProjectParams,
+  isContentEdit,
 } from "@pinpoint/shared";
 import type { FeedbackDTO, ListResponse, Role } from "@pinpoint/shared";
 import { defineRoute, json } from "../http";
@@ -83,9 +84,10 @@ export function feedbackCollectionRoutes(
 
 /**
  * `GET /api/projects/:projectId/feedback/:feedbackId`: author name and Reply count (Req 17.5).
- * `PATCH`: Status change and/or reattach (Req 20, 28.5, 28.8). A body with `status` needs
- * `feedback.status` (Member); an Anchor-only body needs `feedback.reattach` (Reviewer). Both
- * operations are rejected with 409 on an archived Project.
+ * `PATCH`: a triage patch (Status, Priority, Anchor; Req 6, 20, 28.5, 28.8) or a Content_Edit
+ * (Req 9.7 to 9.11). A body with `status` needs `feedback.status` (Member); an Anchor body needs
+ * `feedback.reattach` (Reviewer); `priority` needs Owner, Member or the Item_Author; a
+ * Content_Edit needs the Item_Author. Every write is rejected with 409 on an archived Project.
  */
 export function feedbackItemRoutes(
   repo: FeedbackRepo,
@@ -108,14 +110,23 @@ export function feedbackItemRoutes(
     {
       widget: true,
       // Annotated, so `defineRoute` infers the selector type (Member for `status`, Reviewer for
-      // an Anchor only; Req 20.5, 28.5).
-      op: ({ body }: { body: PatchFeedbackInput }) => operationForPatch(body),
+      // an Anchor only, Membership for a Content_Edit or a Priority only; Req 20.5, 28.5).
+      op: ({ body }: { body: PatchFeedbackInput }) =>
+        isContentEdit(body) ? "feedback.view" : operationForPatch(body),
       rateLimit: true,
       params: FeedbackParams,
       body: PatchFeedbackInput,
       resource: (params) => ({ kind: "feedback", id: params.feedbackId }),
-      handler: async ({ params, body, now }) =>
-        json(await patchFeedback(repo, params.projectId, params.feedbackId, body, now)),
+      // The service checks the author-aware rules for a Content_Edit and a Priority change
+      // against the stored Feedback (Req 6.1, 6.2, 9.9, 13.11).
+      handler: async ({ params, body, now, principal, member }) =>
+        json(
+          await patchFeedback(repo, params.projectId, params.feedbackId, body, now, {
+            userId: principal.userId,
+            role: member.role,
+            archived: member.archived,
+          }),
+        ),
     },
     deps,
   );

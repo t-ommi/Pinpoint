@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Pinpoint feedback is anchored to one element, chosen by clicking it. This spec adds two selection tools. The Area_Tool lets a reviewer paint ("colour in") a region of the host page with the pointer and attach feedback to that region. The Arrow_Tool lets a reviewer draw arrows that point at things on the page, alone or together with a painted region. The Group_Tool lets a reviewer collect several selections on the same page into one Feedback item with one thread. The tool covers cases where an element click is too coarse or too precise: a cluster of elements, whitespace between elements, part of an image, or a visual region with no useful element.
+Pinpoint feedback is anchored to one element, chosen by clicking it. This spec adds two selection tools and a grouping toggle. The Area_Tool lets a reviewer paint ("colour in") a region of the host page with the pointer and attach feedback to that region. The Arrow_Tool lets a reviewer draw arrows that point at things on the page, alone or together with a painted region. The Group_Tool lets a reviewer collect several selections on the same page into one Feedback item with one thread. The tool covers cases where an element click is too coarse or too precise: a cluster of elements, whitespace between elements, part of an image, or a visual region with no useful element.
 
 This spec extends the annotation package (`packages/annotation`), the shared contracts (`packages/shared`), the feedback API and the Dashboard and Review_Workspace display of feedback. It builds on the `pinpoint-mvp` spec and must not break it.
 
@@ -17,7 +17,7 @@ Numeric limits marked "(assumed)" are proposed defaults for this spec.
 Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_Package, Review_Mode, Anchor, Anchor_Generator, Anchor_Resolver, Pin, Pin_Renderer, Composer, Host_Interfaces, Pinpoint_UI_Root, Unlocated_Feedback, Review_Workspace, Bridge).
 
 - **Area_Tool**: The Annotation_Package tool that lets a reviewer paint a region of the host page and select it for feedback.
-- **Selection_Tool**: The active tool in Review_Mode: the Element_Tool, the Area_Tool or the Arrow_Tool.
+- **Selection_Tool**: The active tool in Review_Mode: the Element_Tool, the Area_Tool or the Arrow_Tool. The Group_Tool is a toggle that works with any Selection_Tool and is not itself a Selection_Tool.
 - **Arrow_Tool**: The Annotation_Package tool that lets a reviewer draw arrows on the host page by dragging from a start point to an end point.
 - **Arrow**: A straight line with an arrowhead at the end point, stored as a start point and an end point relative to the Reference_Anchor element.
 - **Group_Tool**: The Annotation_Package toggle that, while on, makes each selection made with the Element_Tool, Area_Tool or Arrow_Tool add a Group_Item to a draft Group instead of opening the Composer.
@@ -101,7 +101,7 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 
 1. THE `packages/shared` package SHALL define an Area schema, a parser, a printer and TypeScript types, used by the Annotation_Package, the API and the Pinpoint_App.
 2. THE Area SHALL consist of a `version`, a bounding box, a simplified painted shape (a list of polygons or rectangles, possibly empty) and a list of Arrows (possibly empty) with at least one of the two non-empty, all coordinates relative to the Reference_Anchor element's bounding box and expressed as numbers in a bounded range.
-3. THE Area_Parser SHALL reject an Area larger than 8192 UTF-8 bytes (assumed), unknown fields, an unsupported version, out of range coordinates more than 64 shape vertices per polygon (assumed), more than 10 Arrows (assumed) and an Area with neither a painted shape nor an Arrow.
+3. THE Area_Parser SHALL reject an Area larger than 8192 UTF-8 bytes (assumed), unknown fields, an unsupported version, out of range coordinates, more than 64 shape vertices per polygon (assumed), more than 10 Arrows (assumed), and an Area with neither a painted shape nor an Arrow.
 4. THE Area_Printer SHALL produce identical text for equal Areas, and parsing a printed Area SHALL return an equal Area (round trip).
 5. WHEN the Annotation_Package computes an Area from Strokes, THE Annotation_Package SHALL simplify the shape so the result meets the limits in criterion 3 while keeping the painted region within 4 CSS pixels (assumed) of the original.
 6. THE Pinpoint_App SHALL store the Area in a new nullable column on Feedback, separate from the `anchor` column, through a Prisma migration that leaves existing rows and the Anchor `CHECK` constraint unchanged.
@@ -199,9 +199,9 @@ Terms defined in the `pinpoint-mvp` spec keep their meaning (Widget, Annotation_
 #### Acceptance Criteria
 
 1. THE Annotation_Package SHALL provide a keyboard way to define an area: move a rectangular selection with arrow keys and resize it with Shift plus arrow keys (assumed), then confirm with Enter.
-   1a. THE Annotation_Package SHALL provide a keyboard way to place an Arrow: move the start point with arrow keys, press Enter, move the end point with arrow keys, then press Enter again to confirm (assumed).
-2. THE Annotation_Package SHALL announce the tool state, Stroke count and confirmation result through a live region inside the Pinpoint_UI_Root.
-3. THE Annotation_Package SHALL respect the reduced motion preference for any animation of the Paint_Layer and Area_Highlights.
+2. THE Annotation_Package SHALL provide a keyboard way to place an Arrow: move the start point with arrow keys, press Enter, move the end point with arrow keys, then press Enter again to confirm (assumed).
+3. THE Annotation_Package SHALL announce the tool state, Stroke count and confirmation result through a live region inside the Pinpoint_UI_Root.
+4. THE Annotation_Package SHALL respect the reduced motion preference for any animation of the Paint_Layer and Area_Highlights.
 
 ### Requirement 14: Tests
 

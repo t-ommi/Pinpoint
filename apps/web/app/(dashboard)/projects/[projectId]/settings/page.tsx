@@ -5,6 +5,7 @@
 import { can } from "@pinpoint/shared";
 import type { Metadata } from "next";
 
+import { BackButton } from "@/components/back-button";
 import { getEnv } from "@/server/env";
 import { getProjectContext } from "@/server/project-context";
 
@@ -25,9 +26,12 @@ export default async function ProjectSettingsPage({
   const { projectId } = await params;
   const { user, project, role } = await getProjectContext(projectId);
 
+  const back = <BackButton href={`/projects/${projectId}`}>Back to project</BackButton>;
+
   if (!can(role, "project.settings")) {
     return (
       <section className="flex flex-col gap-2">
+        {back}
         <h1 className="text-2xl font-semibold">Project settings</h1>
         <p className="text-muted-foreground">
           Only Owners of this project can manage its settings.
@@ -38,7 +42,10 @@ export default async function ProjectSettingsPage({
 
   return (
     <section className="flex max-w-3xl flex-col gap-10">
-      <h1 className="text-2xl font-semibold">Project settings</h1>
+      <div className="flex flex-col gap-3">
+        {back}
+        <h1 className="text-2xl font-semibold">Project settings</h1>
+      </div>
       <SettingsForm
         projectId={project.id}
         initial={{

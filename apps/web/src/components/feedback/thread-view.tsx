@@ -7,6 +7,7 @@ import type { FeedbackDTO, ListResponse, ReplyDTO, Role, Status } from "@pinpoin
 import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { BackButton } from "@/components/back-button";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import {
@@ -147,12 +148,7 @@ export function ThreadView({
           <Text as="h3" value={feedback.title} className="break-words text-lg font-semibold" />
         ) : (
           <>
-            <Link
-              href={`/projects/${projectId}/feedback`}
-              className="text-sm text-muted-foreground hover:text-foreground"
-            >
-              Back to Feedback
-            </Link>
+            <BackButton href={`/projects/${projectId}/feedback`}>Back to Feedback</BackButton>
             <Text as="h1" value={feedback.title} className="break-words text-2xl font-semibold" />
           </>
         )}

@@ -75,7 +75,8 @@ function expectNoHandlerAttributes(): void {
 
 function expectNoScriptRan(): void {
   expect((globalThis as Record<string, unknown>)[FLAG]).toBeUndefined();
-  expect(document.querySelectorAll("script, img, svg, iframe")).toHaveLength(0);
+  // Lucide icons (class "lucide") are the app's own markup; the injected <svg> has no class.
+  expect(document.querySelectorAll("script, img, svg:not(.lucide), iframe")).toHaveLength(0);
   expectNoHandlerAttributes();
 }
 

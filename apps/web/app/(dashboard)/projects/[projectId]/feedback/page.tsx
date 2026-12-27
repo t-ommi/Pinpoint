@@ -3,6 +3,7 @@
 // every request. A filter change in the client calls `router.replace`, which renders this page
 // again with the new `searchParams`.
 import type { Metadata } from "next";
+import { BackButton } from "@/components/back-button";
 import { FeedbackBrowser } from "@/components/feedback/feedback-browser";
 import { filtersToQuery, queryToFilters } from "@/lib/feedback-query";
 import { loadFeedbackList, loadFilterOptions } from "@/server/dashboard-feedback";
@@ -27,7 +28,10 @@ export default async function FeedbackPage({
   ]);
   return (
     <section className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Feedback</h1>
+      <div className="flex flex-col gap-3">
+        <BackButton href={`/projects/${projectId}`}>Back to project</BackButton>
+        <h1 className="text-2xl font-semibold">Feedback</h1>
+      </div>
       {/* A new key per filter set resets the loaded pages when the filters change. */}
       <FeedbackBrowser
         key={query}

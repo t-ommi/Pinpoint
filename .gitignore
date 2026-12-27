@@ -30,4 +30,3 @@ blob-report/
 .DS_Store
 *.log
 .vercel
-.kiro/hooks/

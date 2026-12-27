@@ -10,8 +10,11 @@
 import { request as playwrightRequest } from "@playwright/test";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 import type {
+  Anchor,
+  Category,
   FeedbackDTO,
   ListResponse,
+  ReplyDTO,
   ReviewTokenResponse,
   Role,
   Status,
@@ -32,15 +35,26 @@ export type ProjectDTO = {
   role: Role;
 };
 
-/** `CreatedInviteDTO` from apps/web/src/server/services/invites.ts. */
-export type CreatedInviteDTO = {
+/** `InviteDTO` from apps/web/src/server/services/invites.ts. */
+export type InviteDTO = {
   id: string;
   projectId: string;
   email: string;
   role: Role;
   expiresAt: string;
   createdAt: string;
-  inviteLink: string;
+};
+
+/** `CreatedInviteDTO` from apps/web/src/server/services/invites.ts. */
+export type CreatedInviteDTO = InviteDTO & { inviteLink: string };
+
+/** The `POST /api/projects/:projectId/feedback` body (`CreateFeedbackInput`). */
+export type CreateFeedbackBody = {
+  pageUrl: string;
+  title: string;
+  body: string;
+  category: Category;
+  anchor: Anchor;
 };
 
 export type AcceptedInviteDTO = { projectId: string; role: Role };
@@ -187,6 +201,14 @@ export class ApiClient {
     return (await res.json()) as CreatedInviteDTO;
   }
 
+  /** Pending Invites of a Project (`GET /api/projects/:projectId/invites`, Owner only). */
+  async listInvites(projectId: string): Promise<InviteDTO[]> {
+    const path = `/api/projects/${projectId}/invites`;
+    const res = await this.request.get(path);
+    await expectStatus(res, 200, `GET ${path}`);
+    return ((await res.json()) as ListResponse<InviteDTO>).items;
+  }
+
   /** Accepts an Invite by its Invite_Link or raw token. */
   async acceptInvite(inviteLinkOrToken: string): Promise<AcceptedInviteDTO> {
     const token = URL.canParse(inviteLinkOrToken)
@@ -221,6 +243,28 @@ export class ApiClient {
     const res = await this.request.get(path);
     await expectStatus(res, 200, `GET ${path}`);
     return (await res.json()) as FeedbackDTO;
+  }
+
+  /** Creates Feedback with this context's Session, as the Widget would with a Review_Token. */
+  async createFeedback(projectId: string, input: CreateFeedbackBody): Promise<FeedbackDTO> {
+    const path = `/api/projects/${projectId}/feedback`;
+    const res = await this.request.post(path, { data: input });
+    await expectStatus(res, 201, `POST ${path}`);
+    return (await res.json()) as FeedbackDTO;
+  }
+
+  async listReplies(projectId: string, feedbackId: string): Promise<ReplyDTO[]> {
+    const path = `/api/projects/${projectId}/feedback/${feedbackId}/replies`;
+    const res = await this.request.get(path);
+    await expectStatus(res, 200, `GET ${path}`);
+    return ((await res.json()) as ListResponse<ReplyDTO>).items;
+  }
+
+  async createReply(projectId: string, feedbackId: string, body: string): Promise<ReplyDTO> {
+    const path = `/api/projects/${projectId}/feedback/${feedbackId}/replies`;
+    const res = await this.request.post(path, { data: { body } });
+    await expectStatus(res, 201, `POST ${path}`);
+    return (await res.json()) as ReplyDTO;
   }
 
   /** `PATCH` a Feedback Status. Returns the raw response so 403 and 404 can be asserted. */

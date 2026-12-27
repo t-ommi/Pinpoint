@@ -10,9 +10,13 @@
 //   the resource, so an Invite of another Project gives the Not_Found_Response.
 // - `GET /invites/:token` and `POST /invites/:token/accept` need only a signed-in User. Every
 //   invalid Invite gives the same 410 body (Req 22.6).
-import { CreateInviteInput, InviteParams, ProjectParams } from "@pinpoint/shared";
+import {
+  CreateInviteInput,
+  InviteParams,
+  InviteTokenParams,
+  ProjectParams,
+} from "@pinpoint/shared";
 import type { ListResponse } from "@pinpoint/shared";
-import { z } from "zod";
 import { defaultRouteDeps, defineRoute, json } from "../http";
 import type { RouteDeps, RouteHandler } from "../http";
 import {
@@ -23,12 +27,6 @@ import {
   showInvite,
 } from "../services/invites";
 import type { InviteDTO, InviteRepo } from "../services/invites";
-
-/**
- * Path of `/invites/:token`. Any string is accepted here; a token of the wrong shape matches no
- * Invite and gets the generic 410, the same as an unknown one (Req 22.6).
- */
-export const InviteTokenParams = z.strictObject({ token: z.string() });
 
 /** Invite tokens and links are credentials: keep their responses out of every cache. */
 const NO_STORE = { "Cache-Control": "no-store" } as const;

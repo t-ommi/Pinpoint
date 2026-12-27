@@ -7,22 +7,12 @@
 // Permission_Guard as Owner of the Project.
 import { originOf } from "@pinpoint/shared";
 import type { CreateProjectInput, Role, UpdateProjectInput } from "@pinpoint/shared";
-import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { appDb } from "../db-source";
 import type { DbSource } from "../db-source";
 import { fromDbRole } from "../enum-map";
 import type { DbRole } from "../enum-map";
 import { NotFound, ProjectNotCreated } from "../errors";
-
-/**
- * Query of `GET /api/projects`. Without `archived`, or with `archived=false`, only active
- * Projects are listed; `archived=true` lists only archived Projects (Req 5.8).
- */
-export const ProjectListQuery = z.strictObject({
-  archived: z.enum(["true", "false"]).optional(),
-});
-export type ProjectListQuery = z.infer<typeof ProjectListQuery>;
 
 export type ProjectDTO = {
   id: string;

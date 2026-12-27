@@ -175,6 +175,12 @@ export const MembershipParams = z.strictObject({
   projectId: UuidSchema,
   membershipId: UuidSchema,
 });
+/**
+ * Path of `/invites/:token`. Any string is accepted; a token of the wrong shape matches no Invite
+ * and gets the generic 410, the same as an unknown one (Req 22.6). The server looks it up only by
+ * its SHA-256 hash, so the raw value never reaches a query.
+ */
+export const InviteTokenParams = z.strictObject({ token: z.string() });
 
 // ---------------------------------------------------------------------------------------------
 // Query parameters
@@ -209,6 +215,15 @@ export const FeedbackListQuery = z.strictObject({
   cursor: z.string().optional(),
 });
 export type FeedbackListQuery = z.infer<typeof FeedbackListQuery>;
+
+/**
+ * Query of `GET /api/projects`. Without `archived`, or with `archived=false`, only active
+ * Projects are listed; `archived=true` lists only archived Projects (Req 5.8).
+ */
+export const ProjectListQuery = z.strictObject({
+  archived: z.enum(["true", "false"]).optional(),
+});
+export type ProjectListQuery = z.infer<typeof ProjectListQuery>;
 
 // ---------------------------------------------------------------------------------------------
 // Validation errors

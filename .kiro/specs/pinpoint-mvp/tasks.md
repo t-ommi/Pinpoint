@@ -500,11 +500,11 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - ESLint rule banning `dangerouslySetInnerHTML` in `apps/web`; a `Text` component for user strings; audit Project names, User names, Feedback titles and bodies, Reply bodies, `textExcerpt` and Invite emails
     - _Requirements: 19.8, 31.6_
 
-  - [~] 16.3 Write property test for rolling-window rate limiting
+  - [x] 16.3 Write property test for rolling-window rate limiting
     - **Property 46: Rolling-window rate limit**
     - **Validates: Requirements 31.4, 31.5**
 
-  - [~] 16.4 Audit request validation and error responses
+  - [x] 16.4 Audit request validation and error responses
     - Confirm every route validates path, query and body with Shared_Package schemas before any database read; streamed-body byte count for the 413 cap; `toErrorResponse` with request ID header, generic 500, and server logs without request bodies
     - _Requirements: 31.1, 31.2, 31.3, 31.7, 31.8_
 

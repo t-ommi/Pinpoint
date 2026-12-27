@@ -4,17 +4,16 @@
 //
 // None of these are Widget routes, so only the Session authenticates them, and only for requests
 // without `Origin` or from the Pinpoint_App origin (Req 9.8).
-import { CreateProjectInput, ProjectParams, UpdateProjectInput } from "@pinpoint/shared";
-import type { ListResponse } from "@pinpoint/shared";
-import { defaultRouteDeps, defineRoute, json } from "../http";
-import type { RouteDeps, RouteHandler } from "../http";
 import {
+  CreateProjectInput,
   ProjectListQuery,
-  archiveProject,
-  createProject,
-  listProjects,
-  updateProject,
-} from "../services/projects";
+  ProjectParams,
+  UpdateProjectInput,
+} from "@pinpoint/shared";
+import type { ListResponse } from "@pinpoint/shared";
+import { defaultRouteDeps, defineRoute, json, routeLabel } from "../http";
+import type { RouteDeps, RouteHandler } from "../http";
+import { archiveProject, createProject, listProjects, updateProject } from "../services/projects";
 import type { ProjectDTO, ProjectRepo } from "../services/projects";
 
 /** `GET` and `POST /api/projects`. */
@@ -38,9 +37,9 @@ export function projectCollectionRoutes(
   const POST = defineRoute(
     {
       body: CreateProjectInput,
-      handler: async ({ principal, body, requestId }) => {
+      handler: async ({ principal, body, requestId, req }) => {
         const created = await createProject(repo, principal.userId, body, (err) =>
-          logError(requestId, err),
+          logError(requestId, err, routeLabel(req)),
         );
         return json(created, { status: 201 });
       },

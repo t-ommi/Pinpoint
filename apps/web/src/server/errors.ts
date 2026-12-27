@@ -2,24 +2,28 @@
 // http.ts turns them into `{ error: { code, message, fields? } }` responses. Messages are fixed
 // strings, so no input, SQL, token or environment value can reach a response body (Req 31.7).
 
-export type ApiErrorCode =
-  | "payload_too_large"
-  | "origin_not_allowed"
-  | "unauthorized"
-  | "validation_failed"
-  | "invalid_page_url"
-  | "page_origin_not_allowed"
-  | "invalid_anchor"
-  | "not_found"
-  | "forbidden"
-  | "project_archived"
-  | "status_conflict"
-  | "registration_failed"
-  | "project_not_created"
-  | "invite_invalid"
-  | "last_owner"
-  | "rate_limited"
-  | "internal";
+/** Every `error.code` an API response can carry; `internal` is the generic 500. */
+export const API_ERROR_CODES = [
+  "payload_too_large",
+  "origin_not_allowed",
+  "unauthorized",
+  "validation_failed",
+  "invalid_page_url",
+  "page_origin_not_allowed",
+  "invalid_anchor",
+  "not_found",
+  "forbidden",
+  "project_archived",
+  "status_conflict",
+  "registration_failed",
+  "project_not_created",
+  "invite_invalid",
+  "last_owner",
+  "rate_limited",
+  "internal",
+] as const;
+
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
 export class ApiError extends Error {
   /** Extra response headers, such as `Retry-After`. */

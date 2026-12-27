@@ -81,9 +81,10 @@ export function json(data: unknown, init?: ResponseInit): Response {
   return Response.json(data, init);
 }
 
-const INTERNAL: ErrorResponse = {
-  error: { code: "internal", message: "Something went wrong." },
-};
+/** The one body of every unhandled error: 500 with a fixed, generic message (Req 31.8). */
+export const INTERNAL_ERROR_BODY: Readonly<ErrorResponse> = Object.freeze({
+  error: Object.freeze({ code: "internal", message: "Something went wrong." }),
+});
 
 /**
  * Maps a thrown value to a response. Only `ApiError`s keep their code, fixed message and field
@@ -95,7 +96,59 @@ export function toErrorResponse(err: unknown): Response {
     if (err.fields !== undefined) body.error.fields = [...err.fields];
     return json(body, { status: err.status, headers: err.headers });
   }
-  return json(INTERNAL, { status: 500 });
+  return json(INTERNAL_ERROR_BODY, { status: 500 });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Server logs
+
+/**
+ * `METHOD /path` of a request for the server log: no query string, and the Invite token segment
+ * of `/api/invites/:token` replaced, because the token is a credential (Req 22.9).
+ */
+export function routeLabel(req: Request): string {
+  let path: string;
+  try {
+    path = new URL(req.url).pathname;
+  } catch {
+    path = "(invalid url)";
+  }
+  return `${req.method} ${path.replace(/^(\/api\/invites\/)[^/]+/, "$1[token]")}`;
+}
+
+/** What the server log records about a thrown value. */
+export type LoggedError = { name: string; message: string; stack?: string; code?: string };
+
+/**
+ * The name, message, stack and string `code` of a thrown value, and nothing else: no request
+ * body, header, cookie or token is ever passed in, and other properties of the error (such as
+ * Prisma `meta`) are dropped. A Prisma validation error repeats the query arguments in its
+ * message, which can include request input, so only its stack frames are kept.
+ */
+export function describeErrorForLog(err: unknown): LoggedError {
+  if (!(err instanceof Error)) return { name: "NonError", message: typeof err };
+  const entry: LoggedError = { name: err.name, message: err.message };
+  if (err.stack !== undefined) entry.stack = err.stack;
+  const code = (err as { code?: unknown }).code;
+  if (typeof code === "string") entry.code = code;
+  if (err.name === "PrismaClientValidationError") {
+    entry.message = "Invalid Prisma query (arguments omitted from the log).";
+    if (entry.stack !== undefined) {
+      entry.stack = entry.stack
+        .split("\n")
+        .filter((line) => /^\s+at /.test(line))
+        .join("\n");
+    }
+  }
+  return entry;
+}
+
+/** Default server logger: request ID, route and `describeErrorForLog` output (Req 31.7). */
+export function logRequestError(requestId: string, err: unknown, route?: string): void {
+  console.error(
+    `[api] request ${requestId}${route === undefined ? "" : ` ${route}`} failed`,
+    describeErrorForLog(err),
+  );
 }
 
 /** The one Not_Found_Response: 404 `{ error: { code: "not_found", message: "Not found" } }`. */
@@ -289,8 +342,21 @@ export type RouteDeps = {
   sessionUserId: (req: Request) => Promise<string | null>;
   /** Write limit for routes with `rateLimit: true`. */
   rateLimit: WriteRateLimiter;
-  logError: (requestId: string, err: unknown) => void;
+  /**
+   * Logs an unhandled error. Receives only the request ID, the error and `routeLabel(req)`;
+   * never the request body, headers, cookies or tokens (Req 31.7).
+   */
+  logError: (requestId: string, err: unknown, route?: string) => void;
 };
+
+/**
+ * The path `projectId` when it is a UUID, else null. Checked before the CORS origin lookup, the
+ * only read that runs before Zod validation, so a malformed path never reaches the database
+ * (Req 31.1); a malformed id is treated like a missing Project.
+ */
+function pathProjectIdForLookup(projectId: string | null): string | null {
+  return projectId !== null && UuidSchema.safeParse(projectId).success ? projectId : null;
+}
 
 const prismaProjectOrigins: RouteDeps["readProjectOrigins"] = async (projectId) => {
   if (!UuidSchema.safeParse(projectId).success) return null;
@@ -315,9 +381,30 @@ export const defaultRouteDeps: RouteDeps = {
     return (await getCurrentUser())?.id ?? null;
   },
   rateLimit: prismaRateLimiter,
-  // The full error and request ID go to the server log; the request body never does (Req 31.7).
-  logError: (requestId, err) => console.error(`[api] request ${requestId} failed`, err),
+  // The request ID, route and error name, message and stack go to the server log; the request
+  // body never does (Req 31.7).
+  logError: logRequestError,
 };
+
+// ---------------------------------------------------------------------------------------------
+// Handler registry
+
+/** How a handler was built, recorded so the route inventory test can audit every route file. */
+export type PipelineRouteInfo =
+  | { kind: "preflight" }
+  | {
+      kind: "route";
+      params: z.ZodType | undefined;
+      query: z.ZodType | undefined;
+      body: z.ZodType | undefined;
+    };
+
+const pipelineHandlers = new WeakMap<RouteHandler, PipelineRouteInfo>();
+
+/** The `defineRoute` or `definePreflight` record of `handler`, or undefined for anything else. */
+export function pipelineRouteInfo(handler: unknown): PipelineRouteInfo | undefined {
+  return typeof handler === "function" ? pipelineHandlers.get(handler as RouteHandler) : undefined;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Preflight
@@ -333,23 +420,31 @@ export function definePreflight(
 ): RouteHandler {
   const d: RouteDeps = { ...defaultRouteDeps, ...deps };
   preflightHeaders(methods); // Fails at module load for an empty method list.
-  return async (req, context) => {
+  const handler: RouteHandler = async (req, context) => {
     const requestId = randomUUID();
     const origin = req.headers.get("origin");
     let decision: CorsDecision = corsDecision(origin, null);
     try {
       const rawParams = (await context?.params) ?? {};
-      const projectId = typeof rawParams.projectId === "string" ? rawParams.projectId : null;
-      if (origin !== null && projectId !== null) {
-        decision = corsDecision(origin, await d.readProjectOrigins(projectId));
+      const projectId = pathProjectIdForLookup(
+        typeof rawParams.projectId === "string" ? rawParams.projectId : null,
+      );
+      if (origin !== null) {
+        // A missing or malformed path Project is never read and is denied like an unknown one.
+        decision = corsDecision(
+          origin,
+          projectId === null ? null : await d.readProjectOrigins(projectId),
+        );
       }
     } catch (err) {
       // A failed lookup answers like a denied origin: 204 without `Access-Control-Allow-*`.
       decision = { kind: "denied" };
-      d.logError(requestId, err);
+      d.logError(requestId, err, routeLabel(req));
     }
     return preflightResponse(decision, methods, { "x-request-id": requestId });
   };
+  pipelineHandlers.set(handler, { kind: "preflight" });
+  return handler;
 }
 
 /** Next.js route handler: `(request, { params: Promise<...> })`. */
@@ -400,7 +495,7 @@ export function defineRoute<
     throw new Error("defineRoute: a rate limit needs authentication");
   }
 
-  return async (req, context) => {
+  const handler: RouteHandler = async (req, context) => {
     const requestId = randomUUID();
     let corsOrigin: string | null = null;
     try {
@@ -415,7 +510,9 @@ export function defineRoute<
       // cross-origin, so the allow-list does not apply and no CORS headers are added.
       const sameOrigin = origin !== null && isOriginAllowed(origin, d.appUrl(), []);
       if (widget && origin !== null && !sameOrigin) {
-        const project = pathProjectId === null ? null : await d.readProjectOrigins(pathProjectId);
+        // A malformed path `projectId` is never read; it is denied like an unknown Project.
+        const lookupId = pathProjectIdForLookup(pathProjectId);
+        const project = lookupId === null ? null : await d.readProjectOrigins(lookupId);
         corsOrigin = allowedCorsOrigin(origin, project);
       }
 
@@ -506,8 +603,15 @@ export function defineRoute<
           : await run();
       return finalizeResponse(res, requestId, widget, corsOrigin);
     } catch (err) {
-      if (!(err instanceof ApiError)) d.logError(requestId, err);
+      if (!(err instanceof ApiError)) d.logError(requestId, err, routeLabel(req));
       return finalizeResponse(toErrorResponse(err), requestId, widget, corsOrigin);
     }
   };
+  pipelineHandlers.set(handler, {
+    kind: "route",
+    params: config.params,
+    query: config.query,
+    body: config.body,
+  });
+  return handler;
 }

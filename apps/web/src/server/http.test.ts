@@ -2,17 +2,20 @@
 // External reads (Project origins, Memberships, Session) come from in-memory tables passed as
 // `RouteDeps`, so the order of checks is tested without a database.
 import { ProjectParams, UuidSchema } from "@pinpoint/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { Forbidden } from "./errors";
 import type { MembershipRow } from "./guard";
 import {
+  INTERNAL_ERROR_BODY,
   MAX_BODY_BYTES,
   definePreflight,
   defineRoute,
+  describeErrorForLog,
   json,
   notFound,
   readBodyCapped,
+  routeLabel,
   selectCredential,
   sessionAllowed,
   toErrorResponse,
@@ -133,6 +136,132 @@ describe("readBodyCapped", () => {
     } as RequestInit);
     expect(req.headers.get("content-length")).toBeNull();
     await expect(readBodyCapped(req)).rejects.toMatchObject({ status: 413 });
+  });
+
+  it.each(["10", "abc", "-1"])(
+    "counts streamed bytes when Content-Length is %s and the body is larger",
+    async (declared) => {
+      const req = new Request(appUrl, {
+        method: "POST",
+        headers: { "content-length": declared },
+        body: chunked(MAX_BODY_BYTES + 1),
+        duplex: "half",
+      } as RequestInit);
+      await expect(readBodyCapped(req)).rejects.toMatchObject({ status: 413 });
+    },
+  );
+
+  it("rejects a declared Content-Length over the limit without reading the body", async () => {
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.close();
+      },
+    });
+    const req = new Request(appUrl, {
+      method: "POST",
+      headers: { "content-length": String(MAX_BODY_BYTES + 1) },
+      body,
+      duplex: "half",
+    } as RequestInit);
+    await expect(readBodyCapped(req)).rejects.toMatchObject({ status: 413 });
+    expect(pulled).toBeLessThanOrEqual(1); // Only the stream's own start-up pull, never a read.
+  });
+});
+
+/** A chunked body of `total` bytes in 1,000-byte chunks, without Content-Length. */
+function chunked(total: number): ReadableStream<Uint8Array> {
+  let sent = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent >= total) {
+        controller.close();
+        return;
+      }
+      const size = Math.min(1_000, total - sent);
+      sent += size;
+      controller.enqueue(new Uint8Array(size));
+    },
+  });
+}
+
+describe("server error logs", () => {
+  it("labels the route without the query string or an Invite token", () => {
+    const req = (path: string, method = "GET") => new Request(`${appUrl}${path}`, { method });
+    expect(routeLabel(req("/api/projects?archived=true"))).toBe("GET /api/projects");
+    expect(routeLabel(req("/api/invites/s3cr3t-token/accept", "POST"))).toBe(
+      "POST /api/invites/[token]/accept",
+    );
+    expect(routeLabel(req("/api/invites/s3cr3t-token"))).toBe("GET /api/invites/[token]");
+  });
+
+  it("keeps the name, message, stack and code and drops other error properties", () => {
+    const err = Object.assign(new Error("Unique constraint failed"), {
+      code: "P2002",
+      meta: { target: ["email"], value: "secret-meta" },
+    });
+    const entry = describeErrorForLog(err);
+    expect(entry).toMatchObject({ name: "Error", message: "Unique constraint failed" });
+    expect(entry.code).toBe("P2002");
+    expect(entry.stack).toContain("Unique constraint failed");
+    expect(JSON.stringify(entry)).not.toContain("secret-meta");
+    expect(describeErrorForLog("raw string thrown")).toEqual({
+      name: "NonError",
+      message: "string",
+    });
+  });
+
+  it("omits the query arguments of a Prisma validation error", () => {
+    const err = new Error("Invalid `prisma.user.create()` invocation: { password: 'hunter2' }");
+    err.name = "PrismaClientValidationError";
+    err.stack = `${err.name}: ${err.message}\n    at create (db.ts:1:1)`;
+    const text = JSON.stringify(describeErrorForLog(err));
+    expect(text).not.toContain("hunter2");
+    expect(text).toContain("at create");
+  });
+
+  it("logs the request ID, route and error of a crash, never the body or credentials", async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      lines.push(args.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(" "));
+    });
+    try {
+      const deps = makeDeps();
+      delete deps.logError; // The default logger is under test.
+      const route = defineRoute(
+        {
+          widget: true,
+          op: "feedback.create",
+          params: ProjectParams,
+          body: z.strictObject({ title: z.string() }),
+          handler: () => {
+            throw new Error("database connection lost");
+          },
+        },
+        deps,
+      );
+      const token = await bearer();
+      const res = await route(
+        post(JSON.stringify({ title: "body-secret-title" }), {
+          authorization: token,
+          cookie: "authjs.session-token=cookie-secret",
+        }),
+        ctx(),
+      );
+      expect(res.status).toBe(500);
+      const requestId = res.headers.get("x-request-id") as string;
+      const logged = lines.join("\n");
+      expect(logged).toContain(requestId);
+      expect(logged).toContain(`POST /api/projects/${projectId}/feedback`);
+      expect(logged).toContain("database connection lost");
+      expect(logged).toContain('"name":"Error"');
+      for (const secretValue of ["body-secret-title", "cookie-secret", token.slice(7)]) {
+        expect(logged).not.toContain(secretValue);
+      }
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
@@ -438,6 +567,59 @@ describe("defineRoute", () => {
     expect(res.headers.get("access-control-allow-origin")).toBe(siteOrigin);
   });
 
+  it("never looks up the origins of a malformed path projectId (Req 31.1)", async () => {
+    const calls: Calls = { origins: 0, memberships: 0, handler: 0 };
+    const route = widgetRoute(makeDeps("MEMBER", calls), calls);
+    const bad = "1' OR '1'='1";
+    const res = await route(
+      post(JSON.stringify({ title: "t" }), { origin: siteOrigin }, encodeURIComponent(bad)),
+      ctx(bad),
+    );
+    expect(res.status).toBe(403);
+    expect(calls).toEqual({ origins: 0, memberships: 0, handler: 0 });
+
+    // Same-origin: no origin lookup; the path fails Zod with 400 before the Membership read.
+    const sessionDeps = { ...makeDeps("MEMBER", calls), sessionUserId: async () => userId };
+    const sameOrigin = await widgetRoute(sessionDeps, calls)(
+      post(JSON.stringify({ title: "t" }), { origin: appUrl }),
+      ctx(bad),
+    );
+    expect(sameOrigin.status).toBe(400);
+    expect((await errorOf(sameOrigin)).error.fields).toEqual(["projectId"]);
+    expect(calls).toEqual({ origins: 0, memberships: 0, handler: 0 });
+  });
+
+  it("sets a UUID X-Request-Id on every response, errors included", async () => {
+    const crash = defineRoute(
+      {
+        handler: () => {
+          throw new Error("boom");
+        },
+      },
+      { ...makeDeps(), sessionUserId: async () => userId },
+    );
+    const responses = [
+      await widgetRoute(makeDeps("MEMBER"))(
+        post(JSON.stringify({ title: "t" }), { authorization: await bearer() }),
+        ctx(),
+      ),
+      await widgetRoute(makeDeps())(post("a".repeat(MAX_BODY_BYTES + 1)), ctx()),
+      await widgetRoute(makeDeps())(post("{}", { origin: "https://evil.example.test" }), ctx()),
+      await widgetRoute(makeDeps())(post("{}"), ctx()),
+      await widgetRoute(makeDeps("MEMBER"))(post("{}", { authorization: await bearer() }), ctx()),
+      await crash(post("")),
+      await definePreflight(["GET"], makeDeps())(
+        new Request(`${appUrl}/api/projects/x/feedback`, { method: "OPTIONS" }),
+        ctx("x"),
+      ),
+    ];
+    expect(responses.map((r) => r.status)).toEqual([201, 413, 403, 401, 400, 500, 204]);
+    for (const res of responses) {
+      expect(UuidSchema.safeParse(res.headers.get("x-request-id")).success).toBe(true);
+    }
+    expect(await responses[5]?.json()).toEqual(INTERNAL_ERROR_BODY);
+  });
+
   it("strips CORS wildcard and credential headers set by a handler", async () => {
     const route = defineRoute(
       {
@@ -495,6 +677,17 @@ describe("definePreflight", () => {
     const res = await definePreflight(["GET"], makeDeps())(preflight(origin, pid), ctx(pid));
     expect(res.status).toBe(204);
     expect(allowHeaders(res)).toEqual([]);
+  });
+
+  it("never looks up the origins of a malformed path projectId", async () => {
+    const calls: Calls = { origins: 0, memberships: 0, handler: 0 };
+    const res = await definePreflight(["GET"], makeDeps("MEMBER", calls))(
+      preflight(siteOrigin, "not-a-uuid"),
+      ctx("not-a-uuid"),
+    );
+    expect(res.status).toBe(204);
+    expect(allowHeaders(res)).toEqual([]);
+    expect(calls.origins).toBe(0);
   });
 
   it("answers 204 without CORS headers and logs when the Project lookup fails", async () => {

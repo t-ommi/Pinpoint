@@ -1,9 +1,11 @@
 // Idempotent development seed (Req 3.12, 3.13). Run with `pnpm db:seed` (`prisma db seed`)
 // after the migrations have been applied.
 //
-// Every write is an upsert keyed by a natural key or a fixed UUID (see seed-data.ts), so running
-// it again creates no duplicate rows. Existing Users and Feedback are left as they are; the
-// Project, Memberships and Page are reset to the seeded values.
+// Every write is keyed by a natural key or a fixed UUID (see seed-data.ts), so running it again
+// creates no duplicate rows. Existing Users and Feedback are left as they are, except that
+// seeded Feedback still at Priority None gets its seeded Priority; the Project, Memberships and
+// Page are reset to the seeded values. New Feedback is created with the next free Pin number on
+// the Page and its Revision 1 in the same transaction.
 //
 // Like the rest of the Prisma CLI, the seed connects through the direct DIRECT_URL (Req 2.3).
 // Connection strings and the dev password are never logged.
@@ -86,20 +88,51 @@ async function main(): Promise<void> {
       });
 
       for (const item of data.feedback) {
-        await tx.feedback.upsert({
+        const existing = await tx.feedback.findUnique({
           where: { id: item.id },
-          create: {
+          select: { priority: true },
+        });
+        if (existing !== null) {
+          // Seeded before Priority existed: the migration gave it None, so give it the seeded
+          // Selectable_Priority. Pin number and Revision 1 come from the migration backfill.
+          if (existing.priority === "NONE") {
+            await tx.feedback.update({ where: { id: item.id }, data: { priority: item.priority } });
+          }
+          continue;
+        }
+        // Next free Pin number on the Page, so seeding never collides with existing Feedback.
+        const { _max } = await tx.feedback.aggregate({
+          where: { pageId: page.id },
+          _max: { pinNumber: true },
+        });
+        const authorId = idOf(item.authorKey);
+        const created = await tx.feedback.create({
+          data: {
             id: item.id,
             pageId: page.id,
-            authorId: idOf(item.authorKey),
+            authorId,
             title: item.title,
             body: item.body,
             category: item.category,
             status: item.status,
+            priority: item.priority,
             anchor: item.anchor,
             resolvedAt: item.resolvedAt,
+            pinNumber: (_max.pinNumber ?? 0) + 1,
           },
-          update: {},
+          select: { createdAt: true },
+        });
+        // Revision 1 holds the original content, saved by the author at creation (Req 12.2).
+        await tx.revision.create({
+          data: {
+            feedbackId: item.id,
+            version: 1,
+            title: item.title,
+            body: item.body,
+            category: item.category,
+            editorId: authorId,
+            savedAt: created.createdAt,
+          },
         });
       }
     });

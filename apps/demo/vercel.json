@@ -9,6 +9,10 @@
         {
           "key": "Content-Security-Policy",
           "value": "frame-ancestors 'self' https://pinpoint.t-cheung.com"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
         }
       ]
     }

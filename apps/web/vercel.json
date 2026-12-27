@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "export DIRECT_URL=\"${DATABASE_URL_UNPOOLED:-$DIRECT_URL}\" && pnpm --workspace-root run db:deploy && pnpm --filter @pinpoint/web build"
+}

@@ -313,12 +313,14 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     className: VISUALLY_HIDDEN_CLASS,
     attrs: { role: "status", "aria-live": "polite" },
   });
+  // Only the toggle and the open body take pointer events. The section keeps the UiRoot's
+  // `pointer-events: none`, so the empty part of its box never blocks host page clicks.
   const toggle = el(doc, "button", {
-    className: PANEL_TOGGLE_CLASS,
+    className: `${PANEL_TOGGLE_CLASS} ${INTERACTIVE_CLASS}`,
     attrs: { type: "button", "aria-expanded": "false", "aria-controls": "pp-panel-body" },
   });
   const body = el(doc, "div", {
-    className: PANEL_BODY_CLASS,
+    className: `${PANEL_BODY_CLASS} ${INTERACTIVE_CLASS}`,
     attrs: { id: "pp-panel-body" },
   });
   body.hidden = true;
@@ -326,7 +328,7 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     doc,
     "section",
     {
-      className: `${PANEL_CLASS} ${INTERACTIVE_CLASS}`,
+      className: PANEL_CLASS,
       attrs: { "aria-label": PANEL_TEXT.region },
     },
     [toggle, body, live],

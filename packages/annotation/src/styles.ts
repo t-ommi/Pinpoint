@@ -248,15 +248,16 @@ ${PIN_STATUS_RULES}
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* Bottom-left, opening upward: clear of site headers and of the launcher at bottom-right. */
 .${PANEL_CLASS} {
   position: fixed;
-  top: 16px;
-  right: 16px;
+  left: 16px;
+  bottom: 16px;
   width: 360px;
   max-width: calc(100vw - 32px);
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-direction: column-reverse;
+  align-items: flex-start;
   gap: 8px;
   font-family: var(--pp-font-family-sans);
   font-size: var(--pp-font-size-sm);

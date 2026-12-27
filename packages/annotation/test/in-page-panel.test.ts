@@ -15,6 +15,7 @@ import { createInPagePanel, initAnnotation, UNLOCATED_LABEL, type AnnotationHand
 import type { ApiClient, ApiResult, ThreadDTO } from "../src/hosts";
 import { mountInPagePanel, PANEL_TEXT, POLL_INTERVAL_MS } from "../src/in-page-panel";
 import {
+  INTERACTIVE_CLASS,
   PANEL_ITEM_CLASS,
   PANEL_TOGGLE_CLASS,
   PANEL_UNLOCATED_CLASS,
@@ -177,6 +178,14 @@ describe("mounting", () => {
     expect(toggle()).not.toBeNull();
     expect(toggle().closest("section")!.hidden).toBe(true);
     expect(document.body.querySelector(`.${PANEL_TOGGLE_CLASS}`)).toBeNull();
+  });
+
+  it("takes pointer events only on the toggle and the body, not the rest of its box", () => {
+    setup();
+    const section = toggle().closest("section")!;
+    expect(section.classList.contains(INTERACTIVE_CLASS)).toBe(false);
+    expect(toggle().classList.contains(INTERACTIVE_CLASS)).toBe(true);
+    expect(q("#pp-panel-body")!.classList.contains(INTERACTIVE_CLASS)).toBe(true);
   });
 
   it("is not mounted for other PanelHosts", () => {

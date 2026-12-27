@@ -6,12 +6,16 @@ import {
   authorize,
   bearerToken,
   decideAccess,
+  decideItemAccess,
   principalFromBearer,
+  requireItem,
   requireMember,
   requireResource,
 } from "./guard";
 import type {
   AccessFacts,
+  ItemFacts,
+  ItemReader,
   MembershipReader,
   MembershipRow,
   Principal,
@@ -149,6 +153,169 @@ describe("decideAccess", () => {
 
   it("allows reads on an archived Project", () => {
     expect(decideAccess({ ...ok, archived: true, write: false })).toBe("allowed");
+  });
+});
+
+describe("decideItemAccess", () => {
+  const ok: ItemFacts = {
+    authenticated: true,
+    role: "Member",
+    exists: true,
+    deleted: false,
+    isAuthor: true,
+  };
+
+  it("reports only the first failure in the order 401, 404, 403, 409", () => {
+    const allBad: ItemFacts = {
+      authenticated: false,
+      role: null,
+      exists: false,
+      deleted: true,
+      isAuthor: false,
+      write: true,
+      archived: true,
+    };
+    expect(decideItemAccess(allBad, "feedback.delete", false)).toBe("unauthorized");
+    const authed = { ...allBad, authenticated: true };
+    expect(decideItemAccess(authed, "feedback.delete", false)).toBe("not_found");
+    expect(decideItemAccess({ ...authed, role: "Member" }, "feedback.delete", false)).toBe(
+      "not_found",
+    );
+    const visible = { ...authed, role: "Member" as const, exists: true, deleted: false };
+    expect(decideItemAccess(visible, "feedback.delete", false)).toBe("forbidden");
+    expect(decideItemAccess({ ...visible, isAuthor: true }, "feedback.delete", false)).toBe(
+      "project_archived",
+    );
+  });
+
+  it("applies the Item_Author rules as the 403 check", () => {
+    const owner = { ...ok, role: "Owner" as const, isAuthor: false };
+    expect(decideItemAccess(owner, "feedback.edit", false)).toBe("forbidden");
+    expect(decideItemAccess(owner, "feedback.delete", false)).toBe("allowed");
+    expect(decideItemAccess(ok, "feedback.edit", false)).toBe("allowed");
+    const reviewer = { ...ok, role: "Reviewer" as const, isAuthor: false };
+    expect(decideItemAccess(reviewer, "feedback.priority", false)).toBe("forbidden");
+    expect(decideItemAccess({ ...reviewer, isAuthor: true }, "feedback.priority", false)).toBe(
+      "allowed",
+    );
+    expect(decideItemAccess({ ...ok, isAuthor: false }, "reply.history", false)).toBe("forbidden");
+    expect(decideItemAccess(reviewer, "feedback.status", false)).toBe("forbidden");
+    expect(decideItemAccess(reviewer, "feedback.view", false)).toBe("allowed");
+  });
+
+  it("gives 404 for a deleted item except Owner reads with ownerReadsDeleted", () => {
+    const deleted = { ...ok, deleted: true };
+    expect(decideItemAccess(deleted, "feedback.history", true)).toBe("not_found");
+    expect(decideItemAccess({ ...deleted, role: "Owner" }, "feedback.view", true)).toBe("allowed");
+    expect(decideItemAccess({ ...deleted, role: "Owner" }, "feedback.delete", false)).toBe(
+      "not_found",
+    );
+    expect(decideItemAccess({ ...deleted, role: "Owner" }, "reply.create", false)).toBe(
+      "not_found",
+    );
+  });
+});
+
+describe("requireItem", () => {
+  const feedbackId = "44444444-4444-4444-8444-444444444444";
+  const replyId = "55555555-5555-4555-8555-555555555555";
+  const authorId = "66666666-6666-4666-8666-666666666666";
+  const members = table({
+    [`${projectId}:${userId}`]: { role: "OWNER", project: { id: projectId, archivedAt: null } },
+    [`${projectId}:${authorId}`]: reviewer,
+  });
+  const author: Principal = { userId: authorId, via: "review-token", tokenProjectId: projectId };
+
+  function items(feedbackDeleted: Date | null, replyDeleted: Date | null): ItemReader {
+    return async (pid, kind, ids) => {
+      if (pid !== projectId || ids.feedbackId !== feedbackId) return null;
+      if (kind === "feedback") return { authorId, deletedAt: feedbackDeleted };
+      if (ids.replyId !== replyId) return null;
+      return { authorId, deletedAt: replyDeleted ?? feedbackDeleted };
+    };
+  }
+
+  it("allows the author and returns the item facts", async () => {
+    const readers = { readMembership: members, readItem: items(null, null) };
+    await expect(
+      requireItem(author, projectId, "reply", { feedbackId, replyId }, "reply.edit", {}, readers),
+    ).resolves.toEqual({
+      projectId,
+      role: "Reviewer",
+      archived: false,
+      isAuthor: true,
+      deleted: false,
+    });
+    await expect(
+      requireItem(
+        principal,
+        projectId,
+        "reply",
+        { feedbackId, replyId },
+        "reply.edit",
+        {},
+        readers,
+      ),
+    ).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("does not read the item for a non-member", async () => {
+    let reads = 0;
+    const readItem: ItemReader = async (...args) => {
+      reads += 1;
+      return items(null, null)(...args);
+    };
+    const outsider: Principal = { userId: "x", via: "review-token", tokenProjectId: projectId };
+    await expect(
+      requireItem(
+        outsider,
+        projectId,
+        "feedback",
+        { feedbackId },
+        "feedback.view",
+        {},
+        {
+          readMembership: members,
+          readItem,
+        },
+      ),
+    ).rejects.toBeInstanceOf(NotFound);
+    expect(reads).toBe(0);
+  });
+
+  it("treats a Reply under a deleted Feedback as deleted", async () => {
+    const readers = { readMembership: members, readItem: items(now, null) };
+    await expect(
+      requireItem(author, projectId, "reply", { feedbackId, replyId }, "reply.delete", {}, readers),
+    ).rejects.toBeInstanceOf(NotFound);
+    await expect(
+      requireItem(
+        principal,
+        projectId,
+        "reply",
+        { feedbackId, replyId },
+        "reply.history",
+        { ownerReadsDeleted: true },
+        readers,
+      ),
+    ).resolves.toMatchObject({ role: "Owner", deleted: true });
+  });
+
+  it("gives 409 for a write on an archived Project", async () => {
+    const archived = table({
+      [`${projectId}:${authorId}`]: { role: "MEMBER", project: { id: projectId, archivedAt: now } },
+    });
+    await expect(
+      requireItem(
+        author,
+        projectId,
+        "feedback",
+        { feedbackId },
+        "feedback.edit",
+        { write: true },
+        { readMembership: archived, readItem: items(null, null) },
+      ),
+    ).rejects.toMatchObject({ status: 409 });
   });
 });
 

@@ -52,7 +52,7 @@ Numeric limits marked "(assumed)" in the acceptance criteria are proposed defaul
 - **Anchor_Parser**: The Shared_Package function that parses and validates JSON text into an Anchor object.
 - **Pin**: A numbered marker rendered beside the element that a Feedback Anchor resolves to.
 - **Pin_Renderer**: The Annotation_Package component that renders and positions Pins.
-- **Composer**: The Annotation_Package form for entering a Feedback title, body and Category.
+- **Composer**: The Annotation_Package form for entering Feedback text and a Category. The first line of the text becomes the Feedback title and the remaining lines the body (Requirement 16.11).
 - **Pinpoint_UI_Root**: The Shadow DOM root that contains all interface elements injected by the Annotation_Package into a host page.
 - **Unlocated_Feedback**: Feedback whose Anchor the Anchor_Resolver cannot match to exactly one element on the current Page.
 - **URL_Normalizer**: The Shared_Package function that converts a raw page URL into a Canonical_URL.
@@ -330,16 +330,17 @@ Numeric limits marked "(assumed)" in the acceptance criteria are proposed defaul
 
 #### Acceptance Criteria
 
-1. WHEN the Anchor_Generator produces an Anchor, THE Composer SHALL open inside the Pinpoint_UI_Root, positioned adjacent to the selected element's bounding rectangle and entirely within the viewport, with a title field, a body field, a Category selector listing all six Categories, a submit button and a cancel button.
-2. THE Composer SHALL accept a title of 1 to 120 characters (assumed) and a body of 1 to 5000 characters (assumed), both counted after leading and trailing whitespace is removed, and SHALL default the Category to Other.
-3. WHEN the Composer opens, THE Composer SHALL move keyboard focus to the title field.
-4. WHEN a reviewer submits a Composer form whose title and body meet the limits in criterion 2, THE Composer SHALL send the host page's current URL before URL_Normalizer processing, the trimmed title, the trimmed body, the selected Category and the Anchor through the `ApiClient` Host_Interface, and SHALL keep the submit button disabled until the API responds or the request fails.
+1. WHEN the Anchor_Generator produces an Anchor, THE Composer SHALL open inside the Pinpoint_UI_Root, positioned adjacent to the selected element's bounding rectangle and entirely within the viewport, with one multi-line Feedback field, a hint stating that the first line becomes the title, a Category selector listing all six Categories, a submit button and a cancel button.
+2. THE Composer SHALL accept Feedback text of 1 to 5000 characters (assumed), counted in Unicode code points after leading and trailing whitespace is removed, and SHALL default the Category to Other.
+3. WHEN the Composer opens, THE Composer SHALL move keyboard focus to the Feedback field.
+4. WHEN a reviewer submits a Composer form whose Feedback text meets the limit in criterion 2, THE Composer SHALL send the host page's current URL before URL_Normalizer processing, the title and body produced from the text by criterion 11, the selected Category and the Anchor through the `ApiClient` Host_Interface, and SHALL keep the submit button disabled until the API responds or the request fails.
 5. WHEN the API confirms creation of the Feedback, THE Composer SHALL close and THE Pin_Renderer SHALL render a Pin for the new Feedback on the selected element.
-6. IF the API rejects the submission, the request fails with a network error, or no response arrives within 15 seconds (assumed), THEN THE Composer SHALL stay open, keep the entered title, body and Category, re-enable the submit button and display an error message indicating the reason for the failure.
+6. IF the API rejects the submission, the request fails with a network error, or no response arrives within 15 seconds (assumed), THEN THE Composer SHALL stay open, keep the entered Feedback text and Category, re-enable the submit button and display an error message indicating the reason for the failure.
 7. WHEN a reviewer selects cancel or presses Escape in the Composer, THE Composer SHALL close without sending a request, discard the entered values, return keyboard focus to the selected element and leave Review_Mode on.
-8. THE Pinpoint_UI_Root SHALL use an open or closed Shadow DOM with styles scoped inside the shadow root, so that host page CSS does not change Composer, Pin or panel layout.
-9. IF a reviewer submits the Composer with a title or body that is empty after trimming or exceeds the limits in criterion 2, THEN THE Composer SHALL send no request, display an error message beside each invalid field indicating the violated limit, keep the entered values and move keyboard focus to the first invalid field.
-10. WHILE a Composer is open, WHEN the Anchor_Generator produces a new Anchor, THE Annotation_Package SHALL keep at most one Composer open by moving the open Composer next to the newly selected element, keeping the entered title, body and Category, and using the new Anchor for submission (assumed).
+8. THE Pinpoint_UI_Root SHALL use an open or closed Shadow DOM with styles scoped inside the shadow root, so that host page CSS does not change Composer, Pin or panel layout, and each top-level element in the shadow root (Composer, Pins, In_Page_Panel, notices and the reattach indicator) SHALL set its own font family from the design tokens, because host page rules that match the host element override styles set on `:host`.
+9. IF a reviewer submits the Composer with Feedback text that is empty after trimming or exceeds the limit in criterion 2, THEN THE Composer SHALL send no request, display an error message beside the Feedback field indicating the violated limit, keep the entered values and move keyboard focus to the Feedback field.
+10. WHILE a Composer is open, WHEN the Anchor_Generator produces a new Anchor, THE Annotation_Package SHALL keep at most one Composer open by moving the open Composer next to the newly selected element, keeping the entered Feedback text and Category, and using the new Anchor for submission (assumed).
+11. WHEN the Composer submits Feedback text, THE Composer SHALL normalize `\r\n` and `\r` line endings to `\n`, remove leading and trailing whitespace, and use the first line, trimmed, as the title and the remaining lines, trimmed, as the body, which is empty when the text has one line. IF the first line is longer than 120 characters (assumed), THEN THE Composer SHALL cut the title to at most 120 characters ending in `…`, at the last space when one falls in the second half of the kept text, and SHALL start the body with the full first line, so that no text is lost.
 
 ### Requirement 17: Feedback API
 
@@ -347,7 +348,7 @@ Numeric limits marked "(assumed)" in the acceptance criteria are proposed defaul
 
 #### Acceptance Criteria
 
-1. WHEN a Member_Of_Project calls `POST /api/projects/:projectId/feedback` with a valid absolute `http` or `https` page URL, a title of 1 to 120 characters (assumed), a body of 1 to 5000 characters (assumed), one Category and an Anchor that the Anchor_Parser accepts, THE API SHALL find or create the Page for the Canonical_URL produced by the URL_Normalizer and create the Feedback with Status Open, the requesting User as author and an empty resolved timestamp, all in one database transaction.
+1. WHEN a Member_Of_Project calls `POST /api/projects/:projectId/feedback` with a valid absolute `http` or `https` page URL, a title of 1 to 120 characters (assumed), a body of 0 to 5000 characters (assumed), one Category and an Anchor that the Anchor_Parser accepts, THE API SHALL find or create the Page for the Canonical_URL produced by the URL_Normalizer and create the Feedback with Status Open, the requesting User as author and an empty resolved timestamp, all in one database transaction.
 2. WHEN the API creates Feedback, THE API SHALL respond with HTTP 201 and the created Feedback including the Feedback ID, Page ID, author ID, title, body, Category, Status, Anchor and creation timestamp.
 3. WHEN a Member_Of_Project calls `GET /api/projects/:projectId/feedback` with a `pageUrl` query parameter, THE API SHALL return HTTP 200 with only the Feedback of the Project's Page whose Canonical_URL equals the URL_Normalizer output for that parameter.
 4. WHEN a Member_Of_Project calls `GET /api/projects/:projectId/feedback` without a `pageUrl` query parameter, THE API SHALL return HTTP 200 with Feedback across all Pages of the Project, ordered by creation time descending and then by Feedback ID descending, in pages of at most 50 items (assumed), with a cursor for the next page that is absent when no further Feedback exists.
@@ -465,6 +466,7 @@ Numeric limits marked "(assumed)" in the acceptance criteria are proposed defaul
 6. THE Pinpoint_App SHALL provide the routes `/login`, `/register`, `/projects`, `/projects/new`, `/projects/[projectId]`, `/projects/[projectId]/feedback`, `/projects/[projectId]/settings`, `/projects/[projectId]/review` and `/account`.
 7. IF a signed-in User who is not a Member_Of_Project opens `/projects/[projectId]` or any route below it, THEN THE Pinpoint_App SHALL return a Not_Found_Response page identical to the one for a non-existent Project ID, and SHALL show no data from that Project.
 8. WHEN a User loads or reloads a Dashboard page, THE Dashboard SHALL compute every Project list, Feedback list and Feedback count from the stored data at the time of that request, so that a Status change made since the previous load appears on the next load.
+9. WHEN a Member_Of_Project opens `/projects/[projectId]/feedback`, `/projects/[projectId]/settings` or `/projects/[projectId]/review`, THE Dashboard SHALL show a "Back to project" button with a left arrow that links to `/projects/[projectId]`, and WHEN they open a Feedback thread page, a "Back to Feedback" button with a left arrow that links to `/projects/[projectId]/feedback`. Each button SHALL be a link to that URL, so that it works when the page was opened directly from a shared URL.
 
 ### Requirement 25: Review workspace
 

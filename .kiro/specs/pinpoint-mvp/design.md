@@ -187,6 +187,7 @@ sequenceDiagram
 | `bridge.ts` | `BRIDGE_PROTOCOL_VERSION = 1`, `BridgeMessageSchema` (discriminated union), `parseBridgeMessage` | 26.1, 26.6, 26.7 |
 | `email.ts` | `normalizeEmail(s) = s.trim().toLowerCase()`, `EmailSchema` | 4.1, 4.8, 22.1 |
 | `text.ts` | `collapseWhitespace`, `trimmedLength` | 13.4, 16.2, 19.2 |
+| `feedback-text.ts` | `splitFeedbackText(text): { title, body }`, `ELLIPSIS` | 16.4, 16.11 |
 | `design-tokens.ts` | Token object and `tokensToCssVariables()` | 30.1, 30.7 |
 | `result.ts` | `Result<T, E>` type | all parsers |
 
@@ -411,7 +412,7 @@ candidates(sel) = querySelectorAll(sel) minus elements inside UiRoot
 
 `assignPinNumbers(feedback)`: sort by `(createdAt asc, id asc)` and number from 1. It is pure, and the numbering does not depend on located state (Req 18.2).
 
-**Composer.** A `role="dialog"` form inside the UiRoot. Placement by `placeBeside(rect, size, viewport)`: try right, left, below, above of the element rectangle; clamp into the viewport with an 8 px margin. Pure function. Validation through `ComposerInputSchema` from shared (`title` 1 to 120 and `body` 1 to 5,000 after trim). It defaults Category to Other, focuses the title, traps focus, and returns focus to the selected element on close. Submissions go through `api.createFeedback` with `AbortSignal.timeout(15000)` implemented in the widget's `ApiClient` (Req 16). A new selection while open moves the Composer and swaps the Anchor (Req 16.10).
+**Composer.** A `role="dialog"` form inside the UiRoot. Placement by `placeBeside(rect, size, viewport)`: try right, left, below, above of the element rectangle; clamp into the viewport with an 8 px margin. Pure function. It has one `<textarea name="text">` labelled "Feedback", with a hint "The first line becomes the title." The text must be 1 to 5,000 code points after trim, checked with one error message beside the field. The pure `splitFeedbackText(text)` from shared then produces `{ title, body }` (Req 16.11), and `ComposerInputSchema` (`title` 1 to 120 and `body` 0 to 5,000 after trim) validates the result as a safety check. Within 5,000 code points, the split always fits both limits. The API, database and DTOs keep separate `title` and `body`. It defaults Category to Other, focuses the Feedback field, traps focus, and returns focus to the selected element on close. Submissions go through `api.createFeedback` with `AbortSignal.timeout(15000)` implemented in the widget's `ApiClient` (Req 16). A new selection while open moves the Composer and swaps the Anchor (Req 16.10).
 
 **Reattach flow.** `reattach.start(id)` sets the mode to `reattach(id)` and shows an indicator with the Feedback title. The next selection generates an Anchor and calls `api.reattach(id, anchor)` with a 10-second timeout. On success the mode turns off, the store marks the Feedback located with the new Anchor, and the Pin is rendered with its existing number. On failure the mode stays in reattach and an error is shown (Req 28.3 to 28.9).
 
@@ -583,6 +584,7 @@ Req 9.2 is satisfied by `isOriginAllowed`. Req 7.9 also allows the Base_URL orig
 - Feedback page: server-side fetch with filters read from `searchParams`. Grouping uses the pure `groupByPage(items)`. Filter changes call `router.replace` with an updated query string built by the pure `filtersToQuery(filters)` (Req 21.3, 21.7, 24.4).
 - Review_Workspace: a Client Component with toolbar, iframe (`src` = Base_URL, or the Feedback's Canonical_URL when opened from a thread, Req 24.5), sidebar and viewport presets (1280, 768, 375). The Bridge controller requests a Review_Token from `/api/projects/:pid/review-token` before replying to the handshake. The fallback timer is 10 seconds from iframe `src` assignment (Req 27.1). A late valid handshake removes the fallback (Req 27.7).
 - Status controls and Reply composers on the Dashboard and workspace render through `can(role, op)` (Req 20.6).
+- Back buttons: a shared `BackButton` (`src/components/back-button.tsx`) renders an outline `Button` with `asChild` around a `next/link` `Link` and a Lucide `ArrowLeft` icon with `aria-hidden`. The Feedback, Settings and Review_Workspace pages link "Back to project" to `/projects/[projectId]`, and the Feedback thread page links "Back to Feedback" to the Feedback list. They are links rather than `router.back()`, so they work on pages opened from a shared URL (Req 24.9).
 - `/widget-auth` page: requires a Session (redirects to `/login?callbackUrl=…` otherwise). It checks the `origin` query parameter with `isOriginAllowed` against the Project on the server. If allowed, it issues a Review_Token and renders a client script that calls `window.opener.postMessage(msg, origin)` and closes. If not, it shows the error from Req 8.9.
 - Security headers on Pinpoint_App pages: `Content-Security-Policy` with `frame-src` limited to `https:` and `http://localhost:*` in development, `frame-ancestors 'none'` for the App (the App is never framed), and `X-Content-Type-Options: nosniff`.
 
@@ -790,7 +792,7 @@ type ErrorResponse = { error: { code: string; message: string; fields?: string[]
 | `RegisterInput` | `name` trimmed 1..100, `email` (`EmailSchema`: at most 254, exactly one `@`, non-empty parts), `password` 8..128 |
 | `CreateProjectInput` | `name` trimmed 1..100, `baseUrl` absolute http(s) at most 2,048 |
 | `UpdateProjectInput` | above plus `allowedOrigins` array of 1..20 `OriginSchema`, deduplicated after normalization |
-| `CreateFeedbackInput` | `pageUrl` string at most 2,048, `title` trimmed 1..120, `body` trimmed 1..5,000, `category` enum, `anchor` unknown (parsed with the Anchor_Parser) |
+| `CreateFeedbackInput` | `pageUrl` string at most 2,048, `title` trimmed 1..120, `body` trimmed 0..5,000, `category` enum, `anchor` unknown (parsed with the Anchor_Parser) |
 | `PatchFeedbackInput` | `status?` enum, `anchor?`; refine: at least one present |
 | `CreateReplyInput` | `body` trimmed 1..5,000 |
 | `FeedbackListQuery` | `pageUrl?`, `status?`, `category?`, `authorId?` uuid, `pageId?` uuid, `cursor?`; each key at most once (checked on `URLSearchParams.getAll(key).length`) |
@@ -821,7 +823,7 @@ Redundant candidates were consolidated before this list was written. Schema boun
 
 ### Property 3: Bounded text inputs are accepted exactly within their limits
 
-*For any* string `s` and each bounded field (registration and account name 1 to 100, Project name 1 to 100, Feedback title 1 to 120, Feedback body and Reply body 1 to 5,000, password 8 to 128, email at most 254), the field's Shared_Package schema accepts `s` if and only if the length of `s` after trimming (no trimming for password) is within the field's bounds, and on acceptance the parsed value equals the trimmed string.
+*For any* string `s` and each bounded field (registration and account name 1 to 100, Project name 1 to 100, Feedback title 1 to 120, Feedback body 0 to 5,000, Reply body 1 to 5,000, password 8 to 128, email at most 254), the field's Shared_Package schema accepts `s` if and only if the length of `s` after trimming (no trimming for password) is within the field's bounds, and on acceptance the parsed value equals the trimmed string.
 
 **Validates: Requirements 4.1, 4.9, 4.10, 4.11, 5.1, 5.3, 16.2, 16.9, 19.2, 19.3**
 
@@ -1113,6 +1115,12 @@ Redundant candidates were consolidated before this list was written. Schema boun
 
 **Validates: Requirements 31.7, 31.8**
 
+### Property 49: Splitting Feedback text keeps every character and fits the title limit
+
+*For any* string `text`, `splitFeedbackText(text)` returns a trimmed title of at most 120 code points and a trimmed body. When the title was not cut, the non-whitespace characters of the title followed by the body equal those of `text`, in order. When it was cut and ends in `…`, the non-whitespace characters of the body alone equal those of `text`.
+
+**Validates: Requirements 16.11**
+
 ## Error Handling
 
 ### API error model
@@ -1189,7 +1197,7 @@ Preview deployments point `DATABASE_URL` and `DIRECT_URL` at a Neon branch, so p
 
 - **Widget bootstrap** (jsdom): missing or whitespace project ID (Req 10.2), non-http `src` (2.5), second script tag (10.5), init failure cleanup (10.10), hosts wired before launcher is interactive (10.4), sign-in state in launcher (10.7, 10.8), `sessionStorage` key and no other storage writes (8.6), 401 handling (8.7), blocked popup (8.11).
 - **Review_Mode**: Escape behavior (11.6, 16.7, 28.6), events inside the UiRoot untouched (12.6), Enter on focused element (12.2), outline hidden for UiRoot targets and on pointer leave (11.4, 11.8).
-- **Composer**: fields and default Category (16.1, 16.2), focus on open and return on close (16.3, 29.9), payload sent through `ApiClient` with raw URL and trimmed values (16.4), success and every failure kind (16.5, 16.6), moving to a new selection (16.10), generation failure (13.9).
+- **Composer**: the Feedback field, its hint and default Category (16.1, 16.2), focus on open and return on close (16.3, 29.9), payload sent through `ApiClient` with raw URL and the split title and body, including one-line text with an empty body and a cut long first line (16.4, 16.11), blank and over-long text errors (16.9), each top-level element setting the token font family (16.8), success and every failure kind (16.5, 16.6), moving to a new selection (16.10), generation failure (13.9).
 - **Pins**: button semantics and `aria-label` (18.6), resolved style and glyph (18.7), activation by click, Enter and Space (18.5), Status update in place (18.9).
 - **ResolveWatcher**: fake timers prove at most one pass per 250 ms and that retries stop after resolution (15.9, 15.10).
 - **Bridge**: `postMessage` spies show no `*` target (26.2, 26.4), handshake sequence and token hand-off (26.8 to 26.10), fallback to the In_Page_Panel without ack (26.11, 27.3), workspace refuses handshake from a disallowed origin (26.3), fallback timer and late handshake (27.1, 27.2, 27.7).

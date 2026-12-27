@@ -1,3 +1,4 @@
+// Feature: pinpoint-mvp, Property 49: Splitting Feedback text keeps every character and fits the title limit
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { ELLIPSIS, LIMITS, splitFeedbackText } from "../src/index";

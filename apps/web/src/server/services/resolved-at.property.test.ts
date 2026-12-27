@@ -130,6 +130,7 @@ describe("Property 35: resolvedAt is set exactly when Resolved", () => {
             title: "Clipped",
             body: "Cut off",
             category: "Bug",
+            priority: "Medium",
             anchor,
           },
         );

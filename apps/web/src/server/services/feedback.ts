@@ -15,10 +15,12 @@ import {
 import type {
   Anchor,
   Category,
+  EnvironmentSnapshot,
   FeedbackDTO,
   ListResponse,
   Operation,
   Role,
+  SelectablePriority,
   Status,
 } from "@pinpoint/shared";
 import { z } from "zod";
@@ -27,8 +29,15 @@ import { decodeCursor, encodeCursor } from "../cursor";
 import type { CursorOptions, CursorPosition } from "../cursor";
 import { appDb } from "../db-source";
 import type { DbSource } from "../db-source";
-import { fromDbCategory, fromDbStatus, toDbCategory, toDbStatus } from "../enum-map";
-import type { DbCategory, DbStatus } from "../enum-map";
+import {
+  fromDbCategory,
+  fromDbPriority,
+  fromDbStatus,
+  toDbCategory,
+  toDbPriority,
+  toDbStatus,
+} from "../enum-map";
+import type { DbCategory, DbPriority, DbStatus } from "../enum-map";
 import {
   InvalidAnchorError,
   InvalidPageUrlError,
@@ -63,7 +72,13 @@ export type FeedbackRow = {
   body: string;
   category: DbCategory;
   status: DbStatus;
+  priority: DbPriority;
   anchor: unknown;
+  /** Environment_Snapshot as stored, or null (Req 2.6). */
+  environment: unknown;
+  pinNumber: number;
+  contentVersion: number;
+  editedAt: Date | null;
   createdAt: Date;
   resolvedAt: Date | null;
   page: { projectId: string; canonicalUrl: string };
@@ -79,14 +94,34 @@ export type NewFeedbackRecord = {
   category: DbCategory;
   status: "OPEN";
   resolvedAt: null;
+  priority: DbPriority;
   anchor: Anchor;
+  /** Null stores no Environment_Snapshot (Req 2.5). */
+  environment: EnvironmentSnapshot | null;
+  pinNumber: number;
+};
+
+/** Revision 1 of a new Feedback: its original content, edited by its author (Req 12.1). */
+export type NewFeedbackRevisionRecord = {
+  feedbackId: string;
+  version: 1;
+  title: string;
+  body: string;
+  category: DbCategory;
+  editorId: string;
 };
 
 /** Writes available inside one database transaction. */
 export interface FeedbackWriter {
   /** Finds or creates the Page for `(projectId, canonicalUrl)`. */
   upsertPage(projectId: string, canonicalUrl: string): Promise<{ id: string }>;
+  /**
+   * Locks the Page row until the transaction ends and returns the next Pin number on it:
+   * `COALESCE(MAX(pinNumber), 0) + 1` over all its Feedback, Deleted_Items included (Req 13.8).
+   */
+  nextPinNumber(pageId: string): Promise<number>;
   createFeedback(record: NewFeedbackRecord): Promise<FeedbackRow>;
+  createRevision(record: NewFeedbackRevisionRecord): Promise<void>;
 }
 
 export interface FeedbackRepo {
@@ -142,7 +177,10 @@ export type CreateFeedbackRequest = {
   title: string;
   body: string;
   category: Category;
+  priority: SelectablePriority;
   anchor?: unknown;
+  /** Already accepted by the Environment_Schema; absent stores none (Req 2.3, 2.5). */
+  environment?: EnvironmentSnapshot | undefined;
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -160,7 +198,12 @@ export function toFeedbackDTO(row: FeedbackRow): FeedbackDTO {
     body: row.body,
     category: fromDbCategory(row.category),
     status: fromDbStatus(row.status),
+    priority: fromDbPriority(row.priority),
     anchor: row.anchor,
+    environment: row.environment ?? null,
+    pinNumber: row.pinNumber,
+    contentVersion: row.contentVersion,
+    editedAt: row.editedAt === null ? null : row.editedAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
     resolvedAt: row.resolvedAt === null ? null : row.resolvedAt.toISOString(),
   };
@@ -174,9 +217,11 @@ export function isUniqueViolation(err: unknown): boolean {
 /**
  * Creates Feedback with Status Open for the principal (Req 6.9, 17.1). Checks run in this order
  * and each failure writes nothing: invalid page URL (Req 7.10), page origin not allowed
- * (Req 7.9), invalid Anchor (Req 14.7, 14.8). The Page upsert and the Feedback insert share one
- * transaction. The Prisma `upsertPage` never raises P2002 for a concurrent first write of the
- * same Page; the one retry on P2002 remains for repositories that do.
+ * (Req 7.9), invalid Anchor (Req 14.7, 14.8). The Page upsert, the Pin number, the Feedback with
+ * its Priority and Environment_Snapshot (Req 2.3, 5.6) and its Revision 1 (Req 12.1) share one
+ * transaction. The Pin number is read under a Page row lock, so concurrent creates on one Page
+ * serialize; a unique violation, on `(pageId, pinNumber)` or from a repository whose
+ * `upsertPage` can race, retries the whole transaction once.
  */
 export async function createFeedback(
   repo: FeedbackRepo,
@@ -196,20 +241,34 @@ export async function createFeedback(
   if (!anchor.ok) throw new InvalidAnchorError();
 
   // Built field by field, so no request key other than these reaches the repository.
-  const record = (pageId: string): NewFeedbackRecord => ({
+  const category = toDbCategory(input.category);
+  const record = (pageId: string, pinNumber: number): NewFeedbackRecord => ({
     pageId,
     authorId: actor.userId,
     title: input.title,
     body: input.body,
-    category: toDbCategory(input.category),
+    category,
     status: "OPEN",
     resolvedAt: null,
+    priority: toDbPriority(input.priority),
     anchor: anchor.value,
+    environment: input.environment ?? null,
+    pinNumber,
   });
   const run = () =>
     repo.transaction(async (tx) => {
       const page = await tx.upsertPage(actor.projectId, canonical.value);
-      return tx.createFeedback(record(page.id));
+      const pinNumber = await tx.nextPinNumber(page.id);
+      const row = await tx.createFeedback(record(page.id, pinNumber));
+      await tx.createRevision({
+        feedbackId: row.id,
+        version: 1,
+        title: input.title,
+        body: input.body,
+        category,
+        editorId: actor.userId,
+      });
+      return row;
     });
 
   let row: FeedbackRow;
@@ -447,7 +506,12 @@ const feedbackSelect = {
   body: true,
   category: true,
   status: true,
+  priority: true,
   anchor: true,
+  environment: true,
+  pinNumber: true,
+  contentVersion: true,
+  editedAt: true,
   createdAt: true,
   resolvedAt: true,
   page: { select: { projectId: true, canonicalUrl: true } },
@@ -467,11 +531,35 @@ function prismaWriter(tx: Prisma.TransactionClient): FeedbackWriter {
         select: { id: true },
       });
     },
-    createFeedback: (record) =>
+    // One statement: lock the Page row, then read the highest Pin number on it. A concurrent
+    // create on the same Page waits here until this transaction commits.
+    nextPinNumber: async (pageId) => {
+      const rows = await tx.$queryRaw<{ next: number }[]>`
+        SELECT COALESCE(
+          (SELECT MAX(f."pinNumber") FROM "Feedback" f WHERE f."pageId" = p.id), 0
+        ) + 1 AS next
+        FROM "Page" p
+        WHERE p.id = ${pageId}::uuid
+        FOR UPDATE OF p`;
+      const next = rows[0]?.next;
+      if (next === undefined) throw new Error("Page not found for Pin number");
+      return Number(next);
+    },
+    createFeedback: ({ environment, ...record }) =>
       tx.feedback.create({
-        data: { ...record, anchor: record.anchor as Prisma.InputJsonObject },
+        data: {
+          ...record,
+          anchor: record.anchor as Prisma.InputJsonObject,
+          // An absent `environment` leaves the column NULL (Req 2.5).
+          ...(environment !== null
+            ? { environment: environment as unknown as Prisma.InputJsonObject }
+            : {}),
+        },
         select: feedbackSelect,
       }),
+    createRevision: async (record) => {
+      await tx.revision.create({ data: record, select: { id: true } });
+    },
   };
 }
 

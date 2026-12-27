@@ -130,6 +130,7 @@ export function feedbackBody(title = "Clipped label") {
     title,
     body: "The label is cut off.",
     category: "Bug",
+    priority: "Medium",
     anchor: ANCHOR,
   };
 }

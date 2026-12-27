@@ -247,11 +247,13 @@ describe("failed writes leave nothing behind (Req 31.8)", () => {
               if (after === "upsertPage") throw new Error("injected fault after Page upsert");
               return page;
             },
+            nextPinNumber: (pageId) => tx.nextPinNumber(pageId),
             async createFeedback(record) {
               const row = await tx.createFeedback(record);
               if (after === "createFeedback") throw new Error("injected fault after insert");
               return row;
             },
+            createRevision: (record) => tx.createRevision(record),
           }),
         ),
     };

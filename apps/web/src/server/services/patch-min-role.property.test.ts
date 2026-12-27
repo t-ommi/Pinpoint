@@ -95,6 +95,7 @@ describe("Property 36: PATCH minimum Role depends on the Status field", () => {
               title: "Clipped",
               body: "Label cut off",
               category: "Bug",
+              priority: "Medium",
               anchor: baseAnchor,
             },
           );

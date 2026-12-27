@@ -70,6 +70,7 @@ async function setup(role: MembershipRow["role"] = "MEMBER", options: { archived
       title: "Clipped",
       body: "Label cut off",
       category: "Bug",
+      priority: "Medium",
       anchor,
     },
   );

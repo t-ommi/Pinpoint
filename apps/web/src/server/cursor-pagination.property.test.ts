@@ -43,7 +43,7 @@ function setup(seeds: Seed[]) {
     { id: pageIds[1]!, projectId, canonicalUrl: `${site}/b` },
     { id: otherPageId, projectId: otherProjectId, canonicalUrl: `${site}/c` },
   ];
-  repo.feedback = seeds.map((s): FeedbackRow => {
+  repo.feedback = seeds.map((s, i): FeedbackRow => {
     const page = s.own ? repo.pages[s.page]! : repo.pages[2]!;
     return {
       id: s.id,
@@ -53,7 +53,12 @@ function setup(seeds: Seed[]) {
       body: "b",
       category: "BUG",
       status: toDbStatus(s.status),
+      priority: "NONE",
       anchor: null,
+      environment: null,
+      pinNumber: i + 1,
+      contentVersion: 1,
+      editedAt: null,
       // Few distinct ticks force many ties in createdAt; `ms` adds sub-second variation.
       createdAt: new Date(base + s.tick * 1000 + s.ms),
       resolvedAt: null,

@@ -9,7 +9,7 @@
 // This file covers Feedback; the Reply half of Property 10 is in replies-author.property.test.ts.
 // The route half runs the real `defineRoute` pipeline with a real Review_Token; Memberships and
 // Feedback are in memory.
-import { CATEGORIES, type Anchor, type FeedbackDTO } from "@pinpoint/shared";
+import { CATEGORIES, SELECTABLE_PRIORITIES, type Anchor, type FeedbackDTO } from "@pinpoint/shared";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
@@ -61,6 +61,7 @@ const baseBody = fc.record({
   title: fc.string({ minLength: 1, maxLength: 40 }).filter((s) => s.trim().length > 0),
   body: fc.string({ minLength: 1, maxLength: 80 }).filter((s) => s.trim().length > 0),
   category: fc.constantFrom(...CATEGORIES),
+  priority: fc.constantFrom(...SELECTABLE_PRIORITIES),
 });
 
 const principal = fc.record({

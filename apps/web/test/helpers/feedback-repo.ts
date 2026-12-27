@@ -10,6 +10,7 @@ import type {
   FeedbackUpdate,
   FeedbackWriter,
   NewFeedbackRecord,
+  NewFeedbackRevisionRecord,
 } from "@/server/services/feedback";
 
 export type MemoryProject = { id: string; baseUrl: string; allowedOrigins: string[] };
@@ -23,6 +24,10 @@ export type MemoryFeedbackRepo = FeedbackRepo & {
   transactions: number;
   /** Errors to throw from the next `upsertPage` calls, in order. */
   upsertFailures: unknown[];
+  /** Errors to throw from the next `nextPinNumber` calls, in order. */
+  pinNumberFailures: unknown[];
+  /** Committed Revision records. */
+  revisions: NewFeedbackRevisionRecord[];
   /** Reply count per Feedback ID, read by `findFeedback`; missing IDs count 0. */
   replyCounts: Record<string, number>;
   /** Every `updateFeedback` call, including ones that matched no row. */
@@ -40,6 +45,8 @@ export function memoryFeedbackRepo(
     created: [],
     transactions: 0,
     upsertFailures: [],
+    pinNumberFailures: [],
+    revisions: [],
     replyCounts: {},
     updates: [],
 
@@ -54,6 +61,7 @@ export function memoryFeedbackRepo(
       repo.transactions += 1;
       const pages = [...repo.pages];
       const feedback = [...repo.feedback];
+      const revisions = [...repo.revisions];
       const writer: FeedbackWriter = {
         async upsertPage(projectId, canonicalUrl) {
           const failure = repo.upsertFailures.shift();
@@ -71,6 +79,12 @@ export function memoryFeedbackRepo(
           repo.created.push(record);
           const page = pages.find((p) => p.id === record.pageId);
           if (!page) throw new Error("foreign key: page");
+          // The database unique index on (pageId, pinNumber).
+          if (
+            feedback.some((f) => f.pageId === record.pageId && f.pinNumber === record.pinNumber)
+          ) {
+            throw Object.assign(new Error("unique: pageId, pinNumber"), { code: "P2002" });
+          }
           const row: FeedbackRow = {
             id: randomUUID(),
             pageId: record.pageId,
@@ -79,7 +93,12 @@ export function memoryFeedbackRepo(
             body: record.body,
             category: record.category,
             status: record.status,
+            priority: record.priority,
             anchor: record.anchor,
+            environment: record.environment,
+            pinNumber: record.pinNumber,
+            contentVersion: 1,
+            editedAt: null,
             createdAt: clock(),
             resolvedAt: record.resolvedAt,
             page: { projectId: page.projectId, canonicalUrl: page.canonicalUrl },
@@ -88,10 +107,23 @@ export function memoryFeedbackRepo(
           feedback.push(row);
           return row;
         },
+        async nextPinNumber(pageId) {
+          const failure = repo.pinNumberFailures.shift();
+          if (failure !== undefined) throw failure;
+          const pins = feedback.filter((f) => f.pageId === pageId).map((f) => f.pinNumber);
+          return Math.max(0, ...pins) + 1;
+        },
+        async createRevision(record) {
+          if (!feedback.some((f) => f.id === record.feedbackId)) {
+            throw new Error("foreign key: feedback");
+          }
+          revisions.push(record);
+        },
       };
       const result = await fn(writer);
       repo.pages = pages;
       repo.feedback = feedback;
+      repo.revisions = revisions;
       return result;
     },
 

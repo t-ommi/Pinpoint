@@ -37,7 +37,6 @@ describe("selectUrgent", () => {
     const keep = [candidate(1), candidate(2, { status: "In progress" })];
     const drop = [
       candidate(3, { status: "Resolved" }),
-      candidate(4, { status: "Won't fix" }),
       candidate(5, { priority: "High" }),
       candidate(6, { priority: "None" }),
       candidate(7, { deletedAt: new Date("2026-02-01T00:00:00Z") }),

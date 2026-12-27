@@ -78,7 +78,7 @@ Install the Neon-Managed Vercel integration on the **Pinpoint_App** project only
 - The build command copies `DATABASE_URL_UNPOOLED` into `DIRECT_URL`, so `prisma migrate deploy` runs against the preview branch and never against production.
 - Enable **Automatically delete obsolete Neon branches** so preview branches are removed with their Git branches. Each active preview branch has its own compute and counts toward the project's compute limit.
 
-**Open gap:** the App also requires `DIRECT_URL` at runtime (Req 2.1), and the export in the build command does not reach the running functions. For Production, set `DIRECT_URL` in Vercel to the production branch's direct URL. For Preview, the integration gives no per-branch `DIRECT_URL`, so preview deployments fail the start-up check until either the env validation accepts `DATABASE_URL_UNPOOLED` as a fallback or a Preview `DIRECT_URL` is set by hand per branch.
+The App also checks `DIRECT_URL` at runtime (Req 2.1), and the export in the build command does not reach the running functions. So `apps/web/src/server/env.ts` uses `DATABASE_URL_UNPOOLED` as `DIRECT_URL` when `DIRECT_URL` is unset or blank. For Production, keep `DIRECT_URL` set in Vercel to the production branch's direct URL; an explicit `DIRECT_URL` always wins. For Preview, leave `DIRECT_URL` unset so each deployment uses its own branch.
 
 ## Release checklist
 

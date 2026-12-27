@@ -55,6 +55,27 @@ describe("loadEnv", () => {
     },
   );
 
+  it("uses DATABASE_URL_UNPOOLED as DIRECT_URL when DIRECT_URL is missing or blank", () => {
+    const unpooled = "postgresql://u:unpooled-secret@preview.example.test:5432/app";
+    for (const direct of [undefined, "", "  "]) {
+      const result = parseEnv({ ...VALID, DIRECT_URL: direct, DATABASE_URL_UNPOOLED: unpooled });
+      expect(result).toEqual({ ok: true, value: { ...VALID, DIRECT_URL: unpooled } });
+    }
+  });
+
+  it("prefers an explicit DIRECT_URL over DATABASE_URL_UNPOOLED", () => {
+    const result = parseEnv({
+      ...VALID,
+      DATABASE_URL_UNPOOLED: "postgresql://u:other@preview.example.test:5432/app",
+    });
+    expect(result).toEqual({ ok: true, value: VALID });
+  });
+
+  it("still names DIRECT_URL when neither it nor DATABASE_URL_UNPOOLED is set", () => {
+    const result = parseEnv({ ...VALID, DIRECT_URL: undefined, DATABASE_URL_UNPOOLED: " " });
+    expect(result.ok ? [] : result.error.names).toEqual(["DIRECT_URL"]);
+  });
+
   it("names all four variables when the environment is empty", () => {
     const result = parseEnv({});
     expect(result.ok ? [] : result.error.names).toEqual([...ENV_KEYS]);

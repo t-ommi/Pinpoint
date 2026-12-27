@@ -53,9 +53,22 @@ export function envErrorMessage(names: readonly string[]): string {
   return `Missing or invalid environment variables: ${names.join(", ")}`;
 }
 
+/**
+ * DIRECT_URL, or the Neon Vercel integration's per-branch `DATABASE_URL_UNPOOLED` when DIRECT_URL
+ * is missing or blank. The integration sets only the latter on preview deployments, and the
+ * build command copies it into DIRECT_URL for Prisma Migrate, which does not reach the running
+ * functions. An explicit DIRECT_URL always wins.
+ */
+function directUrl(source: Record<string, string | undefined>): string | undefined {
+  const direct = source.DIRECT_URL;
+  return direct !== undefined && direct.trim() !== "" ? direct : source.DATABASE_URL_UNPOOLED;
+}
+
 /** Validates `source`. Pure: no logging and no exit. */
 export function parseEnv(source: Record<string, string | undefined>): Result<Env, EnvError> {
-  const picked = Object.fromEntries(ENV_KEYS.map((key) => [key, source[key]]));
+  const picked = Object.fromEntries(
+    ENV_KEYS.map((key) => [key, key === "DIRECT_URL" ? directUrl(source) : source[key]]),
+  );
   const parsed = EnvSchema.safeParse(picked);
   if (parsed.success) return { ok: true, value: parsed.data };
   const bad = new Set(parsed.error.issues.map((issue) => issue.path[0]));

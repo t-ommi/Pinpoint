@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { can, PERMISSIONS, roleMeets, roleRank } from "../src/index";
+import { can, canOnItem, ITEM_RULES, PERMISSIONS, roleMeets, roleRank } from "../src/index";
 
 describe("permissions", () => {
   it("orders roles Owner > Member > Reviewer", () => {
@@ -33,5 +33,58 @@ describe("permissions", () => {
     for (const op of Object.keys(PERMISSIONS) as (keyof typeof PERMISSIONS)[]) {
       expect(can("Owner", op)).toBe(true);
     }
+  });
+
+  it("shows the Deleted_View only to Owners", () => {
+    expect(can("Owner", "deleted.view")).toBe(true);
+    expect(can("Member", "deleted.view")).toBe(false);
+    expect(can("Reviewer", "deleted.view")).toBe(false);
+  });
+});
+
+describe("canOnItem", () => {
+  it("lets Owner, Member or the author change Priority", () => {
+    expect(canOnItem("Owner", "feedback.priority", false)).toBe(true);
+    expect(canOnItem("Member", "feedback.priority", false)).toBe(true);
+    expect(canOnItem("Reviewer", "feedback.priority", false)).toBe(false);
+    expect(canOnItem("Reviewer", "feedback.priority", true)).toBe(true);
+  });
+
+  it("lets only the author edit, never a non-author Owner", () => {
+    for (const op of ["feedback.edit", "reply.edit"] as const) {
+      expect(canOnItem("Owner", op, false)).toBe(false);
+      expect(canOnItem("Member", op, false)).toBe(false);
+      expect(canOnItem("Reviewer", op, true)).toBe(true);
+      expect(canOnItem("Owner", op, true)).toBe(true);
+    }
+  });
+
+  it("lets the author or an Owner delete and view history", () => {
+    for (const op of [
+      "feedback.delete",
+      "reply.delete",
+      "feedback.history",
+      "reply.history",
+    ] as const) {
+      expect(canOnItem("Owner", op, false)).toBe(true);
+      expect(canOnItem("Member", op, false)).toBe(false);
+      expect(canOnItem("Reviewer", op, false)).toBe(false);
+      expect(canOnItem("Member", op, true)).toBe(true);
+      expect(canOnItem("Reviewer", op, true)).toBe(true);
+    }
+  });
+
+  it("covers every item operation in ITEM_RULES", () => {
+    expect(Object.keys(ITEM_RULES).sort()).toEqual(
+      [
+        "feedback.delete",
+        "feedback.edit",
+        "feedback.history",
+        "feedback.priority",
+        "reply.delete",
+        "reply.edit",
+        "reply.history",
+      ].sort(),
+    );
   });
 });

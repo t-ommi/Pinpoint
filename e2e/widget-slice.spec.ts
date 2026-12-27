@@ -55,8 +55,9 @@ test("Feedback on the hero CTA is saved and its Pin is inside the CTA after relo
   const composer = page.locator("pinpoint-root").getByRole("dialog", { name: "New feedback" });
   await expect(composer).toBeVisible();
   const title = `E2E slice ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  await composer.getByLabel("Title").fill(title);
-  await composer.getByLabel("Description").fill("Created by the widget slice end-to-end test.");
+  await composer
+    .getByLabel("Feedback", { exact: true })
+    .fill(`${title}\nCreated by the widget slice end-to-end test.`);
 
   const created = page.waitForResponse(
     (r) =>

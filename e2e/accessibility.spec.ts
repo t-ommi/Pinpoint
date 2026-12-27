@@ -278,7 +278,7 @@ test("Tab reaches the Widget controls with the focus ring, and Escape closes the
   await page.locator(CTA).click({ position: { x: 6, y: 6 } });
   const composer = root.getByRole("dialog", { name: "New feedback" });
   await expect(composer).toBeVisible();
-  await expect(composer.getByLabel("Title")).toBeFocused();
+  await expect(composer.getByLabel("Feedback", { exact: true })).toBeFocused();
   const inComposer: Focused[] = [];
   for (let i = 0; i < 6; i++) {
     await page.keyboard.press("Tab");

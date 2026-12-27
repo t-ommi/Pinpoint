@@ -14,7 +14,8 @@ export const LIMITS = {
   name: { min: 1, max: 100 },
   password: { min: 8, max: 128 },
   feedbackTitle: { min: 1, max: 120 },
-  feedbackBody: { min: 1, max: 5000 },
+  // The body may be empty: one-line Feedback is all title (see splitFeedbackText).
+  feedbackBody: { min: 0, max: 5000 },
   replyBody: { min: 1, max: 5000 },
   allowedOrigins: { min: 1, max: 20 },
 } as const;

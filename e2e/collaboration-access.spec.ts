@@ -295,8 +295,7 @@ test("Feedback whose element is removed is Unlocated, readable, and keeps its Pi
   await expect(composer).toBeVisible();
   const title = `Unlocated ${shortId()}`;
   const body = "Feedback on the hero CTA, which is about to be removed.";
-  await composer.getByLabel("Title").fill(title);
-  await composer.getByLabel("Description").fill(body);
+  await composer.getByLabel("Feedback", { exact: true }).fill(`${title}\n${body}`);
   const created = page.waitForResponse(
     (r) =>
       r.request().method() === "POST" && r.url().endsWith(`/api/projects/${project.id}/feedback`),

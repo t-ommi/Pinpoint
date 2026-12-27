@@ -158,7 +158,15 @@ describe("ComposerInputSchema", () => {
   it("applies the title and body limits", () => {
     expect(
       errorFields(ComposerInputSchema, { title: "a".repeat(121), body: "", category: "Other" }),
-    ).toEqual(["title", "body"]);
+    ).toEqual(["title"]);
+    expect(
+      errorFields(ComposerInputSchema, { title: "a", body: "b".repeat(5001), category: "Other" }),
+    ).toEqual(["body"]);
+  });
+  it("accepts an empty body", () => {
+    expect(ComposerInputSchema.safeParse({ title: "a", body: "", category: "Other" }).success).toBe(
+      true,
+    );
   });
 });
 

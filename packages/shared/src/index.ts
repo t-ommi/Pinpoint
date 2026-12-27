@@ -6,6 +6,7 @@ export * from "./permissions";
 export * from "./url";
 export * from "./anchor";
 export * from "./api-schemas";
+export * from "./feedback-text";
 export * from "./bridge";
 export * from "./bridge-receive";
 export * from "./widget-auth";

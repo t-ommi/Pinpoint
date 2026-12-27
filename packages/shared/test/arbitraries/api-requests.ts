@@ -100,6 +100,9 @@ const blankArb: fc.Arbitrary<string> = fc.string({
 
 const invalidTrimmedTextArb = (max: number): fc.Arbitrary<unknown> =>
   fc.oneof(nonStringArb, blankArb, tooLongArb(max));
+/** As `invalidTrimmedTextArb`, for fields that accept blank strings (minimum 0). */
+const invalidBlankableTextArb = (max: number): fc.Arbitrary<unknown> =>
+  fc.oneof(nonStringArb, tooLongArb(max));
 
 /** Strings outside `values`, including case variants and padded copies of the members. */
 const notInEnumArb = (values: readonly string[]): fc.Arbitrary<string> =>
@@ -275,7 +278,7 @@ export const requestSpecs: readonly RequestSpec[] = [
     fields: {
       pageUrl: req(invalidPageUrlFieldArb),
       title: req(invalidTrimmedTextArb(LIMITS.feedbackTitle.max)),
-      body: req(invalidTrimmedTextArb(LIMITS.feedbackBody.max)),
+      body: req(invalidBlankableTextArb(LIMITS.feedbackBody.max)),
       category: req(invalidEnumArb(CATEGORIES)),
       anchor: req(invalidAnchorArb),
     },
@@ -322,7 +325,7 @@ export const requestSpecs: readonly RequestSpec[] = [
     }),
     fields: {
       title: req(invalidTrimmedTextArb(LIMITS.feedbackTitle.max)),
-      body: req(invalidTrimmedTextArb(LIMITS.feedbackBody.max)),
+      body: req(invalidBlankableTextArb(LIMITS.feedbackBody.max)),
       category: req(invalidEnumArb(CATEGORIES)),
     },
   },

@@ -34,6 +34,7 @@ export const PIN_RESOLVED_CLASS = "pp-pin-resolved";
 export const PIN_CHECK_CLASS = "pp-pin-check";
 export const COMPOSER_CLASS = "pp-composer";
 export const COMPOSER_FIELD_CLASS = "pp-composer-field";
+export const COMPOSER_HINT_CLASS = "pp-composer-hint";
 export const COMPOSER_ERROR_CLASS = "pp-composer-error";
 export const COMPOSER_STATUS_CLASS = "pp-composer-status";
 export const COMPOSER_ACTIONS_CLASS = "pp-composer-actions";
@@ -182,6 +183,7 @@ ${PIN_STATUS_RULES}
   background: var(--pp-color-surface);
 }
 .${COMPOSER_CLASS} textarea { resize: vertical; }
+.${COMPOSER_HINT_CLASS} { margin: 0; color: var(--pp-color-text-muted); font-size: var(--pp-font-size-xs); }
 .${COMPOSER_CLASS} [aria-invalid="true"] { border-color: var(--pp-color-danger); }
 .${COMPOSER_ERROR_CLASS}, .${COMPOSER_STATUS_CLASS} {
   margin: 0;

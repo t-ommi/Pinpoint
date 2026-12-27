@@ -104,49 +104,54 @@ function setup(respond?: Respond) {
     calls,
     createdList,
     form: () => q<HTMLFormElement>('[role="dialog"]'),
-    title: () => q<HTMLInputElement>('[name="title"]'),
-    body: () => q<HTMLTextAreaElement>('[name="body"]'),
+    text: () => q<HTMLTextAreaElement>('[name="text"]'),
     category: () => q<HTMLSelectElement>('[name="category"]'),
     submit: () => q<HTMLButtonElement>('button[type="submit"]'),
     cancel: () => q<HTMLButtonElement>('button[type="button"]'),
     status: () => q<HTMLElement>('[role="status"]').textContent,
-    error: (field: "title" | "body") =>
-      root.shadow.getElementById(`pp-composer-${field}-error`)!.textContent,
-    fill(title: string, body: string, category: Category = "Bug") {
-      t.title().value = title;
-      t.body().value = body;
+    error: () => root.shadow.getElementById("pp-composer-text-error")!.textContent,
+    fill(text: string, category: Category = "Bug") {
+      t.text().value = text;
       t.category().value = category;
     },
-    values: () => [t.title().value, t.body().value, t.category().value],
+    values: () => [t.text().value, t.category().value],
   };
   return t;
 }
 
 describe("fields and focus (Req 16.1 to 16.3, 16.7)", () => {
-  it("renders labelled title, body and Category fields with all six Categories and Other selected", () => {
+  it("renders labelled Feedback and Category fields with all six Categories and Other selected", () => {
     const t = setup();
     t.composer.open(t.target, anchor("button"));
     expect(t.form().classList.contains(COMPOSER_CLASS)).toBe(true);
-    expect(t.title().type).toBe("text");
-    expect(t.body().localName).toBe("textarea");
+    expect(t.text().localName).toBe("textarea");
+    expect(t.root.shadow.querySelector('label[for="pp-composer-text"]')!.textContent).toBe(
+      "Feedback",
+    );
+    expect(t.text().getAttribute("aria-describedby")).toBe(
+      "pp-composer-text-hint pp-composer-text-error",
+    );
+    expect(t.root.shadow.getElementById("pp-composer-text-hint")!.textContent).toMatch(
+      /first line becomes the title/,
+    );
     expect([...t.category().options].map((o) => o.value)).toEqual([...CATEGORIES]);
     expect(t.category().value).toBe(DEFAULT_CATEGORY);
     expect(DEFAULT_CATEGORY).toBe("Other");
-    for (const id of ["pp-composer-title", "pp-composer-body", "pp-composer-category"]) {
+    for (const id of ["pp-composer-text", "pp-composer-category"]) {
       expect(t.root.shadow.querySelector(`label[for="${id}"]`)).not.toBeNull();
     }
     expect(t.submit().textContent).toBe("Add feedback");
     expect(t.cancel().textContent).toBe("Cancel");
-    expect(t.root.shadow.activeElement).toBe(t.title());
+    expect(t.root.shadow.activeElement).toBe(t.text());
   });
 
   it("Escape closes without a request, discards values and focuses a non-focusable target", () => {
     const t = setup();
     const div = document.body.appendChild(document.createElement("div"));
     t.composer.open(div, anchor("div"));
-    t.fill("Draft", "Body", "Design");
+    t.fill("Draft\nBody", "Design");
     const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
-    t.title().dispatchEvent(event);
+    t.text().dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(t.composer.isOpen).toBe(false);
     expect(t.composer.target).toBeNull();
@@ -156,40 +161,49 @@ describe("fields and focus (Req 16.1 to 16.3, 16.7)", () => {
     div.blur();
     expect(div.hasAttribute("tabindex")).toBe(false);
     t.composer.open(t.target, anchor("button"));
-    expect(t.values()).toEqual(["", "", "Other"]);
+    expect(t.values()).toEqual(["", "Other"]);
   });
 });
 
 describe("validation (Req 16.9)", () => {
-  it("names the violated limits and focuses the first invalid field when both are invalid", async () => {
+  it("names the limit for blank text and keeps the values", async () => {
     const t = setup();
     t.composer.open(t.target, anchor("button"));
-    const title = "x".repeat(121);
-    t.fill(title, "", "Suggestion");
+    t.fill(" \n\t ", "Suggestion");
     t.submit().click();
     await flush();
     expect(t.calls).toHaveLength(0);
-    expect(t.error("title")).toMatch(/at most 120 characters \(currently 121\)/);
-    expect(t.error("body")).toMatch(/required \(1 to 5000 characters\)/);
-    expect(t.title().getAttribute("aria-invalid")).toBe("true");
-    expect(t.body().getAttribute("aria-invalid")).toBe("true");
-    expect(t.root.shadow.activeElement).toBe(t.title());
-    expect(t.values()).toEqual([title, "", "Suggestion"]);
+    expect(t.error()).toMatch(/required \(1 to 5000 characters\)/);
+    expect(t.text().getAttribute("aria-invalid")).toBe("true");
+    expect(t.root.shadow.activeElement).toBe(t.text());
+    expect(t.values()).toEqual([" \n\t ", "Suggestion"]);
+  });
+
+  it("accepts a first line over the title limit", async () => {
+    const t = setup();
+    t.composer.open(t.target, anchor("button"));
+    t.fill("x".repeat(121));
+    t.submit().click();
+    await flush();
+    expect(t.error()).toBe("");
+    expect(t.calls.map((c) => [c.title, c.body])).toEqual([
+      [`${"x".repeat(119)}…`, "x".repeat(121)],
+    ]);
   });
 
   it("clears field errors once the values are valid", async () => {
     const t = setup();
     t.composer.open(t.target, anchor("button"));
-    t.fill("Title", "y".repeat(5001));
+    t.fill("y".repeat(5001));
     t.submit().click();
     await flush();
-    expect(t.error("body")).toMatch(/5000/);
-    t.body().value = "y".repeat(5000);
+    expect(t.error()).toMatch(/at most 5000 characters \(currently 5001\)/);
+    t.text().value = "y".repeat(5000);
     t.submit().click();
     await flush();
     expect(t.calls).toHaveLength(1);
-    expect(t.error("body")).toBe("");
-    expect(t.body().hasAttribute("aria-invalid")).toBe(false);
+    expect(t.error()).toBe("");
+    expect(t.text().hasAttribute("aria-invalid")).toBe(false);
   });
 });
 
@@ -197,13 +211,13 @@ describe("payload and success (Req 16.4, 16.5)", () => {
   const original = window.location.href;
   afterEach(() => window.history.replaceState(null, "", original));
 
-  it("sends the raw page URL, trimmed values, the Category and the Anchor once", async () => {
+  it("sends the raw page URL, the split text, the Category and the Anchor once", async () => {
     window.history.replaceState(null, "", "/Shop/Item/?b=2&a=1&utm_source=mail#reviews");
     const raw = window.location.href;
     const pending = deferred<ApiResult<FeedbackDTO>>();
     const t = setup(() => pending.promise);
     t.composer.open(t.target, anchor("button"));
-    t.fill("\t Broken button \n", "\n  Nothing happens  \t", ACCESSIBILITY);
+    t.fill("\n\t Broken button \n\n  Nothing happens  \t", ACCESSIBILITY);
     t.submit().click();
     // A second submit while pending sends nothing (Req 16.4).
     t.form().requestSubmit();
@@ -225,7 +239,7 @@ describe("payload and success (Req 16.4, 16.5)", () => {
     expect(t.createdList).toEqual([created(t.calls[0]!)]);
     expect(document.activeElement).toBe(t.target);
     t.composer.open(t.target, anchor("button"));
-    expect(t.values()).toEqual(["", "", "Other"]);
+    expect(t.values()).toEqual(["", "Other"]);
     expect(t.submit().disabled).toBe(false);
     expect(t.status()).toBe("");
   });
@@ -273,13 +287,13 @@ describe("failures (Req 16.6)", () => {
     };
     const t = setup(() => Promise.resolve(result));
     t.composer.open(t.target, anchor("button"));
-    t.fill(" Title ", " Body ", "Content");
+    t.fill(" Title \n Body ", "Content");
     t.submit().click();
     expect(t.submit().disabled).toBe(true);
     await flush();
     expect(t.calls).toHaveLength(1);
     expect(t.composer.isOpen).toBe(true);
-    expect(t.values()).toEqual([" Title ", " Body ", "Content"]);
+    expect(t.values()).toEqual([" Title \n Body ", "Content"]);
     expect(t.submit().disabled).toBe(false);
     expect(t.status()).toBe(failureMessage(c.kind, c.message));
     expect(t.status()).toMatch(c.expected);
@@ -294,7 +308,7 @@ describe("failures (Req 16.6)", () => {
         : Promise.resolve({ ok: true, data: created(input) }),
     );
     t.composer.open(t.target, anchor("button"));
-    t.fill("Title", "Body");
+    t.fill("Title\nBody");
     t.submit().click();
     await flush();
     expect(t.status()).toMatch(/Network error/);
@@ -310,7 +324,7 @@ describe("failures (Req 16.6)", () => {
     const pending = deferred<ApiResult<FeedbackDTO>>();
     const t = setup(() => pending.promise);
     t.composer.open(t.target, anchor("button"));
-    t.fill("Title", "Body");
+    t.fill("Title\nBody");
     t.submit().click();
     t.composer.close();
     t.composer.open(t.target, anchor("button"));
@@ -322,21 +336,21 @@ describe("failures (Req 16.6)", () => {
 });
 
 describe("moving to a new selection (Req 16.10)", () => {
-  it("keeps the values, moves beside the new element, refocuses the title and uses the new Anchor", async () => {
+  it("keeps the values, moves beside the new element, refocuses the Feedback field and uses the new Anchor", async () => {
     const t = setup();
     t.target.getBoundingClientRect = () => rectOf(100, 50, 50, 20);
     const other = document.body.appendChild(document.createElement("a"));
     other.getBoundingClientRect = () => rectOf(400, 300, 20, 10);
     t.composer.open(t.target, anchor("button"));
     expect([t.form().style.left, t.form().style.top]).toEqual(["158px", "50px"]);
-    t.fill("Title", "Body", "Design");
-    t.body().focus();
+    t.fill("Title\nBody", "Design");
+    t.category().focus();
     t.composer.open(other, anchor("a"));
     expect(t.root.shadow.querySelectorAll('[role="dialog"]')).toHaveLength(1);
     expect(t.composer.target).toBe(other);
     expect([t.form().style.left, t.form().style.top]).toEqual(["428px", "300px"]);
-    expect(t.values()).toEqual(["Title", "Body", "Design"]);
-    expect(t.root.shadow.activeElement).toBe(t.title());
+    expect(t.values()).toEqual(["Title\nBody", "Design"]);
+    expect(t.root.shadow.activeElement).toBe(t.text());
     t.submit().click();
     await flush();
     expect(t.calls.map((c) => c.anchor)).toEqual([anchor("a")]);

@@ -6,8 +6,10 @@ import {
   CATEGORIES,
   CONTRAST_PAIRS,
   MIN_CONTRAST,
+  PRIORITIES,
   STATUSES,
   categoryColor,
+  priorityColor,
   statusColor,
   tokens,
 } from "../src";
@@ -119,6 +121,12 @@ describe("CONTRAST_PAIRS (Req 29.6)", () => {
     }
   });
 
+  it("checks badge text on every Priority badge (Req 6.7)", () => {
+    for (const priority of PRIORITIES) {
+      expect(hasPair("text", c.badgeFg, priorityColor(priority))).toBe(true);
+    }
+  });
+
   it("checks every Status Pin against the page surface", () => {
     for (const status of STATUSES) {
       expect(hasPair("control", statusColor(status), c.surface)).toBe(true);
@@ -179,8 +187,17 @@ describe("badge colors (Req 30.6)", () => {
     expect(new Set(colors).size).toBe(CATEGORIES.length);
   });
 
-  it("keeps badge text readable on every Status and Category color", () => {
-    for (const color of [...STATUSES.map(statusColor), ...CATEGORIES.map(categoryColor)]) {
+  it("gives every Priority a distinct color (Req 6.7)", () => {
+    const colors = PRIORITIES.map((priority) => priorityColor(priority).toLowerCase());
+    expect(new Set(colors).size).toBe(PRIORITIES.length);
+  });
+
+  it("keeps badge text readable on every Status, Category and Priority color", () => {
+    for (const color of [
+      ...STATUSES.map(statusColor),
+      ...CATEGORIES.map(categoryColor),
+      ...PRIORITIES.map(priorityColor),
+    ]) {
       expect(contrastRatio(c.badgeFg, color)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
     }
   });

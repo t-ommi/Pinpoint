@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 // Shared UI states (Req 29.1, 29.2, 29.3, 29.8, 29.10, 30.6). Fuller Dashboard component tests
 // live with the pages.
-import { CATEGORIES, STATUSES } from "@pinpoint/shared";
+import { CATEGORIES, PRIORITIES, STATUSES } from "@pinpoint/shared";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CategoryBadge, StatusBadge } from "./badges";
+import { CategoryBadge, PriorityBadge, StatusBadge } from "./badges";
 import { LiveRegionProvider, useAnnounce } from "./live-region";
 import { EmptyState, ErrorState, FilteredEmptyState, LoadingState } from "./states";
 
@@ -139,5 +139,42 @@ describe("StatusBadge and CategoryBadge", () => {
     expect(new Set(categoryBadges.map(bgClass)).size).toBe(CATEGORIES.length);
     expect(statusBadges.every((b) => bgClass(b) !== undefined)).toBe(true);
     expect(categoryBadges.every((b) => bgClass(b) !== undefined)).toBe(true);
+  });
+});
+
+describe("PriorityBadge (Req 6.7)", () => {
+  it("shows each Priority name with a distinct color class", () => {
+    render(
+      <div>
+        {PRIORITIES.map((p) => (
+          <PriorityBadge key={p} priority={p} />
+        ))}
+      </div>,
+    );
+    const badges = PRIORITIES.map((p) => screen.getByText(p).closest<HTMLElement>("[data-slot]")!);
+    const bgClass = (el: HTMLElement) =>
+      el.className.split(" ").find((c) => /^bg-priority-/.test(c));
+    expect(badges.every((b) => bgClass(b) !== undefined)).toBe(true);
+    expect(new Set(badges.map(bgClass)).size).toBe(PRIORITIES.length);
+  });
+
+  it("marks only Urgent with a hidden glyph and visually hidden text", () => {
+    render(
+      <div>
+        {PRIORITIES.map((p) => (
+          <PriorityBadge key={p} priority={p} />
+        ))}
+      </div>,
+    );
+    const glyphs = screen.getAllByTestId("priority-urgent-glyph");
+    expect(glyphs).toHaveLength(1);
+    const glyph = glyphs[0]!;
+    expect(glyph.textContent).toBe("!");
+    expect(glyph.getAttribute("aria-hidden")).toBe("true");
+    const urgentBadge = glyph.closest<HTMLElement>("[data-slot]")!;
+    expect(urgentBadge.dataset.priority).toBe("urgent");
+    const hidden = screen.getByText("urgent", { exact: true });
+    expect(hidden.className).toContain("sr-only");
+    expect(urgentBadge.contains(hidden)).toBe(true);
   });
 });

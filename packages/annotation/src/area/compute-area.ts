@@ -43,6 +43,11 @@ const STEP = 0.0001;
 export interface AreaStrokeInput {
   readonly points: readonly number[];
   readonly brush: number;
+  /**
+   * `"path"` (default) stamps capsules of diameter `brush` along the polyline. `"lasso"` closes
+   * the polyline and fills its interior with the even-odd rule; `brush` is ignored for the fill.
+   */
+  readonly shape?: "path" | "lasso";
 }
 
 /** One Arrow from `(sx, sy)` to `(ex, ey)` in px. */
@@ -212,7 +217,9 @@ function allFinite(input: ComputeAreaInput, ref: Rect): boolean {
 
 function hasPaint(input: ComputeAreaInput): boolean {
   return (
-    input.strokes.some((s) => s.points.length >= 2) ||
+    input.strokes.some((s) =>
+      s.shape === "lasso" ? s.points.length >= MIN_POLYGON_VERTICES * 2 : s.points.length >= 2,
+    ) ||
     (input.basePolygons ?? []).some((p) => p.length >= MIN_POLYGON_VERTICES * 2) ||
     (input.rects ?? []).some((r) => r.width > 0 && r.height > 0)
   );
@@ -348,8 +355,13 @@ function* rasterize(
   work: Work,
 ): Generator<void, void, void> {
   for (const stroke of input.strokes) {
-    const r = Math.max(0, stroke.brush) / 2;
     const p = stroke.points;
+    if (stroke.shape === "lasso") {
+      // Each lasso is filled on its own (even-odd), then ORed into the shared mask.
+      if (p.length >= MIN_POLYGON_VERTICES * 2) yield* paintEvenOdd(raster, [p], work);
+      continue;
+    }
+    const r = Math.max(0, stroke.brush) / 2;
     if (p.length < 2) continue;
     if (p.length < 4) {
       yield* paintCapsule(raster, p[0]!, p[1]!, p[0]!, p[1]!, r, work);

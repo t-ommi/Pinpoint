@@ -40,7 +40,7 @@ function drawLasso(draft: MarkupDraft, pts: readonly number[]): boolean {
 }
 
 function rasterKey(draft: MarkupDraft): string {
-  const strokes = draft.strokes().map((s) => ({ points: [...s.points], brush: s.brush, shape: s.shape }));
+  const strokes = draft.strokes().map((s) => ({ points: [...s.points], brush: s.brush, shape: s.shape as "path" | "lasso" })); // pointer gestures never make rect Strokes
   const result = computeArea({ strokes, arrows: [] }, REF);
   const r: AreaRaster | null = result.ok ? result.value.raster : null;
   return r === null ? "none" : JSON.stringify([r.left, r.top, r.cols, r.rows, r.cell, Array.from(r.mask)]);

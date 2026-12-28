@@ -120,11 +120,11 @@ afterEach(() => {
 });
 
 describe("enable and tool switching", () => {
-  it("activates the Element_Tool with the Group toggle off and brush 24 on enable", () => {
+  it("activates the Element_Tool with the Group toggle off on enable", () => {
     setup();
     expect(tools.switcher.element.hidden).toBe(true);
     reviewMode.enable();
-    expect(tools.state).toEqual({ tool: "element", group: false, brush: 24 });
+    expect(tools.state).toEqual({ tool: "element", group: false });
     expect(tools.switcher.element.hidden).toBe(false);
     expect(surface.calls).toEqual([]);
   });
@@ -164,7 +164,7 @@ describe("enable and tool switching", () => {
     const category = ui.shadow.querySelector("select")!;
     text.value = "Button is misaligned";
     category.value = "Bug";
-    button("Paint area").click();
+    button("Lasso").click();
     key(document.body, { key: "a" });
     tools.setTool("element");
     expect(composer.isOpen).toBe(true);
@@ -187,17 +187,15 @@ describe("enable and tool switching", () => {
 });
 
 describe("shortcuts", () => {
-  it("switches tools, the Group toggle and Brush_Size from the page", () => {
+  it("switches tools and the Group toggle from the page, and passes the bracket keys through", () => {
     setup();
     reviewMode.enable();
     key(document.body, { key: "b" });
     expect(tools.state.tool).toBe("area");
-    key(document.body, { key: "]" });
-    expect(tools.state.brush).toBe(48);
-    key(document.body, { key: "[" });
-    key(document.body, { key: "[" });
-    key(document.body, { key: "[" });
-    expect(tools.state.brush).toBe(8);
+    // Brush sizes are gone: the bracket keys are not shortcuts and are not consumed.
+    expect(key(document.body, { key: "]" }).defaultPrevented).toBe(false);
+    expect(key(document.body, { key: "[" }).defaultPrevented).toBe(false);
+    expect(tools.state).toEqual({ tool: "area", group: false });
     key(document.body, { key: "A" });
     expect(tools.state.tool).toBe("arrow");
     key(document.body, { key: "g" });
@@ -310,13 +308,15 @@ describe("Escape order", () => {
     expect(reviewMode.state.kind).toBe("off");
   });
 
-  it("discards a Stroke in progress (Req 2.10)", () => {
+  it("cancels only the Lasso in progress and keeps earlier Lassos (Req 3.2)", () => {
     setup();
     reviewMode.enable();
     tools.setTool("area");
-    draft.beginStroke(host, 0, 0, 24, FLOW);
+    addStroke();
+    draft.beginStroke(host, 0, 0, FLOW);
     escape();
     expect(draft.activeStroke()).toBeNull();
+    expect(draft.strokes()).toHaveLength(1);
     expect(reviewMode.state.kind).toBe("select");
   });
 
@@ -401,7 +401,7 @@ describe("Escape order", () => {
   it("escapeStep returns the first applicable step", () => {
     const none = {
       arrowInProgress: false,
-      strokeInProgress: false,
+      lassoInProgress: false,
       hasMarkup: false,
       groupSize: 0,
       groupDiscardAsked: false,
@@ -411,6 +411,8 @@ describe("Escape order", () => {
     };
     expect(escapeStep(none)).toBeNull();
     expect(escapeStep({ ...none, arrowInProgress: true, hasMarkup: true })).toBe("cancelArrow");
+    expect(escapeStep({ ...none, lassoInProgress: true, hasMarkup: true })).toBe("cancelLasso");
+    expect(escapeStep({ ...none, arrowInProgress: true, lassoInProgress: true })).toBe("cancelArrow");
     expect(escapeStep({ ...none, hasMarkup: true, groupSize: 1 })).toBe("discardMarkup");
     expect(escapeStep({ ...none, hasMarkup: true, composerOpen: true })).toBeNull();
     expect(escapeStep({ ...none, groupSize: 1 })).toBe("askDiscardGroup");
@@ -438,11 +440,11 @@ describe("reattach mode", () => {
     tools.setGroup(true);
     addStroke();
     reviewMode.startReattach("element-feedback");
-    expect(tools.state).toEqual({ tool: "element", group: false, brush: 24 });
+    expect(tools.state).toEqual({ tool: "element", group: false });
     expect(draft.isEmpty()).toBe(true);
     expect(tools.setTool("area")).toBe(false);
     expect(button("Select element").getAttribute("aria-pressed")).toBe("true");
-    expect(() => button("Paint area")).toThrow();
+    expect(() => button("Lasso")).toThrow();
     expect(() => button("Group")).toThrow();
     reviewMode.startReattach("area-feedback");
     expect(tools.setTool("area")).toBe(true);
@@ -475,7 +477,7 @@ describe("teardown", () => {
     // Off ignores shortcuts and Escape; the next enable starts fresh.
     expect(tools.setTool("arrow")).toBe(false);
     reviewMode.enable();
-    expect(tools.state).toEqual({ tool: "element", group: false, brush: 24 });
+    expect(tools.state).toEqual({ tool: "element", group: false });
   });
 
   it("destroy removes the switcher elements and calls the port destroys", () => {
@@ -504,12 +506,12 @@ describe("live region", () => {
     const live = tools.switcher.liveRegion;
     expect(live.getAttribute("aria-live")).toBe("polite");
     tools.setTool("area");
-    expect(live.textContent).toBe("Paint area tool.");
+    expect(live.textContent).toBe("Lasso tool.");
     addStroke();
     tools.markupChanged();
-    expect(live.textContent).toBe("1 stroke, 0 arrows.");
+    expect(live.textContent).toBe("1 lasso, 0 arrows.");
     tools.undo();
-    expect(live.textContent).toBe("Undone. 0 strokes, 0 arrows.");
+    expect(live.textContent).toBe("Undone. 0 lassos, 0 arrows.");
     tools.setGroup(true);
     expect(live.textContent).toBe("Group on.");
   });

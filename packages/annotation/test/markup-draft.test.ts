@@ -26,7 +26,7 @@ function paint(
   points: [number, number][],
 ) {
   const [first, ...rest] = points;
-  draft.beginStroke(host, first![0], first![1], 24, FLOW);
+  draft.beginStroke(host, first![0], first![1], FLOW);
   for (const [x, y] of rest) draft.extendStroke(x, y);
   return draft.endStroke();
 }
@@ -35,15 +35,15 @@ describe("MarkupDraft", () => {
   it("stores points relative to the host box at the time each point is recorded", () => {
     const { host, boxes, draft } = setup();
     const fixed = document.createElement("header");
-    draft.beginStroke(host, 110, 220, 24, FLOW);
+    draft.beginStroke(host, 110, 220, FLOW);
     boxes.set(host, { left: 100, top: 150 }); // the page scrolled 50 px during the Stroke
     draft.extendStroke(130, 170, fixed);
+    draft.extendStroke(130, 200);
     const result = draft.endStroke();
 
-    expect(result.kind).toBe("added");
+    expect(result.kind).toBe("accepted");
     const [stroke] = draft.strokes();
-    expect(stroke!.points).toEqual([10, 20, 30, 20]);
-    expect(stroke!.brush).toBe(24);
+    expect(stroke!.points).toEqual([10, 20, 30, 20, 30, 50]);
     expect([...stroke!.layers]).toEqual([FLOW, fixed]);
   });
 
@@ -52,11 +52,13 @@ describe("MarkupDraft", () => {
     paint(draft, host, [
       [100, 200],
       [160, 260],
+      [100, 260],
     ]);
     draft.addArrow(arrow(host, 40));
     paint(draft, host, [
       [300, 300],
       [340, 340],
+      [300, 340],
     ]);
 
     expect(draft.undo()).toBe(true);
@@ -76,7 +78,7 @@ describe("MarkupDraft", () => {
         "added",
       );
     }
-    expect(draft.beginStroke(host, 0, 0, 8, FLOW)).toBe("limit_reached");
+    expect(draft.beginStroke(host, 0, 0, FLOW)).toBe("limit_reached");
     expect(draft.activeStroke()).toBeNull();
     expect(draft.addStroke({ host, points: [0, 0], brush: 8, layers: [FLOW] })).toBe(
       "limit_reached",
@@ -130,11 +132,12 @@ describe("MarkupDraft", () => {
       paint(draft, host, [
         [100, 200],
         [108, 200],
+        [100, 208],
       ]).kind,
-    ).toBe("added");
+    ).toBe("accepted");
   });
 
-  it("keeps a tiny gesture as a dot when other Markup exists", () => {
+  it("reports a tiny gesture as tiny even when other Markup exists", () => {
     const { host, draft } = setup();
     draft.addArrow(arrow(host, 30));
     expect(
@@ -142,8 +145,9 @@ describe("MarkupDraft", () => {
         [100, 200],
         [102, 202],
       ]).kind,
-    ).toBe("added");
-    expect(draft.strokes()).toHaveLength(1);
+    ).toBe("tiny");
+    expect(draft.strokes()).toHaveLength(0);
+    expect(draft.arrows()).toHaveLength(1);
   });
 
   it("restores a deleted Arrow at its index on undo", () => {
@@ -204,7 +208,7 @@ describe("MarkupDraft", () => {
   it("reset drops gestures in progress and the undo stack", () => {
     const { host, draft } = setup();
     draft.addArrow(arrow(host, 30));
-    draft.beginStroke(host, 100, 200, 24, FLOW);
+    draft.beginStroke(host, 100, 200, FLOW);
     draft.reset();
     expect(draft.isEmpty()).toBe(true);
     expect(draft.activeStroke()).toBeNull();

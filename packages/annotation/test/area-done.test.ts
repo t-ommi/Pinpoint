@@ -146,7 +146,6 @@ function setup(builder: AreaBuilderEnv = {}): void {
   layer = createPaintLayer({
     ui,
     draft,
-    previewBrush: () => null,
     rectOf,
     viewport: () => ({ width: 1024, height: 768 }),
     pixelRatio: () => 1,
@@ -166,7 +165,6 @@ function setup(builder: AreaBuilderEnv = {}): void {
   surface = createPaintSurface({
     ui,
     draft,
-    brush: () => 24,
     // Only a drag is over the bare surface; toolbar and Composer clicks hit their own elements.
     hitTest: () => (overSurface ? surface.element : null),
     elementsAt: () => [$("card-a"), $("features"), document.body, document.documentElement],
@@ -312,7 +310,7 @@ describe("Done refusals", () => {
     await done();
     expect(notice.element.hidden).toBe(false);
     expect(notice.element.textContent).toBe(DONE_MESSAGES.empty);
-    expect(notice.element.textContent).toBe("Paint an area or draw an arrow first.");
+    expect(notice.element.textContent).toBe("Draw an area first.");
     expect(ui.shadow.contains(notice.element)).toBe(true);
     expectRefused(0);
   });
@@ -355,6 +353,7 @@ describe("Done refusals", () => {
     // The reviewer can adjust the Markup and try again.
     drag([
       [80, 200],
+      [160, 200],
       [160, 220],
     ]);
     expect(draft.strokes()).toHaveLength(2);
@@ -439,6 +438,7 @@ describe("Done with Markup", () => {
     // The surface takes Strokes again, and Done opens the Composer for the adjusted Markup.
     drag([
       [80, 200],
+      [160, 200],
       [160, 220],
     ]);
     expect(draft.strokes()).toHaveLength(2);
@@ -496,7 +496,7 @@ describe("Tiny gestures", () => {
     expect(calls[0]!.area).toBeUndefined();
   });
 
-  it("keeps a tiny gesture as a dot when other Markup exists", () => {
+  it("ignores a tiny gesture when other Markup exists (Req 2.2)", () => {
     setup();
     paintCard();
     drag([
@@ -504,7 +504,7 @@ describe("Tiny gestures", () => {
       [102, 203],
     ]);
     expect(selections).toEqual([]);
-    expect(draft.strokes()).toHaveLength(2);
+    expect(draft.strokes()).toHaveLength(1);
     expect(composer.isOpen).toBe(false);
   });
 });

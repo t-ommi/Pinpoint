@@ -190,7 +190,6 @@ beforeEach(() => {
   surface = createPaintSurface({
     ui,
     draft,
-    brush: () => tools.state.brush,
     onMarkupChanged: () => tools.markupChanged(),
     hitTest: () => hit,
     elementsAt: (x, y) => under(x, y),
@@ -333,35 +332,35 @@ describe("switcher keyboard access (Req 1.5)", () => {
 describe("live-region text after shortcuts and gestures (Req 13.3)", () => {
   it("announces each shortcut's result and nothing for an unavailable one", () => {
     key(document.body, "b");
-    expect(live()).toBe("Paint area tool.");
-    key(document.body, "]");
-    expect(live()).toBe("Brush size 48 pixels.");
+    expect(live()).toBe("Lasso tool.");
+    // Brush sizes are gone: the bracket keys pass through and announce nothing.
+    expect(key(document.body, "]").defaultPrevented).toBe(false);
+    expect(live()).toBe("Lasso tool.");
     key(document.body, "g");
     expect(live()).toBe("Group on.");
     key(document.body, "a");
     expect(live()).toBe("Draw arrow tool.");
-    // Brush_Size belongs to the Area_Tool: the key passes through and nothing is announced.
     expect(key(document.body, "[").defaultPrevented).toBe(false);
     expect(live()).toBe("Draw arrow tool.");
-    expect(tools.state.brush).toBe(48);
     key(document.body, "v");
     expect(live()).toBe("Select element tool.");
   });
 
-  it("announces the counts after a painted Stroke and a drawn Arrow, and the Done result", () => {
+  it("announces the counts after a drawn Lasso and a drawn Arrow, and the Done result", () => {
     tools.setTool("area");
     hit = surface.element;
     drag([
       [100, 100],
+      [140, 100],
       [140, 130],
     ]);
-    expect(live()).toBe("1 stroke, 0 arrows.");
+    expect(live()).toBe("1 lasso, 0 arrows.");
     tools.setTool("arrow");
     drag([
       [200, 200],
       [260, 200],
     ]);
-    expect(live()).toBe("1 stroke, 1 arrow.");
+    expect(live()).toBe("1 lasso, 1 arrow.");
     key(document.body, "Enter");
     expect(doneCalls).toBe(1);
     expect(live()).toBe("Done ran.");
@@ -437,7 +436,9 @@ describe("edge auto-scroll (Req 2.6)", () => {
     runFrames();
     expect(list.scrollTop).toBe(16);
     expect(document.documentElement.scrollTop).toBe(0);
-    fire(surface.element, "pointerup", { x: 100, y: 590 });
+    // A turn away from the vertical line gives the Lasso an area.
+    fire(surface.element, "pointermove", { x: 160, y: 590 });
+    fire(surface.element, "pointerup", { x: 160, y: 590 });
     expect(frames.size).toBe(0);
     expect(draft.strokes()).toHaveLength(1);
   });

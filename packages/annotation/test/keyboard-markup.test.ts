@@ -241,7 +241,7 @@ describe("keyboard rectangle (Req 13.1)", () => {
     // Viewport corners (328, 252) and (488, 348), relative to the page box at (10, 20).
     expect(stroke!.points).toEqual([318, 232, 478, 328]);
     expect([...stroke!.layers]).toEqual([FLOW]);
-    expect(live()).toBe("Rectangle added, 160 by 96 pixels at 328, 252. 1 stroke, 0 arrows.");
+    expect(live()).toBe("Rectangle added, 160 by 96 pixels at 328, 252. 1 lasso, 0 arrows.");
     expect(draft.canUndo()).toBe(true);
   });
 
@@ -302,7 +302,7 @@ describe("keyboard Arrow (Req 13.2)", () => {
     const [arrow] = draft.arrows();
     expect(arrow).toMatchObject({ host: page, sx: 390, sy: 271, ex: 438, ey: 279 });
     expect([...arrow!.layers]).toEqual([FLOW]);
-    expect(live()).toBe("Arrow 1 added. 0 strokes, 1 arrow.");
+    expect(live()).toBe("Arrow 1 added. 0 lassos, 1 arrow.");
     expect(keyboard.phase).toBe("start");
     expect(hostKeys).toEqual([]);
   });

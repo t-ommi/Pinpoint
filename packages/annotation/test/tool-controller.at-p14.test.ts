@@ -24,7 +24,7 @@ import { discardGroupQuestion } from "../src/tools/tool-switcher";
 import { createUiRoot } from "../src/ui-root";
 
 const RUNS = { numRuns: 200 };
-/** More Escapes than the longest path to off (Arrow, Composer, Markup, ask, discard, edit, off). */
+/** More Escapes than the longest path to off (Arrow, Lasso, Composer, Markup, ask, discard, edit, off). */
 const MAX_ESCAPES = 10;
 
 /**
@@ -34,7 +34,8 @@ const MAX_ESCAPES = 10;
 const ORDER: ReadonlyArray<readonly [EscapeStep, (s: EscapeSnapshot) => boolean]> = [
   ["focusConflict", (s) => s.conflictShown],
   ["cancelArrow", (s) => s.arrowInProgress],
-  ["discardMarkup", (s) => (s.strokeInProgress || s.hasMarkup) && !s.composerOpen && !s.editOpen],
+  ["cancelLasso", (s) => s.lassoInProgress],
+  ["discardMarkup", (s) => s.hasMarkup && !s.composerOpen && !s.editOpen],
   [
     "askDiscardGroup",
     (s) => s.groupSize > 0 && !s.groupDiscardAsked && !s.composerOpen && !s.editOpen,
@@ -51,7 +52,7 @@ function firstApplicable(s: EscapeSnapshot): EscapeStep | null {
 const snapshotArb: fc.Arbitrary<EscapeSnapshot> = fc
   .record({
     arrowInProgress: fc.boolean(),
-    strokeInProgress: fc.boolean(),
+    lassoInProgress: fc.boolean(),
     hasMarkup: fc.boolean(),
     groupSize: fc.integer({ min: 0, max: 5 }),
     groupDiscardAsked: fc.boolean(),
@@ -71,21 +72,24 @@ function modelEscape(world: ModelWorld): ModelWorld {
       return world;
     case "cancelArrow":
       return { on: true, s: { ...s, arrowInProgress: false } };
+    case "cancelLasso":
+      // Only the Lasso being drawn; earlier Lassos and other Markup stay (Req 3.2).
+      return { on: true, s: { ...s, lassoInProgress: false } };
     case "discardMarkup":
-      return { on: true, s: { ...s, strokeInProgress: false, hasMarkup: false } };
+      return { on: true, s: { ...s, hasMarkup: false } };
     case "askDiscardGroup":
       return { on: true, s: { ...s, groupDiscardAsked: true } };
     case "discardGroup":
       return { on: true, s: { ...s, groupSize: 0, groupDiscardAsked: false } };
     case "cancelEdit":
       // Cancelling a Markup_Edit discards the whole edit draft (Req 17.7).
-      return { on: true, s: { ...s, editOpen: false, strokeInProgress: false, hasMarkup: false } };
+      return { on: true, s: { ...s, editOpen: false, lassoInProgress: false, hasMarkup: false } };
     case null:
       return s.composerOpen ? { on: true, s: { ...s, composerOpen: false } } : { on: false, s };
   }
 }
 
-const hasAnyMarkup = (s: EscapeSnapshot) => s.hasMarkup || s.strokeInProgress;
+const hasAnyMarkup = (s: EscapeSnapshot) => s.hasMarkup || s.lassoInProgress;
 
 describe("Property 14: Escape order (escapeStep model)", () => {
   it("one Escape performs exactly the first applicable step of the order", () => {
@@ -105,12 +109,12 @@ describe("Property 14: Escape order (escapeStep model)", () => {
           const step = escapeStep(world.s);
           const next = modelEscape(world);
           // Markup is discarded only by its own step, never while a Composer is open outside
-          // an edit, and never while an Arrow is still being drawn (Req 2.10, 15.10).
+          // an edit, and never while an Arrow or Lasso is still being drawn (Req 3.2, 15.10).
           if (hasAnyMarkup(world.s) && !hasAnyMarkup(next.s)) {
-            expect(["discardMarkup", "cancelEdit"]).toContain(step);
+            expect(["cancelLasso", "discardMarkup", "cancelEdit"]).toContain(step);
           }
           if (step === "discardMarkup") {
-            expect(world.s.composerOpen || world.s.editOpen || world.s.arrowInProgress).toBe(false);
+            expect(world.s.composerOpen || world.s.editOpen || world.s.arrowInProgress || world.s.lassoInProgress).toBe(false);
           }
           // A Group is discarded only after its question was shown, and only after the Markup.
           if (step === "discardGroup") expect(world.s.groupDiscardAsked).toBe(true);
@@ -135,7 +139,7 @@ type Scenario = {
   readonly tool: "area" | "arrow";
   readonly strokes: number;
   readonly arrows: number;
-  readonly active: "none" | "stroke" | "arrow";
+  readonly active: "none" | "lasso" | "arrow";
   readonly groupSize: number;
   readonly composer: boolean;
   readonly conflict: boolean;
@@ -148,7 +152,7 @@ const scenarioArb: fc.Arbitrary<Scenario> = fc.record({
   tool: fc.constantFrom("area" as const, "arrow" as const),
   strokes: fc.integer({ min: 0, max: 2 }),
   arrows: fc.integer({ min: 0, max: 2 }),
-  active: fc.constantFrom("none" as const, "stroke" as const, "arrow" as const),
+  active: fc.constantFrom("none" as const, "lasso" as const, "arrow" as const),
   groupSize: fc.integer({ min: 0, max: 3 }),
   composer: fc.boolean(),
   conflict: fc.boolean(),
@@ -264,7 +268,7 @@ function build(sc: Scenario) {
   for (let i = 0; i < sc.arrows; i++) {
     draft.addArrow({ host, sx: 0, sy: i * 30, ex: 60, ey: i * 30, layers: [FLOW] });
   }
-  if (sc.active === "stroke") draft.beginStroke(host, 5, 5, 24, FLOW);
+  if (sc.active === "lasso") draft.beginStroke(host, 5, 5, FLOW);
   if (sc.active === "arrow") draft.beginArrow(host, 5, 5, FLOW);
   if (sc.composer) composer.open(host, ANCHOR);
   tools.refresh();
@@ -315,15 +319,25 @@ function expectStepEffect(step: EscapeStep | null, before: Observed, after: Obse
       // Req 15.10: that Arrow only; earlier Markup, the Composer and the Group stay.
       expect(after.snapshot.arrowInProgress).toBe(false);
       keptDraft();
-      expect(after.snapshot.strokeInProgress).toBe(before.snapshot.strokeInProgress);
+      expect(after.snapshot.lassoInProgress).toBe(before.snapshot.lassoInProgress);
       expect(after.composerOpen).toBe(before.composerOpen);
       expect(after.groupSize).toBe(before.groupSize);
+      expect(after.mode).toBe(before.mode);
+      return;
+    case "cancelLasso":
+      // Req 3.2: that Lasso only; earlier Lassos, Arrows, the Composer and the Group stay.
+      expect(after.snapshot.lassoInProgress).toBe(false);
+      keptDraft();
+      expect(after.snapshot.arrowInProgress).toBe(before.snapshot.arrowInProgress);
+      expect(after.composerOpen).toBe(before.composerOpen);
+      expect(after.groupSize).toBe(before.groupSize);
+      expect(after.tool).toBe(before.tool);
       expect(after.mode).toBe(before.mode);
       return;
     case "discardMarkup":
       // Req 2.10: discard the Markup and stay in the tool; the Group is a later step.
       expect(after.snapshot.hasMarkup).toBe(false);
-      expect(after.snapshot.strokeInProgress).toBe(false);
+      expect(after.snapshot.lassoInProgress).toBe(false);
       expect(after.tool).toBe(before.tool);
       expect(after.mode).toBe(before.mode);
       expect(after.groupSize).toBe(before.groupSize);

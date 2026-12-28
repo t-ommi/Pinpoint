@@ -1,4 +1,4 @@
-// annotation-tools task 5.7: the PaintLayer and brush preview (Req 2.2, 2.3, 2.7, 12.1, 15.2,
+// annotation-tools task 5.7: the PaintLayer (Req 2.2, 2.3, 2.7, 12.1, 15.2,
 // 15.6, 16.3).
 //
 // jsdom has no layout and no canvas, so host boxes, the viewport and the 2D context are supplied
@@ -20,7 +20,6 @@ import {
 import {
   ARROW_CANVAS_CLASS,
   BASE_STYLES,
-  BRUSH_PREVIEW_CLASS,
   GROUP_OUTLINE_CLASS,
   STROKE_CANVAS_CLASS,
 } from "../src/styles";
@@ -92,7 +91,6 @@ let host: HTMLDivElement;
 let boxes: Map<Element, { left: number; top: number; width: number; height: number }>;
 let viewport: { width: number; height: number };
 let ratio: number;
-let brush: number | null;
 let strokeCtx: RecordingContext;
 let arrowCtx: RecordingContext;
 let frames: Map<number, FrameRequestCallback>;
@@ -112,7 +110,6 @@ function setup(extra: Partial<PaintLayerOptions> = {}): void {
   layer = createPaintLayer({
     ui,
     draft,
-    previewBrush: () => brush,
     rectOf,
     viewport: () => viewport,
     pixelRatio: () => ratio,
@@ -137,7 +134,6 @@ beforeEach(() => {
   boxes = new Map([[host, { left: 10, top: 20, width: 400, height: 300 }]]);
   viewport = { width: 300, height: 200 };
   ratio = 2;
-  brush = 24;
   strokeCtx = new RecordingContext();
   arrowCtx = new RecordingContext();
   draft = createMarkupDraft(rectOf);
@@ -222,7 +218,7 @@ describe("PaintLayer canvases", () => {
 
 describe("PaintLayer frames", () => {
   it("draws at most once per animation frame", () => {
-    draft.beginStroke(host, 10, 20, 24, FLOW);
+    draft.beginStroke(host, 10, 20, FLOW);
     layer.draw();
     layer.draw();
     layer.redraw();
@@ -231,36 +227,40 @@ describe("PaintLayer frames", () => {
     expect(strokeCtx.take().filter((l) => l.startsWith("clearRect"))).toHaveLength(1);
   });
 
-  it("draws only the new segment during a Stroke", () => {
-    draft.beginStroke(host, 10, 20, 24, FLOW);
+  it("redraws a Lasso in progress whole: a closed filled polygon with a dashed outline", () => {
+    draft.beginStroke(host, 10, 20, FLOW);
     layer.draw();
     flush();
-    // The first point is a dot.
-    expect(strokeCtx.take()).toContain("arc(10,20,12)");
+    // One point has nothing to fill.
+    expect(strokeCtx.take().some((l) => l === "fill")).toBe(false);
 
     draft.extendStroke(20, 20);
     draft.extendStroke(30, 25);
     layer.draw();
     flush();
     let log = strokeCtx.take();
-    expect(log.some((l) => l.startsWith("clearRect"))).toBe(false);
-    expect(log.filter((l) => /^(moveTo|lineTo)/.test(l))).toEqual([
+    expect(log.some((l) => l.startsWith("clearRect"))).toBe(true);
+    expect(log.filter((l) => /^(moveTo|lineTo)/.test(l) || ["closePath", "fill", "stroke"].includes(l))).toEqual([
       "moveTo(10,20)",
       "lineTo(20,20)",
       "lineTo(30,25)",
+      "closePath",
+      "fill",
+      "stroke",
     ]);
 
     draft.extendStroke(40, 30);
     layer.draw();
     flush();
     log = strokeCtx.take();
-    expect(log.some((l) => l.startsWith("clearRect"))).toBe(false);
+    expect(log.some((l) => l.startsWith("clearRect"))).toBe(true);
     expect(log.filter((l) => /^(moveTo|lineTo)/.test(l))).toEqual([
-      "moveTo(30,25)",
+      "moveTo(10,20)",
+      "lineTo(20,20)",
+      "lineTo(30,25)",
       "lineTo(40,30)",
     ]);
   });
-
   it("redraws everything after a scroll moves the host", () => {
     draft.addStroke({ host, points: [0, 0, 10, 0], brush: 8, layers: [FLOW] });
     layer.redraw();
@@ -303,7 +303,7 @@ describe("PaintLayer frames", () => {
   });
 
   it("erases a Stroke that ended without being added", () => {
-    draft.beginStroke(host, 10, 20, 24, FLOW);
+    draft.beginStroke(host, 10, 20, FLOW);
     layer.draw();
     flush();
     strokeCtx.take();
@@ -376,33 +376,6 @@ describe("PaintLayer Arrows", () => {
   });
 });
 
-describe("brush preview", () => {
-  it("is a ring of the Brush_Size diameter centered on the pointer", () => {
-    layer.pointerAt(100, 50);
-    const preview = layer.preview;
-    expect(preview.classList.contains(BRUSH_PREVIEW_CLASS)).toBe(true);
-    expect(preview.hidden).toBe(false);
-    expect(preview.isConnected).toBe(true);
-    expect(preview.style.width).toBe("24px");
-    expect(preview.style.height).toBe("24px");
-    expect(preview.style.transform).toBe("translate(88px, 38px)");
-    expect(BASE_STYLES).toMatch(
-      /\.pp-brush-preview \{[^}]*border: var\(--pp-border-width\) solid var\(--pp-color-inverse\);[^}]*box-shadow: 0 0 0 1px var\(--pp-color-surface\);/,
-    );
-  });
-
-  it("follows Brush_Size changes and hides outside the Area_Tool", () => {
-    layer.pointerAt(100, 50);
-    brush = 48;
-    layer.syncPreview();
-    expect(layer.preview.style.width).toBe("48px");
-    expect(layer.preview.style.transform).toBe("translate(76px, 26px)");
-    brush = null;
-    layer.syncPreview();
-    expect(layer.preview.hidden).toBe(true);
-  });
-});
-
 describe("Group_Item outlines", () => {
   it("draws a numbered outline per draft Group_Item that follows its element", () => {
     const other = document.body.appendChild(document.createElement("p"));
@@ -430,16 +403,14 @@ describe("Group_Item outlines", () => {
 });
 
 describe("clear and destroy", () => {
-  it("removes the layer, preview and scroll listeners on clear", () => {
+  it("removes the layer and scroll listeners on clear", () => {
     draft.addStroke({ host, points: [0, 0, 10, 0], brush: 8, layers: [FLOW] });
-    layer.pointerAt(10, 10);
     layer.redraw();
     flush();
     expect(layer.element.isConnected).toBe(true);
     draft.reset();
     layer.clear();
     expect(layer.element.isConnected).toBe(false);
-    expect(layer.preview.hidden).toBe(true);
     window.dispatchEvent(new Event("scroll"));
     window.dispatchEvent(new Event("resize"));
     expect(frames.size).toBe(0);
@@ -452,7 +423,6 @@ describe("clear and destroy", () => {
     layer.destroy();
     flush();
     layer.redraw();
-    layer.pointerAt(1, 1);
     expect(frames.size).toBe(0);
     expect(layer.element.isConnected).toBe(false);
   });

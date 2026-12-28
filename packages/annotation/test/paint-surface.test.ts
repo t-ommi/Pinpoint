@@ -105,7 +105,6 @@ function setup(extra: Partial<PaintSurfaceOptions> = {}): void {
   surface = createPaintSurface({
     ui,
     draft,
-    brush: () => 24,
     hitTest: () => hit,
     elementsAt: (x, y) => under(x, y),
     frames: {
@@ -241,7 +240,7 @@ describe("routing", () => {
     ]);
     expect(draft.strokes()).toHaveLength(1);
     expect(draft.strokes()[0]!.points).toEqual([100, 100, 120, 110, 140, 130]);
-    expect(draft.strokes()[0]!.brush).toBe(24);
+    expect(draft.strokes()[0]!.shape).toBe("lasso");
     expect(draft.strokes()[0]!.host).toBe(page);
     expect(changed).toHaveBeenCalledTimes(1);
     expect(hostCalls).toEqual([]);
@@ -260,6 +259,7 @@ describe("routing", () => {
       [
         [10, 10],
         [60, 60],
+        [10, 60],
       ],
       { pointerType: "pen" },
     );
@@ -300,10 +300,10 @@ describe("routing", () => {
     toolbarButton.addEventListener("click", clicked);
     fire(surface.element, "pointerdown", { x: 10, y: 10 });
     hit = toolbarButton;
-    fire(surface.element, "pointermove", { x: 50, y: 50 });
+    fire(surface.element, "pointermove", { x: 50, y: 10 });
     fire(surface.element, "pointerup", { x: 60, y: 60 });
     fire(toolbarButton, "click", { x: 60, y: 60 });
-    expect(draft.strokes()[0]!.points).toEqual([10, 10, 50, 50, 60, 60]);
+    expect(draft.strokes()[0]!.points).toEqual([10, 10, 50, 10, 60, 60]);
     expect(clicked).not.toHaveBeenCalled();
     expect(hostCalls).toEqual([]);
 
@@ -323,6 +323,7 @@ describe("routing", () => {
     drag([
       [10, 10],
       [60, 60],
+      [10, 60],
     ]);
     fire(toolbarButton, "click", { x: 0, y: 0, detail: 0 });
     expect(clicked).toHaveBeenCalledTimes(2);
@@ -333,9 +334,10 @@ describe("routing", () => {
     fire(surface.element, "pointerdown", { x: 10, y: 10, pointerId: 1 });
     fire(surface.element, "pointerdown", { x: 300, y: 300, pointerId: 2, pointerType: "pen" });
     fire(surface.element, "pointermove", { x: 310, y: 310, pointerId: 2, pointerType: "pen" });
+    fire(surface.element, "pointermove", { x: 40, y: 10, pointerId: 1 });
     fire(surface.element, "pointerup", { x: 40, y: 40, pointerId: 1 });
     expect(draft.strokes()).toHaveLength(1);
-    expect(draft.strokes()[0]!.points).toEqual([10, 10, 40, 40]);
+    expect(draft.strokes()[0]!.points).toEqual([10, 10, 40, 10, 40, 40]);
   });
 
   it("captures the pointer on pointerdown", () => {
@@ -347,10 +349,11 @@ describe("routing", () => {
 
   it("ends the Stroke at its last point when pointer capture is lost", () => {
     fire(surface.element, "pointerdown", { x: 10, y: 10 });
+    fire(surface.element, "pointermove", { x: 50, y: 10 });
     fire(surface.element, "pointermove", { x: 50, y: 50 });
     fire(surface.element, "lostpointercapture", { pointerId: 1 });
     expect(surface.drawing).toBe(false);
-    expect(draft.strokes()[0]!.points).toEqual([10, 10, 50, 50]);
+    expect(draft.strokes()[0]!.points).toEqual([10, 10, 50, 10, 50, 50]);
   });
 
   it("reports a lone tiny gesture so the Element_Tool selection can run", () => {
@@ -383,6 +386,7 @@ describe("routing", () => {
     drag([
       [10, 10],
       [80, 80],
+      [10, 80],
     ]);
     expect(draft.strokes()).toHaveLength(1);
   });
@@ -451,6 +455,7 @@ describe("layer sampling", () => {
       [30, 10],
       [60, 10],
       [90, 10],
+      [90, 60],
     ]);
     const [stroke] = draft.strokes();
     expect(stroke!.host).toBe(header);

@@ -50,10 +50,10 @@ afterEach(() => {
 
 describe("tool buttons", () => {
   it("shows one pressed-state button per Selection_Tool and the Group toggle", () => {
-    expect(names()).toEqual(["Select element", "Paint area", "Draw arrow", "Group"]);
+    expect(names()).toEqual(["Select element", "Lasso", "Draw arrow", "Group"]);
     for (const b of visibleButtons()) expect(b.type).toBe("button");
     expect(byName("Select element").getAttribute("aria-pressed")).toBe("true");
-    expect(byName("Paint area").getAttribute("aria-pressed")).toBe("false");
+    expect(byName("Lasso").getAttribute("aria-pressed")).toBe("false");
     expect(byName("Group").getAttribute("aria-pressed")).toBe("false");
 
     byName("Draw arrow").click();
@@ -64,15 +64,13 @@ describe("tool buttons", () => {
     expect(byName("Group").getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("shows Brush_Size only for the Area_Tool and Undo, Clear, Hide areas and Done for painting", () => {
-    const radiogroup = tools.switcher.element.querySelector('[role="radiogroup"]') as HTMLElement;
-    expect(radiogroup.getAttribute("aria-label")).toBe("Brush size");
-    expect(radiogroup.hidden).toBe(true);
-    byName("Paint area").click();
-    expect(radiogroup.hidden).toBe(false);
+  it("shows Undo, Clear, Hide areas and Done for painting, and no Brush_Size group", () => {
+    expect(tools.switcher.element.querySelector('[role="radiogroup"]')).toBeNull();
+    expect(tools.switcher.element.querySelector('input[type="radio"]')).toBeNull();
+    byName("Lasso").click();
     expect(names()).toEqual([
       "Select element",
-      "Paint area",
+      "Lasso",
       "Draw arrow",
       "Group",
       "Undo",
@@ -80,21 +78,11 @@ describe("tool buttons", () => {
       "Hide areas",
       "Done",
     ]);
-    const radios = [...radiogroup.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
-    expect(radios.map((r) => [r.value, r.checked])).toEqual([
-      ["8", false],
-      ["24", true],
-      ["48", false],
-    ]);
-    radios[2]!.click();
-    expect(tools.state.brush).toBe(48);
     byName("Draw arrow").click();
-    expect(radiogroup.hidden).toBe(true);
     expect(names()).toContain("Done");
   });
-
   it("enables Undo and Clear only with something to undo or clear", () => {
-    byName("Paint area").click();
+    byName("Lasso").click();
     expect(byName("Undo").disabled).toBe(true);
     expect(byName("Clear").disabled).toBe(true);
     draft.addStroke({ host, points: [0, 0, 30, 30], brush: 24, layers: [FLOW] });
@@ -108,7 +96,7 @@ describe("tool buttons", () => {
   });
 
   it("toggles Hide areas with aria-pressed", () => {
-    byName("Paint area").click();
+    byName("Lasso").click();
     byName("Hide areas").click();
     expect(byName("Hide areas").getAttribute("aria-pressed")).toBe("true");
     expect(tools.switcher.liveRegion.textContent).toBe("Areas hidden.");
@@ -128,7 +116,7 @@ describe("Arrow list", () => {
     byName("Delete arrow 1").click();
     expect(draft.arrows().map((a) => a.ex)).toEqual([60]);
     expect(names()).not.toContain("Arrow 2");
-    expect(tools.switcher.liveRegion.textContent).toBe("Arrow 1 deleted. 0 strokes, 1 arrow.");
+    expect(tools.switcher.liveRegion.textContent).toBe("Arrow 1 deleted. 0 lassos, 1 arrow.");
   });
 
   it("keeps focus in the list after deleting the focused Arrow", () => {

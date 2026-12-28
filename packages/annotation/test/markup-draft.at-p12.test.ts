@@ -1,4 +1,4 @@
-// Feature: annotation-tools, Property 12: Tiny gestures become clicks only when alone
+// Feature: annotation-tools, Property 12: Tiny gestures become clicks
 // **Validates: Requirements 3.7**
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -64,12 +64,11 @@ function setupDraft(prior: Prior) {
 }
 
 describe("MarkupDraft tiny gestures (Property 12)", () => {
-  it("reports tiny iff the centerline box is under 8 by 8 px and no other Markup exists", () => {
+  it("reports tiny iff the lasso box is under 8 by 8 px, whatever other Markup exists", () => {
     fc.assert(
       fc.property(priorArb, gestureArb, (prior, gesture) => {
         const { host, draft, setBox } = setupDraft(prior);
-        const alone = draft.isEmpty();
-        expect(alone).toBe(prior === "none" || prior === "undone");
+        expect(draft.isEmpty()).toBe(prior === "none" || prior === "undone");
         const strokesBefore = draft.strokes();
         const canUndoBefore = draft.canUndo();
 
@@ -77,7 +76,7 @@ describe("MarkupDraft tiny gestures (Property 12)", () => {
         const client = gesture.map((p) => [p.box.left + p.dx, p.box.top + p.dy] as const);
         const [first, ...rest] = gesture;
         setBox(first!.box);
-        expect(draft.beginStroke(host, client[0]![0], client[0]![1], 24, FLOW)).toBe("started");
+        expect(draft.beginStroke(host, client[0]![0], client[0]![1], FLOW)).toBe("started");
         rest.forEach((p, i) => {
           setBox(p.box);
           draft.extendStroke(client[i + 1]![0], client[i + 1]![1]);
@@ -92,7 +91,7 @@ describe("MarkupDraft tiny gestures (Property 12)", () => {
           Math.max(...xs) - Math.min(...xs) < TINY_STROKE_SIZE &&
           Math.max(...ys) - Math.min(...ys) < TINY_STROKE_SIZE;
 
-        if (small && alone) {
+        if (small) {
           const last = gesture[gesture.length - 1]!;
           const [rx, ry] = rel[rel.length - 1]!;
           expect(result).toEqual({
@@ -102,10 +101,13 @@ describe("MarkupDraft tiny gestures (Property 12)", () => {
           });
           // The Stroke is not added and nothing is pushed on the undo stack.
           expect(draft.strokes()).toEqual(strokesBefore);
-          expect(draft.isEmpty()).toBe(true);
+          expect(draft.canUndo()).toBe(canUndoBefore);
+        } else if (result.kind === "degenerate") {
+          // A zero-area Lasso is refused: nothing is added or pushed.
+          expect(draft.strokes()).toEqual(strokesBefore);
           expect(draft.canUndo()).toBe(canUndoBefore);
         } else {
-          expect(result.kind).toBe("added");
+          expect(result.kind).toBe("accepted");
           const strokes = draft.strokes();
           expect(strokes).toHaveLength(strokesBefore.length + 1);
           expect(strokes[strokes.length - 1]!.points).toEqual(rel.flat());

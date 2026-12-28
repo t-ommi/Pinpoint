@@ -182,7 +182,6 @@ function buildStack(): Stack {
   const surface = createPaintSurface({
     ui,
     draft,
-    brush: () => tools.state.brush,
     onMarkupChanged: () => tools.markupChanged(),
     hitTest: () => (hit ? surface.element : null),
     elementsAt: () => [host],
@@ -270,7 +269,8 @@ function gesture(s: Stack, x: number, y: number, dx: number, dy: number): void {
   const on = s.surface.element;
   s.setHit(true);
   fire(on, "pointerdown", x, y);
-  fire(on, "pointermove", x + dx / 2, y + dy / 2);
+  // A right-angle path, so a Lasso has a non-zero area.
+  fire(on, "pointermove", x + dx, y);
   fire(on, "pointermove", x + dx, y + dy);
   fire(on, "pointerup", x + dx, y + dy);
   fire(on, "click", x + dx, y + dy);
@@ -315,7 +315,7 @@ const opArb: fc.Arbitrary<Op> = fc.oneof(
     arbitrary: fc.record({
       kind: fc.constant("paint" as const),
       // Away from the 40 px edge zones, so no auto-scroll; every gesture is at least 20 px on
-      // both axes, so no Stroke is tiny and no Arrow is too short.
+      // both axes, so no Lasso is tiny and no Arrow is too short.
       x: fc.integer({ min: 200, max: 600 }),
       y: fc.integer({ min: 200, max: 400 }),
       dx: span,

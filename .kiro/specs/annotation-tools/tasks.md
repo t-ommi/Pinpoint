@@ -336,7 +336,7 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Two browser contexts edit the same Area_Feedback and the second resolves the conflict with "Keep mine"; keyboard-only area and Arrow creation with an axe scan of the toolbar and dialogs; Review_Mode off leaves links and handlers working with no surface left; 50 Strokes under 4x CPU throttling have no long task over 50 ms
     - _Requirements: 1.5, 1.7, 12.1, 12.2, 13.1, 13.2, 20.13_
 
-- [-] 13. Final checkpoint - Ensure all tests pass
+- [x] 13. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
   - Then commit every change made since the previous checkpoint, including tasks.md, in one commit whose message names this checkpoint and the section it closes (for example `feat(annotation-tools): checkpoint 4 - storage and API`). Do not push.
 

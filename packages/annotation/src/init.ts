@@ -109,8 +109,8 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     closeComposer: () => composer.close(),
   };
   // Every on/off transition, including Escape inside the page, is reported to the PanelHost so
-  // the integration's own controls stay in sync. `select` and `reattach` both count as on; the
-  // reattach target is reported too (Req 28.3).
+  // the integration's own controls stay in sync. `select`, `reattach` and `editMarkup` all count
+  // as on; the reattach target is reported too (Req 28.3).
   let reported = "off";
   const reviewMode = createReviewModeController({
     ui,
@@ -118,12 +118,17 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     onChange: (state) => {
       // Transitions only happen after setup, so the flow below exists by then.
       reattach.sync();
-      const key = state.kind === "reattach" ? `reattach:${state.feedbackId}` : state.kind;
+      const key =
+        state.kind === "reattach"
+          ? `reattach:${state.feedbackId}`
+          : state.kind === "off"
+            ? "off"
+            : "on";
       if (key === reported) return;
       reported = key;
       const panelHost = opts.panel as PanelHost;
       if (state.kind === "reattach") panelHost.notifyReviewMode(true, state.feedbackId);
-      else panelHost.notifyReviewMode(state.kind === "select");
+      else panelHost.notifyReviewMode(state.kind !== "off");
     },
   });
   const isExcluded = (node: Node) => isInsideUiRoot(ui, node);

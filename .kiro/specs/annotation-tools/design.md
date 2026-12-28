@@ -313,11 +313,13 @@ State: `{ tool: "element" | "area" | "arrow"; group: boolean; brush: 8 | 24 | 48
 
   All shortcut letters are assumed defaults.
 - **Escape order.** `onEscape` applies the first matching step and returns true. With none of them, Escape falls through to the mvp behavior: close the Composer, then turn Review_Mode off.
-  1. An Arrow is being drawn: cancel that Arrow only (Req 15.10).
-  2. A Stroke is in progress or unsubmitted Markup exists, and no Composer is open: discard the Markup and stay in the tool (Req 2.10).
-  3. A draft Group exists: ask to discard it (gap 9).
-  4. A Markup_Edit is open: cancel it (Req 17.7).
-  5. A Markup_Conflict is shown: keep the conflict dialog and move focus to it.
+  1. A Markup_Conflict is shown: keep the conflict dialog and move focus to it. The dialog is modal, so this step comes first and no other step discards Markup behind it.
+  2. An Arrow is being drawn: cancel that Arrow only (Req 15.10).
+  3. A Stroke is in progress or unsubmitted Markup exists, and no Composer or Markup_Edit is open: discard the Markup and stay in the tool (Req 2.10). In a Markup_Edit, step 5 discards the whole edit draft instead.
+  4. A draft Group exists, and no Composer or Markup_Edit is open: ask "Discard N grouped items?" (Discard / Keep). A second Escape while that question is shown discards the Group (gap 9).
+  5. A Markup_Edit is open: cancel it (Req 17.7).
+
+  While a Composer is open, steps 3 and 4 are skipped, so Escape closes the Composer first.
 - **Reattach mode.** The switcher offers the Element_Tool. It also offers the Area_Tool and Arrow_Tool when the Feedback has an Area, `api.patchMarkup` exists and `canEditMarkup` is true (Req 1.6, 10.1, gap 2).
 - **Review_Mode off.** On off or destroy, the controller removes the surface, layer, brush preview, toolbar and surface listeners before returning. The listeners sit on shadow-internal elements and share one `AbortController` (Req 1.7, 12.2).
 
@@ -804,7 +806,7 @@ DOM-dependent functions take injected `rectOf`, `elementsAt` and `computedPositi
 - Strokes beyond 50 and Arrows beyond 10 are refused;
 - Arrows under 16 px are never added;
 - undo restores the state before the last accepted action;
-- in an edit session, undo never changes `base` except through an undone `clearShape`.
+- in an edit session, undo changes `base` only through an undone `clearShape` or `clear`.
 
 **Validates: Requirements 2.3, 2.5, 2.8, 15.3, 15.4, 15.5, 17.3**
 
@@ -826,7 +828,7 @@ DOM-dependent functions take injected `rectOf`, `elementsAt` and `computedPositi
 
 ### Property 14: Escape order
 
-*For any* reachable ToolController state (Arrow in progress, Stroke in progress, unsubmitted Markup, draft Group, Composer open, edit open, conflict shown), one Escape performs exactly the first applicable step of the Escape order. Repeated Escapes reach Review_Mode off without ever discarding Markup that an earlier step would have kept.
+*For any* reachable ToolController state (Arrow in progress, Stroke in progress, unsubmitted Markup, draft Group, Composer open, edit open, conflict shown), one Escape performs exactly the first applicable step of the Escape order. Repeated Escapes reach Review_Mode off from any state except while a conflict is shown, without ever discarding Markup that an earlier step would have kept. While a conflict is shown, each Escape keeps the dialog, moves focus to it and changes nothing else.
 
 **Validates: Requirements 2.10, 15.10, 17.7**
 

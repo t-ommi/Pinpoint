@@ -7,7 +7,9 @@ import { isInsideUiRoot, type UiRoot } from "./ui-root";
 export type ReviewModeState =
   | { readonly kind: "off" }
   | { readonly kind: "select" }
-  | { readonly kind: "reattach"; readonly feedbackId: string };
+  | { readonly kind: "reattach"; readonly feedbackId: string }
+  /** A Markup_Edit of one Feedback item (annotation-tools Req 17). Counts as on. */
+  | { readonly kind: "editMarkup"; readonly feedbackId: string };
 
 /** The five pointer and mouse events the ClickInterceptor stops (Req 12.3). */
 export const INTERCEPTED_EVENTS = [
@@ -36,6 +38,16 @@ export interface ReviewModeHooks {
   onPointerEvent?: (event: Event, ctx: ReviewModeContext) => void;
   /** ClickInterceptor (task 6.5): keydown before Escape handling. Return true to consume it. */
   onKeydown?: (event: KeyboardEvent, ctx: ReviewModeContext) => boolean;
+  /**
+   * ToolController (annotation-tools): every `pointermove`, from the existing capture listener,
+   * before the outline is updated. Adds no listener of its own (annotation-tools Req 1.3).
+   */
+  onPointerMove?: (event: PointerEvent, ctx: ReviewModeContext) => void;
+  /**
+   * ToolController (annotation-tools): Escape, before the Composer and disable handling. Return
+   * true when a step of the tool Escape order consumed it.
+   */
+  onEscape?: () => boolean;
   /** Composer (task 7.9): whether a Composer is open. */
   isComposerOpen?: () => boolean;
   /** Composer (task 7.9): close the open Composer (Escape with a Composer open). */
@@ -47,6 +59,8 @@ export interface ReviewModeController extends ReviewModeContext {
   enable(): void;
   /** Enter `reattach(feedbackId)`; registers listeners only when coming from `off`. */
   startReattach(feedbackId: string): void;
+  /** Enter `editMarkup(feedbackId)`; registers listeners only when coming from `off`. */
+  startEdit(feedbackId: string): void;
   /** Back to `off`: aborts every listener and removes the outline. No-op while off. */
   disable(): void;
   /** Disable and refuse further transitions. Idempotent. */
@@ -89,9 +103,16 @@ export function createReviewModeController(options: ReviewModeOptions): ReviewMo
     else highlighter.track(target);
   }
 
+  function onPointerMove(event: PointerEvent): void {
+    hooks.onPointerMove?.(event, controller);
+    highlightFrom(event);
+  }
+
   function onKeydown(event: KeyboardEvent): void {
     if (hooks.onKeydown?.(event, controller) === true) return;
     if (event.key !== "Escape") return;
+    // The tool Escape order runs first (annotation-tools design, ToolController).
+    if (hooks.onEscape?.() === true) return;
     // Escape closes an open Composer first; otherwise it turns Review_Mode off (Req 11.6, 16.7).
     if (hooks.isComposerOpen?.() === true) hooks.closeComposer?.();
     else controller.disable();
@@ -103,7 +124,7 @@ export function createReviewModeController(options: ReviewModeOptions): ReviewMo
     listeners = ac;
     highlighter = createHighlighter(ui);
 
-    doc.addEventListener("pointermove", highlightFrom, opts);
+    doc.addEventListener("pointermove", onPointerMove, opts);
     doc.addEventListener("focusin", highlightFrom, opts);
     doc.addEventListener("keydown", onKeydown, opts);
     for (const type of INTERCEPTED_EVENTS) {
@@ -144,6 +165,12 @@ export function createReviewModeController(options: ReviewModeOptions): ReviewMo
       if (state.kind === "reattach" && state.feedbackId === feedbackId) return;
       if (state.kind === "off") register();
       setState({ kind: "reattach", feedbackId });
+    },
+    startEdit(feedbackId: string) {
+      if (destroyed) return;
+      if (state.kind === "editMarkup" && state.feedbackId === feedbackId) return;
+      if (state.kind === "off") register();
+      setState({ kind: "editMarkup", feedbackId });
     },
     disable() {
       if (state.kind === "off") return;

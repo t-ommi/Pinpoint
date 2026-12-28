@@ -64,6 +64,28 @@ export const PANEL_REPLIES_CLASS = "pp-panel-replies";
 export const PANEL_FIELD_CLASS = "pp-panel-field";
 export const PANEL_BUTTON_CLASS = "pp-panel-button";
 export const PANEL_PRIMARY_CLASS = "pp-panel-primary";
+/** ToolSwitcher and MarkupPanel (annotation-tools Req 1.1, 1.5). */
+export const TOOLBAR_CLASS = "pp-toolbar";
+export const TOOLBAR_ROW_CLASS = "pp-toolbar-row";
+export const TOOLBAR_PROMPT_CLASS = "pp-toolbar-prompt";
+export const BRUSH_GROUP_CLASS = "pp-brush-sizes";
+export const MARKUP_PANEL_CLASS = "pp-markup-panel";
+export const ARROW_LIST_CLASS = "pp-arrow-list";
+export const GROUP_SLOT_CLASS = "pp-group-slot";
+/** PaintSurface: the viewport hit target of the Area_Tool and Arrow_Tool (annotation-tools Req 2.1, 15.1). */
+export const PAINT_SURFACE_CLASS = "pp-paint-surface";
+/** PaintLayer: Stroke and Arrow canvases, Group_Item outlines and the brush preview (Req 2.2, 2.3, 15.6, 16.3). */
+export const PAINT_LAYER_CLASS = "pp-paint-layer";
+export const PAINT_CANVAS_CLASS = "pp-paint-canvas";
+export const STROKE_CANVAS_CLASS = "pp-stroke-canvas";
+export const ARROW_CANVAS_CLASS = "pp-arrow-canvas";
+export const BRUSH_PREVIEW_CLASS = "pp-brush-preview";
+export const GROUP_OUTLINE_CLASS = "pp-group-outline";
+export const GROUP_OUTLINE_BADGE_CLASS = "pp-group-outline-badge";
+/** Keyboard Markup: the focus target, the keyboard rectangle and the Arrow points (Req 13.1, 13.2). */
+export const KEYBOARD_MARKUP_CLASS = "pp-keyboard-markup";
+export const KEYBOARD_RECT_CLASS = "pp-keyboard-rect";
+export const KEYBOARD_POINT_CLASS = "pp-keyboard-point";
 
 const BORDER = "var(--pp-border-width) solid";
 const FOCUS_RING = "var(--pp-focus-ring-width) solid var(--pp-color-focus)";
@@ -387,4 +409,150 @@ ${BADGE_RULES}
   border-radius: var(--pp-radius-sm);
   background: var(--pp-color-surface-muted);
 }
+/* Bottom center, above the notice line (assumed). */
+.${TOOLBAR_CLASS} {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--pp-font-family-sans);
+  font-size: var(--pp-font-size-sm);
+  color: var(--pp-color-text);
+}
+.${TOOLBAR_CLASS}[hidden], .${TOOLBAR_CLASS} [hidden] { display: none; }
+.${TOOLBAR_ROW_CLASS}, .${MARKUP_PANEL_CLASS} {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  background: var(--pp-color-surface);
+  border: ${BORDER} var(--pp-color-border);
+  border-radius: var(--pp-radius-md);
+  box-shadow: 0 4px 12px var(--pp-color-shadow);
+}
+.${MARKUP_PANEL_CLASS} { flex-direction: column; align-items: stretch; }
+.${TOOLBAR_CLASS} button {
+  margin: 0;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: var(--pp-font-size-sm);
+  font-weight: 500;
+  border: ${BORDER} var(--pp-color-control-border);
+  border-radius: var(--pp-radius-sm);
+  background: var(--pp-color-surface);
+  color: var(--pp-color-text);
+  cursor: pointer;
+}
+/* Pressed: accent fill plus bold text and an inner ring, so the state is not color alone. */
+.${TOOLBAR_CLASS} button[aria-pressed="true"] {
+  background: var(--pp-color-accent);
+  border-color: var(--pp-color-accent);
+  color: var(--pp-color-accent-fg);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--pp-color-accent-fg);
+}
+.${TOOLBAR_CLASS} button:disabled { opacity: 0.6; cursor: default; }
+.${TOOLBAR_CLASS} :focus-visible { outline: ${FOCUS_RING}; outline-offset: var(--pp-focus-ring-offset); }
+.${BRUSH_GROUP_CLASS} { display: inline-flex; align-items: center; gap: 8px; padding: 0 4px; }
+.${BRUSH_GROUP_CLASS} label { display: inline-flex; align-items: center; gap: 2px; cursor: pointer; }
+.${ARROW_LIST_CLASS} {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.${ARROW_LIST_CLASS} li { display: flex; align-items: center; gap: 4px; }
+.${TOOLBAR_PROMPT_CLASS} { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* touch-action: none keeps pen input from panning the page (Req 2.9). The Area_Tool cursor is
+   the brush preview of the PaintLayer. */
+.${PAINT_SURFACE_CLASS} {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+.${PAINT_SURFACE_CLASS}[data-tool="area"] { cursor: none; }
+/* A Composer is open for the Markup: the region stays fixed until it is cancelled (Req 3.3). */
+.${PAINT_SURFACE_CLASS}[data-suspended] { pointer-events: none; }
+/* PaintLayer: canvases, Group_Item outlines and the brush preview, never a pointer target.
+   Strokes are drawn opaque on a 40% canvas, so overlaps do not darken (Req 2.3); the Arrow
+   canvas stays opaque so Arrows stay legible (Req 15.6). */
+.${PAINT_LAYER_CLASS} { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.${PAINT_CANVAS_CLASS} { position: fixed; top: 0; left: 0; pointer-events: none; }
+.${STROKE_CANVAS_CLASS} { opacity: 0.4; }
+.${ARROW_CANVAS_CLASS} { opacity: 1; }
+.${BRUSH_PREVIEW_CLASS}, .${GROUP_OUTLINE_CLASS} {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+/* A 1 px dark ring inside a 1 px light ring, visible on light and dark pages (Req 2.2). */
+.${BRUSH_PREVIEW_CLASS} {
+  border: ${BORDER} var(--pp-color-inverse);
+  border-radius: var(--pp-radius-full);
+  box-shadow: 0 0 0 1px var(--pp-color-surface);
+}
+.${GROUP_OUTLINE_CLASS} {
+  outline: var(--pp-focus-ring-width) dashed var(--pp-color-accent);
+  box-shadow: inset 0 0 0 var(--pp-focus-ring-width) var(--pp-color-surface);
+}
+.${GROUP_OUTLINE_BADGE_CLASS} {
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: ${BORDER} var(--pp-color-surface);
+  border-radius: var(--pp-radius-full);
+  background: var(--pp-color-accent);
+  color: var(--pp-color-accent-fg);
+  font-family: var(--pp-font-family-sans);
+  font-size: var(--pp-font-size-xs);
+  font-weight: 600;
+  line-height: 1;
+}
+.${BRUSH_PREVIEW_CLASS}[hidden], .${GROUP_OUTLINE_CLASS}[hidden] { display: none; }
+/* Keyboard Markup: a focusable full-viewport target that never takes pointer input. The
+   rectangle and points carry the focus ring, because they are what the keys move. */
+.${KEYBOARD_MARKUP_CLASS} { position: fixed; inset: 0; pointer-events: none; outline: none; }
+.${KEYBOARD_RECT_CLASS}, .${KEYBOARD_POINT_CLASS} {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.${KEYBOARD_RECT_CLASS} {
+  outline: ${FOCUS_RING};
+  outline-offset: 0;
+  background: var(--pp-color-highlight-fill);
+}
+.${KEYBOARD_POINT_CLASS} {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: var(--pp-radius-full);
+  background: var(--pp-color-surface);
+  border: ${BORDER} var(--pp-color-accent);
+  outline: ${FOCUS_RING};
+  outline-offset: 1px;
+}
+.${KEYBOARD_RECT_CLASS}[hidden], .${KEYBOARD_POINT_CLASS}[hidden] { display: none; }
 `;

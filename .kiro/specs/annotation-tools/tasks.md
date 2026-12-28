@@ -113,105 +113,105 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Two Markup `PATCH`es with the same `expectedMarkupVersion` on separate connections: exactly one 200 and one 409, repeated 20 times; a Status change between two Markup `PATCH`es causes no conflict
     - _Requirements: 20.4, 20.6, 20.13_
 
-- [-] 4. Checkpoint - Ensure all tests pass
+- [x] 4. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
   - Then commit every change made since the previous checkpoint, including tasks.md, in one commit whose message names this checkpoint and the section it closes (for example `feat(annotation-tools): checkpoint 4 - storage and API`). Do not push.
 
-- [ ] 5. Build the drawing tools in the annotation package
-  - [~] 5.1 Extend the Host_Interfaces and Review_Mode states
+- [x] 5. Build the drawing tools in the annotation package
+  - [x] 5.1 Extend the Host_Interfaces and Review_Mode states
     - `hosts.ts`: `MarkupPatch`, optional `ApiClient.patchMarkup`, optional `current` on failed `ApiResult`, optional `PanelHost` members (`notifyMarkupState`, `notifyMarkupEdited`, `onMarkupEditRequested`, `onItemReattachRequested`); `FeedbackChangeEvent` unchanged
     - `review-mode.ts`: `editMarkup(feedbackId)` state and `startEdit`, reported as on; hooks `onPointerMove` and `onEscape`; no new document or window listener
     - _Requirements: 1.3, 11.2, 11.6_
 
-  - [~] 5.2 Implement the MarkupDraft model
+  - [x] 5.2 Implement the MarkupDraft model
     - `paint/markup-draft.ts`: Strokes and Arrows relative to their host boxes through an injected `rectOf`; one undo stack for both; `base` shape for edits; limits of 50 Strokes and 10 Arrows; Arrows under 16 px discarded; `tiny` result for a lone Stroke under 8 by 8 px
     - _Requirements: 2.3, 2.5, 2.8, 3.7, 15.3, 15.4, 15.5, 17.3_
 
-  - [~] 5.3 Write property test for undo and limits
+  - [x] 5.3 Write property test for undo and limits
     - **Property 11: MarkupDraft undo and limits follow a list model**
     - **Validates: Requirements 2.3, 2.5, 2.8, 15.3, 15.4, 15.5, 17.3**
 
-  - [~] 5.4 Write property test for tiny gestures
+  - [x] 5.4 Write property test for tiny gestures
     - **Property 12: Tiny gestures become clicks only when alone**
     - **Validates: Requirements 3.7**
 
-  - [~] 5.5 Implement the ToolController, ToolSwitcher and MarkupPanel
+  - [x] 5.5 Implement the ToolController, ToolSwitcher and MarkupPanel
     - `tools/tool-controller.ts`: tool, Group toggle and Brush_Size state; Element_Tool on enable; draft and Composer kept across switches; shortcuts ignored in editable targets and the Composer; the design's Escape order; reattach-mode tool rules; full teardown on off and destroy
     - `tools/tool-switcher.ts`: native buttons with `aria-pressed`, Brush_Size radiogroup, Undo, Clear, Done, "Hide areas", Arrow list with Delete, design-token focus ring, polite live region for tool changes, counts and Done results
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2.4, 2.10, 13.3, 15.5, 15.10, 16.1_
 
-  - [~] 5.6 Implement the PaintSurface
+  - [x] 5.6 Implement the PaintSurface
     - `paint/paint-surface.ts`: viewport `div` with `touch-action: none`, mounted only for the Area_Tool and Arrow_Tool and disabled while a Markup Composer is open
     - Route surface events inside the existing capture listeners with `ui.shadow.elementFromPoint`; stop them from reaching host handlers; primary button with mouse or pen only; pointer capture
     - Wheel forwarding to nested scroll containers; edge auto-scroll that keeps adding points; layer sampling every 8 px with a cached `fixedContainerOf`
     - Verify the closed-shadow-root `elementFromPoint` and wheel behavior from the design research notes in Chromium, Firefox and Safari
     - _Requirements: 2.1, 2.6, 2.9, 3.3, 15.1, 18.1, 18.4_
 
-  - [~] 5.7 Implement the PaintLayer and brush preview
+  - [x] 5.7 Implement the PaintLayer and brush preview
     - `paint/paint-layer.ts`: viewport canvas scaled by `devicePixelRatio` at 40% opacity, a separate opaque Arrow canvas with halo and arrowhead, at most one draw per animation frame, incremental drawing during a Stroke, full redraw after scroll, resize and undo; brush preview ring; numbered outlines for draft Group_Items
     - _Requirements: 2.2, 2.3, 2.7, 12.1, 15.2, 15.6, 16.3_
 
-  - [~] 5.8 Implement keyboard Markup
+  - [x] 5.8 Implement keyboard Markup
     - `paint/keyboard-markup.ts`: focusable surface; rectangle moved and resized with arrow keys and Shift (Alt for 1 px steps), confirmed with Enter; Arrow start and end points placed with arrow keys and Enter; host and layer samples from the rectangle corners and center; live-region announcements
     - _Requirements: 13.1, 13.2, 13.3_
 
-  - [~] 5.9 Write property test for tool switching
+  - [x] 5.9 Write property test for tool switching
     - **Property 13: Tool switching keeps state and listeners**
     - **Validates: Requirements 1.3, 1.4, 1.7, 1.8, 12.2**
 
-  - [~] 5.10 Write property test for the Escape order
+  - [x] 5.10 Write property test for the Escape order
     - **Property 14: Escape order**
     - **Validates: Requirements 2.10, 15.10, 17.7**
 
-  - [~] 5.11 Write unit tests for the switcher, surface and keyboard Markup
+  - [x] 5.11 Write unit tests for the switcher, surface and keyboard Markup
     - Buttons, `aria-pressed`, shortcuts, focus ring and live-region text; secondary, middle and touch input ignored; host handlers not called; toolbar and Pin events untouched; wheel forwarding; auto-scroll start and stop; keyboard rectangle and Arrow flows
     - _Requirements: 1.1, 1.2, 1.5, 2.1, 2.6, 2.9, 13.1, 13.2, 13.3, 14.2_
 
-- [ ] 6. Build Area computation and the Done flow
-  - [~] 6.1 Implement `computeArea`
+- [x] 6. Build Area computation and the Done flow
+  - [x] 6.1 Implement `computeArea`
     - `area/compute-area.ts`: 2 px raster grid (larger cells above 2,000,000 cells), capsule rasterization of Strokes, even-odd fill of base shapes, marching-squares contours with holes, Ramer-Douglas-Peucker with doubling tolerance bounded by 4 px total error, `too_complex` when the limits cannot be met, conversion to rounded fractions of the reference box
     - Time-sliced execution in chunks of at most 8 ms
     - _Requirements: 5.5, 12.1, 15.7, 15.8_
 
-  - [~] 6.2 Write property test for the shape tolerance
+  - [x] 6.2 Write property test for the shape tolerance
     - **Property 4: Computed shapes stay within tolerance**
     - **Validates: Requirements 5.5, 3.1**
 
-  - [~] 6.3 Write property test for computed Area validity
+  - [x] 6.3 Write property test for computed Area validity
     - **Property 5: Computed Areas are valid or explicitly refused**
     - **Validates: Requirements 5.3, 5.5, 15.7**
 
-  - [~] 6.4 Implement Reference element choice and the layer check
+  - [x] 6.4 Implement Reference element choice and the layer check
     - `area/reference.ts`: `fixedContainerOf`, `chooseReference` (walk up from the lowest common ancestor of the stroke hosts until the box contains the Markup; stop at the Fixed_Container in a fixed layer; skip the UiRoot), and the single-layer check that returns `mixed_layers`
     - _Requirements: 4.1, 4.4, 18.1, 18.2, 18.3, 18.6_
 
-  - [~] 6.5 Write property test for the Reference element
+  - [x] 6.5 Write property test for the Reference element
     - **Property 7: The Reference element is the deepest containing ancestor**
     - **Validates: Requirements 4.1, 18.2**
 
-  - [~] 6.6 Write property test for the layer check
+  - [x] 6.6 Write property test for the layer check
     - **Property 8: Layer check accepts exactly single-layer Markup**
     - **Validates: Requirements 18.2, 18.3, 18.8**
 
-  - [~] 6.7 Implement broad anchor detection and Content_Anchors
+  - [x] 6.7 Implement broad anchor detection and Content_Anchors
     - `area/content-anchors.ts`: `isBroad`; candidate descendants up to depth 4; scores from a summed-area table over the raster mask; 25% score threshold; stable-attribute-first ordering; no ancestor and descendant pairs; at most 3; boxes stored in Reference fractions
     - _Requirements: 19.1, 19.2, 19.3_
 
-  - [~] 6.8 Write property test for Content_Anchor selection
+  - [x] 6.8 Write property test for Content_Anchor selection
     - **Property 9: Content_Anchor selection**
     - **Validates: Requirements 19.1, 19.2**
 
-  - [~] 6.9 Implement AreaBuilder and connect Done to the Composer
+  - [x] 6.9 Implement AreaBuilder and connect Done to the Composer
     - `area/area-builder.ts`: the eight `build` steps of the design, returning `empty`, `mixed_layers`, `too_complex`, `anchor_failed` or an Anchor and Area with a `broad` flag
     - `composer.ts`: `openFor({ rect, anchor, area?, group? })` with `placeBeside`, `area` and `group` sent through `createFeedback`, cancel returning the draft, success clearing it
     - The ToolController shows each error message from the design's client error table and keeps the draft; the broad notice still lets the Composer open
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.2, 4.3, 15.7, 15.8, 19.3_
 
-  - [~] 6.10 Write unit tests for the Done flow
+  - [x] 6.10 Write unit tests for the Done flow
     - Empty Done message; each error keeps the draft and Review_Mode on; `openFor` placement and payload; cancel keeps Strokes; success clears the PaintLayer; tiny gesture selects the element
     - _Requirements: 3.1, 3.2, 3.4, 3.5, 3.6, 3.7, 14.2_
 
-- [~] 7. Checkpoint - Ensure all tests pass
+- [-] 7. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
   - Then commit every change made since the previous checkpoint, including tasks.md, in one commit whose message names this checkpoint and the section it closes (for example `feat(annotation-tools): checkpoint 4 - storage and API`). Do not push.
 

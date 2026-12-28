@@ -5,6 +5,8 @@ export type {
   ApiResult,
   AuthProvider,
   FeedbackChangeEvent,
+  MarkupPatch,
+  MarkupStateItem,
   PanelFeedbackItem,
   PanelHost,
   SignInResult,

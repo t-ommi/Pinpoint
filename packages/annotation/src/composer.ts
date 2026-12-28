@@ -7,7 +7,9 @@ import {
   ComposerInputSchema,
   LIMITS,
   type Anchor,
+  type AreaV1,
   type Category,
+  type GroupV1,
   splitFeedbackText,
   type FeedbackDTO,
 } from "@pinpoint/shared";
@@ -107,15 +109,41 @@ export interface ComposerOptions {
   onCreated: (feedback: FeedbackDTO) => void;
 }
 
+/** A Composer opened for Markup or a Group rather than a clicked element (annotation-tools). */
+export interface OpenForInput {
+  /** The Markup bounding box in viewport px; the Composer is placed beside it (Req 3.1, 16.4). */
+  readonly rect: Rect;
+  /** The Reference_Anchor, or the Primary_Item's Anchor for a Group. */
+  readonly anchor: Anchor;
+  /** Sent with `createFeedback` when present (Req 3.5). */
+  readonly area?: AreaV1;
+  /** Group_Items 2 to n, sent with `createFeedback` when present (Req 16.5). */
+  readonly group?: GroupV1;
+  /** Receives focus when the Composer closes. Default: none. */
+  readonly returnFocus?: Element | null;
+  /**
+   * The Composer closed without creating Feedback for this input (Cancel, Escape, `close`, or
+   * another `open` or `openFor` took its place). The draft is still the caller's (Req 3.4).
+   */
+  readonly onCancel?: () => void;
+  /** The API created Feedback from this input, after the global `onCreated` (Req 3.5). */
+  readonly onCreated?: (feedback: FeedbackDTO) => void;
+}
+
 export interface Composer {
   readonly isOpen: boolean;
-  /** The selected element the Composer belongs to, or null while closed. */
+  /** The selected element the Composer belongs to, or null while closed or opened for Markup. */
   readonly target: Element | null;
   /**
    * Opens the Composer beside `target`. While open, moves it to the new element and swaps the
    * Anchor, keeping the entered values (Req 16.10).
    */
   open(target: Element, anchor: Anchor): void;
+  /**
+   * Opens the Composer beside `input.rect` for Markup or a Group. While open, swaps the payload
+   * and keeps the entered values, like `open`.
+   */
+  openFor(input: OpenForInput): void;
   /** Closes without sending, discards the values and returns focus to the target (Req 16.7). */
   close(): void;
   /** Closes and removes the Composer element. Idempotent. */
@@ -191,6 +219,8 @@ export function createComposer(options: ComposerOptions): Composer {
 
   let target: Element | null = null;
   let anchor: Anchor | null = null;
+  /** The `openFor` input while the Composer is open for Markup, else null. */
+  let markup: OpenForInput | null = null;
   let pending = false;
   // Incremented on close, so a response for a closed Composer does not touch the new one.
   let session = 0;
@@ -212,12 +242,34 @@ export function createComposer(options: ComposerOptions): Composer {
     submitButton.disabled = false;
   }
 
+  /** Ends the current Markup input without creating Feedback, telling its owner (Req 3.4). */
+  function releaseMarkup(): void {
+    const released = markup;
+    markup = null;
+    released?.onCancel?.();
+  }
+
+  /** Closes and returns focus. `cancelled` is false after a successful submission. */
+  function closeComposer(cancelled: boolean): void {
+    if (destroyed || form.hidden) return;
+    const previous = markup !== null ? (markup.returnFocus ?? null) : target;
+    session++;
+    form.hidden = true;
+    reset();
+    target = null;
+    anchor = null;
+    if (cancelled) releaseMarkup();
+    else markup = null;
+    returnFocus(previous);
+  }
+
   function position(): void {
-    if (target === null) return;
+    const rect = markup?.rect ?? target?.getBoundingClientRect();
+    if (rect === undefined) return;
     const view = doc.defaultView;
     const box = form.getBoundingClientRect();
     const place = placeBeside(
-      target.getBoundingClientRect(),
+      rect,
       { width: box.width, height: box.height },
       { width: view?.innerWidth ?? 0, height: view?.innerHeight ?? 0 },
     );
@@ -286,6 +338,7 @@ export function createComposer(options: ComposerOptions): Composer {
       return;
     }
     const mine = session;
+    const sent = markup;
     pending = true;
     submitButton.disabled = true;
     status.textContent = "Sending feedback…";
@@ -297,14 +350,19 @@ export function createComposer(options: ComposerOptions): Composer {
         body: parsed.data.body,
         category: parsed.data.category,
         anchor,
+        ...(sent?.area !== undefined ? { area: sent.area } : {}),
+        ...(sent?.group !== undefined ? { group: sent.group } : {}),
       });
     } catch (e) {
       result = { ok: false, kind: "network", message: e instanceof Error ? e.message : String(e) };
     }
     if (destroyed) return;
     if (result.ok) {
-      if (mine === session) composer.close();
+      // The Markup was submitted, so closing does not hand it back as cancelled.
+      // Markup that took its place while the request was pending was not sent, so it is.
+      if (mine === session) closeComposer(markup !== sent);
       onCreated(result.data);
+      sent?.onCreated?.(result.data);
       return;
     }
     if (mine !== session) return;
@@ -330,6 +388,7 @@ export function createComposer(options: ComposerOptions): Composer {
     open(next, nextAnchor) {
       if (destroyed) return;
       const wasOpen = !form.hidden;
+      releaseMarkup();
       target = next;
       anchor = nextAnchor;
       if (!wasOpen) {
@@ -339,15 +398,22 @@ export function createComposer(options: ComposerOptions): Composer {
       position();
       textInput.focus();
     },
-    close() {
-      if (destroyed || form.hidden) return;
-      const previous = target;
-      session++;
-      form.hidden = true;
-      reset();
+    openFor(input) {
+      if (destroyed) return;
+      const wasOpen = !form.hidden;
+      if (markup !== input) releaseMarkup();
       target = null;
-      anchor = null;
-      returnFocus(previous);
+      anchor = input.anchor;
+      markup = input;
+      if (!wasOpen) {
+        reset();
+        form.hidden = false;
+      }
+      position();
+      textInput.focus();
+    },
+    close() {
+      closeComposer(true);
     },
     destroy() {
       if (destroyed) return;
@@ -355,6 +421,7 @@ export function createComposer(options: ComposerOptions): Composer {
       form.hidden = true;
       target = null;
       anchor = null;
+      markup = null;
       destroyed = true;
       form.remove();
     },

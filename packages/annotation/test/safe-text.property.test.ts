@@ -156,7 +156,7 @@ async function renderPanelThread(s: Strings): Promise<{ ui: UiRoot; listStructur
       Promise.resolve({ ok: true, data: { feedback: fb, replies: [replyDto(s)] } }),
     createReply: () => Promise.reject(new Error("unused")),
     setStatus: () => Promise.reject(new Error("unused")),
-    getMyRole: () => Promise.resolve({ ok: true, data: "Member" }),
+    getMyRole: () => Promise.resolve({ ok: true, data: { role: "Member", userId: "u-test" } }),
   };
   const panel = createInPagePanel({ api });
   const unmount = mountInPagePanel(panel, {

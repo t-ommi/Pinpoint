@@ -134,7 +134,9 @@ function setup(options: Setup = {}) {
     ),
     createReply: vi.fn(),
     setStatus: vi.fn(),
-    getMyRole: vi.fn(() => Promise.resolve({ ok: true, data: options.role ?? "Member" })),
+    getMyRole: vi.fn(() =>
+      Promise.resolve({ ok: true, data: { role: options.role ?? "Member", userId: "u-test" } }),
+    ),
   } as never;
   const panel = createInPagePanel({ api });
   handle = initAnnotation({

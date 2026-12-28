@@ -4,13 +4,16 @@ export type {
   ApiErrorKind,
   ApiResult,
   AuthProvider,
+  EditResult,
   FeedbackChangeEvent,
+  MyRole,
   PanelFeedbackItem,
   PanelHost,
   SignInResult,
   Storage,
   ThreadDTO,
   Unsubscribe,
+  VersionConflictResult,
 } from "./hosts";
 export {
   assignPinNumbers,

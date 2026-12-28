@@ -3,10 +3,14 @@
 // a browser extension later).
 import type {
   Anchor,
+  ContentEditInput,
   CreateFeedbackInput,
+  EditReplyInput,
   FeedbackDTO,
   ReplyDTO,
+  RevisionDTO,
   Role,
+  SelectablePriority,
   Status,
 } from "@pinpoint/shared";
 
@@ -28,6 +32,25 @@ export type ApiErrorKind =
 
 export type ApiResult<T> =
   { ok: true; data: T } | { ok: false; kind: ApiErrorKind; message: string; fields?: string[] };
+
+/**
+ * A Content_Edit refused because `expectedVersion` was stale (HTTP 409 `version_conflict`).
+ * Nothing was saved; `current` is the item as currently stored, so the caller can keep the
+ * entered text and show the latest content (Req 9.12). It is not an `ApiErrorKind`, so code that
+ * maps error kinds to messages must handle it first.
+ */
+export type VersionConflictResult<T> = {
+  ok: false;
+  kind: "version_conflict";
+  message: string;
+  current: T;
+};
+
+/** Result of a Content_Edit: an `ApiResult` or a typed version conflict. */
+export type EditResult<T> = ApiResult<T> | VersionConflictResult<T>;
+
+/** The caller's Role in the Project and their User ID, for `canOnItem` (Req 16.5). */
+export type MyRole = { role: Role; userId: string };
 
 /** A Feedback item with its Replies, ordered by `(createdAt, id)` ascending. */
 export type ThreadDTO = { feedback: FeedbackDTO; replies: ReplyDTO[] };
@@ -60,7 +83,22 @@ export interface ApiClient {
   getThread(feedbackId: string): Promise<ApiResult<ThreadDTO>>;
   createReply(feedbackId: string, body: string): Promise<ApiResult<ReplyDTO>>;
   setStatus(feedbackId: string, status: Status): Promise<ApiResult<FeedbackDTO>>;
-  getMyRole(): Promise<ApiResult<Role>>;
+  setPriority(feedbackId: string, priority: SelectablePriority): Promise<ApiResult<FeedbackDTO>>;
+  editFeedback(feedbackId: string, edit: ContentEditInput): Promise<EditResult<FeedbackDTO>>;
+  /** Soft delete; the server answers 204. */
+  deleteFeedback(feedbackId: string): Promise<ApiResult<void>>;
+  editReply(
+    feedbackId: string,
+    replyId: string,
+    edit: EditReplyInput,
+  ): Promise<EditResult<ReplyDTO>>;
+  /** Soft delete; the server answers 204. */
+  deleteReply(feedbackId: string, replyId: string): Promise<ApiResult<void>>;
+  /** Revisions ordered by `version` ascending. */
+  getFeedbackHistory(feedbackId: string): Promise<ApiResult<RevisionDTO[]>>;
+  /** Revisions ordered by `version` ascending. */
+  getReplyHistory(feedbackId: string, replyId: string): Promise<ApiResult<RevisionDTO[]>>;
+  getMyRole(): Promise<ApiResult<MyRole>>;
 }
 
 export interface Storage {

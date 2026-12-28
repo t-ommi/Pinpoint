@@ -858,7 +858,7 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     void api.getMyRole().then(
       (result) => {
         if (destroyed) return;
-        if (result.ok) role = result.data;
+        if (result.ok) role = result.data.role;
         else roleRequested = false; // asked again on the next open
         renderList();
         renderThread();

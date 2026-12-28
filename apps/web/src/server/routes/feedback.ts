@@ -225,14 +225,19 @@ export function feedbackHistoryRoute(
   );
 }
 
-/** `GET /api/projects/:projectId/me`: the caller's current Role, for control visibility. */
+/** `GET /api/projects/:projectId/me`: the caller's current Role and User ID, for control visibility. */
 export function meRoute(deps: Partial<RouteDeps> = {}): RouteHandler {
   return defineRoute(
     {
       widget: true,
       op: "feedback.view",
       params: ProjectParams,
-      handler: ({ member }) => json({ role: member.role } satisfies { role: Role }),
+      // `userId` lets the Widget decide Item_Author controls with `canOnItem` (Req 16.5).
+      handler: ({ member, principal }) =>
+        json({ role: member.role, userId: principal.userId } satisfies {
+          role: Role;
+          userId: string;
+        }),
     },
     deps,
   );

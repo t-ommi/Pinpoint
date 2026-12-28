@@ -1,8 +1,17 @@
 // ApiClient Host_Interface over `fetch` (Req 2.4, 8.7, 10.3, 10.7). Every request goes to the
 // API origin derived from the script `src`, carries the Review_Token as `Authorization: Bearer`
 // and sends no cookies. Responses map to `ApiResult` kinds; a 401 clears the stored token.
-import type { ApiClient, ApiErrorKind, ApiResult, ThreadDTO } from "@pinpoint/annotation";
-import { RoleSchema, type FeedbackDTO, type ReplyDTO, type Role } from "@pinpoint/shared";
+// A stale `expectedVersion` (409 `version_conflict`) becomes a `version_conflict` result carrying
+// the server's current DTO (Req 9.12).
+import type {
+  ApiClient,
+  ApiErrorKind,
+  ApiResult,
+  EditResult,
+  MyRole,
+  ThreadDTO,
+} from "@pinpoint/annotation";
+import { RoleSchema, type FeedbackDTO, type ReplyDTO, type RevisionDTO } from "@pinpoint/shared";
 
 /** Timeouts in milliseconds. Feedback and Replies 15 s, reattach 10 s (design: error handling). */
 export const TIMEOUTS = {
@@ -11,6 +20,9 @@ export const TIMEOUTS = {
   createReply: 15_000,
   reattach: 10_000,
   setStatus: 10_000,
+  setPriority: 10_000,
+  edit: 15_000,
+  delete: 10_000,
 } as const;
 
 export const NOT_SIGNED_IN_MESSAGE = "Sign in to continue.";
@@ -55,10 +67,22 @@ function asList<T>(item: Parser<T>): Parser<T[]> {
   };
 }
 
-const asRole: Parser<Role> = (v) => {
-  const parsed = RoleSchema.safeParse(isRecord(v) ? v.role : v);
-  return parsed.success ? parsed.data : null;
+const asRevision: Parser<RevisionDTO> = (v) =>
+  isRecord(v) && typeof v.version === "number" && typeof v.body === "string"
+    ? (v as unknown as RevisionDTO)
+    : null;
+
+/** `{ role, userId }` from `GET /me`. */
+const asMyRole: Parser<MyRole> = (v) => {
+  if (!isRecord(v) || typeof v.userId !== "string" || v.userId === "") return null;
+  const role = RoleSchema.safeParse(v.role);
+  return role.success ? { role: role.data, userId: v.userId } : null;
 };
+
+/** Accepts only an empty success body, as for a 204. */
+const asNoContent: Parser<void> = () => undefined;
+
+const VERSION_CONFLICT_MESSAGE = "This item was changed elsewhere. Review it and try again.";
 
 function kindForStatus(status: number): ApiErrorKind {
   switch (status) {
@@ -120,16 +144,47 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   const { apiOrigin, fetch: fetchImpl, getToken, onUnauthorized } = options;
   const base = `${apiOrigin}/api/projects/${encodeURIComponent(options.projectId)}`;
 
+  /** A request plus the raw error code and body, for callers that inspect a failure further. */
+  type Sent<T> = { result: ApiResult<T>; code?: string; data?: unknown };
+
   async function request<T>(
-    method: "GET" | "POST" | "PATCH",
+    method: "GET" | "POST" | "PATCH" | "DELETE",
     path: string,
     parse: Parser<T>,
     timeoutMs: number,
     body?: unknown,
   ): Promise<ApiResult<T>> {
+    return (await send(method, path, parse, timeoutMs, body)).result;
+  }
+
+  /** A Content_Edit: a 409 `version_conflict` with a valid `current` DTO becomes a typed result. */
+  async function edit<T>(path: string, parse: Parser<T>, body: unknown): Promise<EditResult<T>> {
+    const sent = await send("PATCH", path, parse, TIMEOUTS.edit, body);
+    if (sent.result.ok || sent.code !== "version_conflict" || !isRecord(sent.data)) {
+      return sent.result;
+    }
+    const current = parse(sent.data.current);
+    if (current === null) return sent.result;
+    return {
+      ok: false,
+      kind: "version_conflict",
+      message: sent.result.message || VERSION_CONFLICT_MESSAGE,
+      current,
+    };
+  }
+
+  async function send<T>(
+    method: "GET" | "POST" | "PATCH" | "DELETE",
+    path: string,
+    parse: Parser<T>,
+    timeoutMs: number,
+    body?: unknown,
+  ): Promise<Sent<T>> {
     const token = getToken();
     // No token: no request at all (Req 10.7).
-    if (token === null) return { ok: false, kind: "unauthorized", message: NOT_SIGNED_IN_MESSAGE };
+    if (token === null) {
+      return { result: { ok: false, kind: "unauthorized", message: NOT_SIGNED_IN_MESSAGE } };
+    }
     const headers: Record<string, string> = {
       Accept: "application/json",
       Authorization: `Bearer ${token}`,
@@ -149,14 +204,17 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const name = e instanceof Error || e instanceof DOMException ? e.name : "";
       const kind: ApiErrorKind =
         name === "TimeoutError" || name === "AbortError" ? "timeout" : "network";
-      return { ok: false, kind, message: DEFAULT_MESSAGES[kind] };
+      return { result: { ok: false, kind, message: DEFAULT_MESSAGES[kind] } };
     }
     const data = await readJson(res);
     if (res.ok) {
       const parsed = parse(data);
-      return parsed === null
-        ? { ok: false, kind: "server", message: "Unexpected response from Pinpoint." }
-        : { ok: true, data: parsed };
+      return {
+        result:
+          parsed === null
+            ? { ok: false, kind: "server", message: "Unexpected response from Pinpoint." }
+            : { ok: true, data: parsed },
+      };
     }
     const kind = kindForStatus(res.status);
     if (kind === "unauthorized") onUnauthorized();
@@ -172,12 +230,18 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const fields = Array.isArray(error.fields)
       ? error.fields.filter((f): f is string => typeof f === "string")
       : undefined;
-    return fields === undefined
-      ? { ok: false, kind, message }
-      : { ok: false, kind, message, fields };
+    const code = typeof error.code === "string" ? error.code : undefined;
+    return {
+      result:
+        fields === undefined ? { ok: false, kind, message } : { ok: false, kind, message, fields },
+      code,
+      data,
+    };
   }
 
   const feedbackPath = (id: string) => `/feedback/${encodeURIComponent(id)}`;
+  const replyPath = (feedbackId: string, replyId: string) =>
+    `${feedbackPath(feedbackId)}/replies/${encodeURIComponent(replyId)}`;
 
   return {
     listPageFeedback: (pageUrl) =>
@@ -206,6 +270,25 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       }),
     setStatus: (feedbackId, status) =>
       request("PATCH", feedbackPath(feedbackId), asFeedback, TIMEOUTS.setStatus, { status }),
-    getMyRole: () => request("GET", "/me", asRole, TIMEOUTS.read),
+    setPriority: (feedbackId, priority) =>
+      request("PATCH", feedbackPath(feedbackId), asFeedback, TIMEOUTS.setPriority, { priority }),
+    editFeedback: (feedbackId, { title, body, category, expectedVersion }) =>
+      edit(feedbackPath(feedbackId), asFeedback, { title, body, category, expectedVersion }),
+    deleteFeedback: (feedbackId) =>
+      request("DELETE", feedbackPath(feedbackId), asNoContent, TIMEOUTS.delete),
+    editReply: (feedbackId, replyId, { body, expectedVersion }) =>
+      edit(replyPath(feedbackId, replyId), asReply, { body, expectedVersion }),
+    deleteReply: (feedbackId, replyId) =>
+      request("DELETE", replyPath(feedbackId, replyId), asNoContent, TIMEOUTS.delete),
+    getFeedbackHistory: (feedbackId) =>
+      request("GET", `${feedbackPath(feedbackId)}/history`, asList(asRevision), TIMEOUTS.read),
+    getReplyHistory: (feedbackId, replyId) =>
+      request(
+        "GET",
+        `${replyPath(feedbackId, replyId)}/history`,
+        asList(asRevision),
+        TIMEOUTS.read,
+      ),
+    getMyRole: () => request("GET", "/me", asMyRole, TIMEOUTS.read),
   };
 }

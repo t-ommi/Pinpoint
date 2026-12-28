@@ -508,14 +508,14 @@ describe("GET /api/projects/:projectId/me", () => {
     ["OWNER", "Owner"],
     ["MEMBER", "Member"],
     ["REVIEWER", "Reviewer"],
-  ] as const)("returns { role } for a %s", async (dbRole, role) => {
+  ] as const)("returns { role, userId } for a %s", async (dbRole, role) => {
     const { me } = setup(dbRole);
     const res = await me(
       new Request(`${appUrl}/api/projects/${projectId}/me`, { headers: await headers() }),
       ctx,
     );
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ role });
+    expect(await res.json()).toEqual({ role, userId });
   });
 
   it("returns 404 for a non-member", async () => {

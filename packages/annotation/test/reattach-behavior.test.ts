@@ -101,7 +101,12 @@ function setup(reattachImpl: ReattachImpl) {
     ),
     createReply: vi.fn(),
     setStatus: vi.fn(),
-    getMyRole: vi.fn(() => Promise.resolve({ ok: true as const, data: "Member" as const })),
+    getMyRole: vi.fn(() =>
+      Promise.resolve({
+        ok: true as const,
+        data: { role: "Member" as const, userId: "u-test" },
+      }),
+    ),
   };
   const panel: InPagePanel = createInPagePanel({ api });
   const notifyReviewMode = vi.spyOn(panel, "notifyReviewMode");

@@ -19,11 +19,11 @@ export default async function FeedbackPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { projectId } = await params;
-  const { role } = await getProjectContext(projectId);
+  const { user, role } = await getProjectContext(projectId);
   const filters = queryToFilters(await searchParams);
   const query = filtersToQuery(filters);
   const [initial, options] = await Promise.all([
-    loadFeedbackList(projectId, filters),
+    loadFeedbackList(projectId, filters, { userId: user.id, role }),
     loadFilterOptions(projectId),
   ]);
   return (

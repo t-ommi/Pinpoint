@@ -74,6 +74,25 @@ describe("buildSidebarEntries", () => {
       ["b", true],
     ]);
   });
+
+  it("adds moved and per-item unlocated state from feedback.markupState", () => {
+    const entries = buildSidebarEntries(
+      items,
+      [
+        { id: "a", pinNumber: 1, located: false },
+        { id: "b", pinNumber: 2, located: true },
+      ],
+      [
+        { id: "a", moved: false, groupItems: [{ located: false }] },
+        { id: "b", moved: true, groupItems: [{ located: true }, { located: false }] },
+      ],
+    );
+    // Unlocated_Feedback ("a") uses the whole-Feedback reattach, so it lists no items.
+    expect(entries.map((e) => [e.feedback.id, e.moved, e.unlocatedItems])).toEqual([
+      ["a", false, []],
+      ["b", true, [2]],
+    ]);
+  });
 });
 
 describe("toolbar and fallback helpers", () => {

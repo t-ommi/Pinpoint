@@ -32,6 +32,10 @@ export const PIN_LAYER_CLASS = "pp-pins";
 export const PIN_CLASS = "pp-pin";
 export const PIN_RESOLVED_CLASS = "pp-pin-resolved";
 export const PIN_CHECK_CLASS = "pp-pin-check";
+/** The "!" badge on the Pin of a Moved Area (annotation-tools Req 19.5). */
+export const PIN_MOVED_CLASS = "pp-pin-moved";
+/** Every Pin of the Feedback whose Pin is hovered or focused (annotation-tools Req 16.9). */
+export const PIN_EMPHASIS_CLASS = "pp-pin-emphasis";
 export const COMPOSER_CLASS = "pp-composer";
 export const COMPOSER_FIELD_CLASS = "pp-composer-field";
 export const COMPOSER_HINT_CLASS = "pp-composer-hint";
@@ -64,6 +68,44 @@ export const PANEL_REPLIES_CLASS = "pp-panel-replies";
 export const PANEL_FIELD_CLASS = "pp-panel-field";
 export const PANEL_BUTTON_CLASS = "pp-panel-button";
 export const PANEL_PRIMARY_CLASS = "pp-panel-primary";
+/** ToolSwitcher and MarkupPanel (annotation-tools Req 1.1, 1.5). */
+export const TOOLBAR_CLASS = "pp-toolbar";
+export const TOOLBAR_ROW_CLASS = "pp-toolbar-row";
+export const TOOLBAR_PROMPT_CLASS = "pp-toolbar-prompt";
+export const MARKUP_PANEL_CLASS = "pp-markup-panel";
+export const ARROW_LIST_CLASS = "pp-arrow-list";
+export const GROUP_SLOT_CLASS = "pp-group-slot";
+/** PaintSurface: the viewport hit target of the Area_Tool and Arrow_Tool (annotation-tools Req 2.1, 15.1). */
+export const PAINT_SURFACE_CLASS = "pp-paint-surface";
+/** PaintLayer: Stroke and Arrow canvases, Group_Item outlines (Req 2.2, 2.3, 15.6, 16.3). */
+export const PAINT_LAYER_CLASS = "pp-paint-layer";
+export const PAINT_CANVAS_CLASS = "pp-paint-canvas";
+export const STROKE_CANVAS_CLASS = "pp-stroke-canvas";
+export const ARROW_CANVAS_CLASS = "pp-arrow-canvas";
+export const GROUP_OUTLINE_CLASS = "pp-group-outline";
+export const GROUP_OUTLINE_BADGE_CLASS = "pp-group-outline-badge";
+/** Keyboard Markup: the focus target, the keyboard rectangle and the Arrow points (Req 13.1, 13.2). */
+export const KEYBOARD_MARKUP_CLASS = "pp-keyboard-markup";
+export const KEYBOARD_RECT_CLASS = "pp-keyboard-rect";
+export const KEYBOARD_POINT_CLASS = "pp-keyboard-point";
+/** AreaHighlightRenderer: the SVG layer and one group per stored Area (annotation-tools Req 7.1, 7.4, 7.6, 7.7). */
+export const AREA_LAYER_CLASS = "pp-area-layer";
+export const AREA_HIGHLIGHT_CLASS = "pp-area";
+/** Full emphasis: the Feedback's Pin is hovered or focused, or its thread is open (Req 7.4, 16.9). */
+export const AREA_EMPHASIS_CLASS = "pp-area-emphasis";
+export const AREA_HALO_CLASS = "pp-area-halo";
+export const AREA_SHAPE_CLASS = "pp-area-shape";
+export const AREA_ARROWS_CLASS = "pp-area-arrows";
+/** ConflictDialog (annotation-tools Req 20.9 to 20.12). */
+export const CONFLICT_CLASS = "pp-conflict";
+export const CONFLICT_TEXT_CLASS = "pp-conflict-text";
+export const CONFLICT_ACTIONS_CLASS = "pp-conflict-actions";
+/** The ghost drawing of the stored Markup from the 409 response, beside the draft. */
+export const CONFLICT_GHOST_LAYER_CLASS = "pp-conflict-ghost-layer";
+export const CONFLICT_GHOST_CLASS = "pp-conflict-ghost";
+export const CONFLICT_GHOST_HALO_CLASS = "pp-conflict-ghost-halo";
+export const CONFLICT_GHOST_SHAPE_CLASS = "pp-conflict-ghost-shape";
+export const CONFLICT_GHOST_ARROWS_CLASS = "pp-conflict-ghost-arrows";
 
 const BORDER = "var(--pp-border-width) solid";
 const FOCUS_RING = "var(--pp-focus-ring-width) solid var(--pp-color-focus)";
@@ -147,6 +189,22 @@ ${PIN_STATUS_RULES}
 .${PIN_CLASS}.${PIN_RESOLVED_CLASS} { background: ${statusColorVar("Resolved")}; }
 .${PIN_CLASS}:focus-visible { outline: ${FOCUS_RING}; outline-offset: var(--pp-focus-ring-offset); }
 .${PIN_CLASS}[hidden] { display: none; }
+.${PIN_MOVED_CLASS} {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 14px;
+  height: 14px;
+  border-radius: var(--pp-radius-full);
+  background: var(--pp-color-danger);
+  color: var(--pp-color-danger-fg);
+  font-size: var(--pp-font-size-xs);
+  font-weight: 700;
+}
+.${PIN_CLASS}.${PIN_EMPHASIS_CLASS} {
+  outline: ${FOCUS_RING};
+  outline-offset: var(--pp-focus-ring-offset);
+}
 .${COMPOSER_CLASS} {
   position: fixed;
   top: 0;
@@ -386,5 +444,262 @@ ${BADGE_RULES}
   padding: 8px;
   border-radius: var(--pp-radius-sm);
   background: var(--pp-color-surface-muted);
+}
+/* Bottom center, above the notice line (assumed). */
+.${TOOLBAR_CLASS} {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--pp-font-family-sans);
+  font-size: var(--pp-font-size-sm);
+  color: var(--pp-color-text);
+}
+.${TOOLBAR_CLASS}[hidden], .${TOOLBAR_CLASS} [hidden] { display: none; }
+.${TOOLBAR_ROW_CLASS}, .${MARKUP_PANEL_CLASS} {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  background: var(--pp-color-surface);
+  border: ${BORDER} var(--pp-color-border);
+  border-radius: var(--pp-radius-md);
+  box-shadow: 0 4px 12px var(--pp-color-shadow);
+}
+.${MARKUP_PANEL_CLASS} { flex-direction: column; align-items: stretch; }
+.${TOOLBAR_CLASS} button {
+  margin: 0;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: var(--pp-font-size-sm);
+  font-weight: 500;
+  border: ${BORDER} var(--pp-color-control-border);
+  border-radius: var(--pp-radius-sm);
+  background: var(--pp-color-surface);
+  color: var(--pp-color-text);
+  cursor: pointer;
+}
+/* Pressed: accent fill plus bold text and an inner ring, so the state is not color alone. */
+.${TOOLBAR_CLASS} button[aria-pressed="true"] {
+  background: var(--pp-color-accent);
+  border-color: var(--pp-color-accent);
+  color: var(--pp-color-accent-fg);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--pp-color-accent-fg);
+}
+.${TOOLBAR_CLASS} button:disabled { opacity: 0.6; cursor: default; }
+.${TOOLBAR_CLASS} :focus-visible { outline: ${FOCUS_RING}; outline-offset: var(--pp-focus-ring-offset); }
+.${ARROW_LIST_CLASS} {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.${ARROW_LIST_CLASS} li { display: flex; align-items: center; gap: 4px; }
+.${TOOLBAR_PROMPT_CLASS} { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* touch-action: none keeps pen input from panning the page (Req 2.9). The Area_Tool (Lasso) uses the
+   crosshair cursor (lasso-area-tool Req 1.6). */
+.${PAINT_SURFACE_CLASS} {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+/* A Composer is open for the Markup: the region stays fixed until it is cancelled (Req 3.3). */
+.${PAINT_SURFACE_CLASS}[data-suspended] { pointer-events: none; }
+/* PaintLayer: canvases, Group_Item outlines, never a pointer target.
+   Lasso fills are drawn opaque on a 40% canvas, so overlaps do not darken (Req 2.3); the Arrow
+   canvas stays opaque so Arrows stay legible (Req 15.6). */
+.${PAINT_LAYER_CLASS} { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.${PAINT_CANVAS_CLASS} { position: fixed; top: 0; left: 0; pointer-events: none; }
+.${STROKE_CANVAS_CLASS} { opacity: 0.4; }
+.${ARROW_CANVAS_CLASS} { opacity: 1; }
+.${GROUP_OUTLINE_CLASS} {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.${GROUP_OUTLINE_CLASS} {
+  outline: var(--pp-focus-ring-width) dashed var(--pp-color-accent);
+  box-shadow: inset 0 0 0 var(--pp-focus-ring-width) var(--pp-color-surface);
+}
+.${GROUP_OUTLINE_BADGE_CLASS} {
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: ${BORDER} var(--pp-color-surface);
+  border-radius: var(--pp-radius-full);
+  background: var(--pp-color-accent);
+  color: var(--pp-color-accent-fg);
+  font-family: var(--pp-font-family-sans);
+  font-size: var(--pp-font-size-xs);
+  font-weight: 600;
+  line-height: 1;
+}
+.${GROUP_OUTLINE_CLASS}[hidden] { display: none; }
+/* Keyboard Markup: a focusable full-viewport target that never takes pointer input. The
+   rectangle and points carry the focus ring, because they are what the keys move. */
+.${KEYBOARD_MARKUP_CLASS} { position: fixed; inset: 0; pointer-events: none; outline: none; }
+.${KEYBOARD_RECT_CLASS}, .${KEYBOARD_POINT_CLASS} {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.${KEYBOARD_RECT_CLASS} {
+  outline: ${FOCUS_RING};
+  outline-offset: 0;
+  background: var(--pp-color-highlight-fill);
+}
+.${KEYBOARD_POINT_CLASS} {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: var(--pp-radius-full);
+  background: var(--pp-color-surface);
+  border: ${BORDER} var(--pp-color-accent);
+  outline: ${FOCUS_RING};
+  outline-offset: 1px;
+}
+.${KEYBOARD_RECT_CLASS}[hidden], .${KEYBOARD_POINT_CLASS}[hidden] { display: none; }
+/* Stored Area_Highlights: one viewport SVG that is never a pointer target (Req 7.6). Low
+   emphasis is the default: 8% fill and a dashed outline. Full emphasis has an 18% fill and a
+   solid outline, so the state does not rely on color (Req 7.4, 7.7). The light halo under the
+   2 px accent outline, and around the Arrows, keeps 3:1 contrast on dark pages (Req 7.7, 15.6). */
+.${AREA_LAYER_CLASS} {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.${AREA_LAYER_CLASS} * { pointer-events: none; }
+.${AREA_LAYER_CLASS}[hidden], .${AREA_HIGHLIGHT_CLASS}[hidden] { display: none; }
+.${AREA_HALO_CLASS} {
+  fill: none;
+  stroke: var(--pp-color-surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.${AREA_SHAPE_CLASS} {
+  fill: var(--pp-color-accent);
+  fill-opacity: 0.08;
+  stroke: var(--pp-color-accent);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  stroke-dasharray: 6 4;
+  transition: fill-opacity 120ms ease-out;
+}
+.${AREA_HIGHLIGHT_CLASS}.${AREA_EMPHASIS_CLASS} .${AREA_SHAPE_CLASS} {
+  fill-opacity: 0.18;
+  stroke-dasharray: none;
+}
+.${AREA_ARROWS_CLASS} {
+  fill: var(--pp-color-accent);
+  stroke: var(--pp-color-surface);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  transition: stroke-width 120ms ease-out;
+}
+.${AREA_HIGHLIGHT_CLASS}.${AREA_EMPHASIS_CLASS} .${AREA_ARROWS_CLASS} { stroke-width: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .${AREA_SHAPE_CLASS}, .${AREA_ARROWS_CLASS} { transition: none; }
+}
+/* ConflictDialog: a modal alertdialog at the top center of the viewport (Req 20.9, 20.12). */
+.${CONFLICT_CLASS} {
+  position: fixed;
+  left: 50%;
+  top: 64px;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  font-family: var(--pp-font-family-sans);
+  font-size: var(--pp-font-size-sm);
+  line-height: 1.4;
+  background: var(--pp-color-surface);
+  color: var(--pp-color-text);
+  border: ${BORDER} var(--pp-color-border);
+  border-radius: var(--pp-radius-md);
+  box-shadow: 0 8px 24px var(--pp-color-shadow);
+  overflow-wrap: anywhere;
+}
+.${CONFLICT_CLASS}[hidden] { display: none; }
+.${CONFLICT_CLASS} h2 { margin: 0; font-size: var(--pp-font-size-base); font-weight: 600; }
+.${CONFLICT_TEXT_CLASS} { margin: 0; color: var(--pp-color-text-muted); }
+.${CONFLICT_ACTIONS_CLASS} { display: flex; justify-content: flex-end; gap: 8px; }
+.${CONFLICT_ACTIONS_CLASS} button {
+  font-family: inherit;
+  font-size: var(--pp-font-size-sm);
+  padding: 6px 12px;
+  border-radius: var(--pp-radius-sm);
+  border: ${BORDER} var(--pp-color-control-border);
+  background: var(--pp-color-surface);
+  color: var(--pp-color-text);
+  cursor: pointer;
+}
+.${CONFLICT_CLASS}:focus-visible, .${CONFLICT_CLASS} :focus-visible {
+  outline: ${FOCUS_RING};
+  outline-offset: var(--pp-focus-ring-offset);
+}
+/* The ghost: the other person's stored Markup, never a pointer target, drawn with a neutral
+   dashed outline and no fill so it reads as distinct from the accent draft and Area_Highlights. */
+.${CONFLICT_GHOST_LAYER_CLASS} {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.${CONFLICT_GHOST_LAYER_CLASS} * { pointer-events: none; }
+.${CONFLICT_GHOST_LAYER_CLASS}[hidden], .${CONFLICT_GHOST_CLASS}[hidden] { display: none; }
+.${CONFLICT_GHOST_HALO_CLASS} {
+  fill: none;
+  stroke: var(--pp-color-surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.${CONFLICT_GHOST_SHAPE_CLASS} {
+  fill: none;
+  stroke: var(--pp-color-text-muted);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  stroke-dasharray: 4 3;
+}
+.${CONFLICT_GHOST_ARROWS_CLASS} {
+  fill: none;
+  stroke: var(--pp-color-text-muted);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  stroke-dasharray: 4 3;
 }
 `;

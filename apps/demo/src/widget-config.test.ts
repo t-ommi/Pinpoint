@@ -6,13 +6,17 @@ import ABOUT_HTML from "../about.html?raw";
 import INDEX_HTML from "../index.html?raw";
 import {
   CONFIG_NOTICE_ID,
+  LEGACY_WIDGET_PATH,
   PROJECT_ID_VAR,
+  WIDGET_SRC_PARAM,
   WIDGET_URL_VAR,
   escapeHtml,
   injectWidget,
+  parseWidgetSrc,
   renderConfigNotice,
   renderWidgetSnippet,
   resolveWidgetConfig,
+  widgetSrcOverride,
 } from "./widget-config";
 
 const PAGE_HTML = { "index.html": INDEX_HTML, "about.html": ABOUT_HTML } as const;
@@ -89,6 +93,60 @@ describe("renderConfigNotice", () => {
   });
 });
 
+describe("parseWidgetSrc", () => {
+  it.each([LEGACY_WIDGET_PATH, "/widget.js", "/a_b/c-d/widget.v2.js"])("accepts %s", (value) => {
+    expect(parseWidgetSrc(value)).toBe(value);
+  });
+
+  it.each([
+    null,
+    undefined,
+    "",
+    "widget.js",
+    "legacy/widget.js",
+    "//evil.example/widget.js",
+    "/\\evil.example/widget.js",
+    "http://localhost:3000/widget.js",
+    "https://evil.example/widget.js",
+    "javascript:alert(1)//.js",
+    "data:text/javascript,alert(1)//.js",
+    "/legacy/../widget.js",
+    "/./widget.js",
+    "/.hidden/widget.js",
+    "/legacy//widget.js",
+    "/legacy/widget.js?x=1",
+    "/legacy/widget.js#x",
+    "/legacy/%2e%2e/widget.js",
+    "/legacy/widget.css",
+    '/x.js"><script>alert(1)</script>.js',
+    " /legacy/widget.js",
+  ])("rejects %j", (value) => {
+    expect(parseWidgetSrc(value)).toBeNull();
+  });
+});
+
+describe("widgetSrcOverride", () => {
+  const request = (value: string) => `/?${WIDGET_SRC_PARAM}=${encodeURIComponent(value)}`;
+
+  it("returns the validated path outside production", () => {
+    expect(widgetSrcOverride(request(LEGACY_WIDGET_PATH), "development")).toBe(LEGACY_WIDGET_PATH);
+    expect(widgetSrcOverride(`/about.html?a=1&${WIDGET_SRC_PARAM}=/w.js`, "test")).toBe("/w.js");
+  });
+
+  it("is always null in production", () => {
+    expect(widgetSrcOverride(request(LEGACY_WIDGET_PATH), "production")).toBeNull();
+  });
+
+  it("is null without a single valid value", () => {
+    expect(widgetSrcOverride(undefined, "development")).toBeNull();
+    expect(widgetSrcOverride("/", "development")).toBeNull();
+    expect(widgetSrcOverride(request("https://evil.example/widget.js"), "development")).toBeNull();
+    expect(
+      widgetSrcOverride(`/?${WIDGET_SRC_PARAM}=/a.js&${WIDGET_SRC_PARAM}=/b.js`, "development"),
+    ).toBeNull();
+  });
+});
+
 describe("Demo_Site page source", () => {
   it.each(PAGES)("%s contains no Project ID or widget snippet", (page) => {
     const html = readPage(page);
@@ -129,6 +187,23 @@ describe("injectWidget", () => {
       notice?.remove();
       expect(doc.body.innerHTML.trim()).toBe(original.body.innerHTML.trim());
     }
+  });
+
+  it("uses a valid widgetSrc override in place of the configured widget URL", () => {
+    const doc = parse(injectWidget(INDEX_HTML, fullEnv, { widgetSrc: LEGACY_WIDGET_PATH }));
+    const scripts = doc.head.querySelectorAll("script[data-project-id]");
+    expect(scripts).toHaveLength(1);
+    expect(scripts[0]?.getAttribute("src")).toBe(LEGACY_WIDGET_PATH);
+    expect(scripts[0]?.getAttribute("data-project-id")).toBe(PROJECT_ID);
+  });
+
+  it("ignores an invalid override and an override without configuration", () => {
+    const doc = parse(injectWidget(INDEX_HTML, fullEnv, { widgetSrc: "//evil.example/x.js" }));
+    expect(doc.querySelector("script[data-project-id]")?.getAttribute("src")).toBe(WIDGET_URL);
+
+    const missing = parse(injectWidget(INDEX_HTML, {}, { widgetSrc: LEGACY_WIDGET_PATH }));
+    expect(missing.querySelector("script[data-project-id]")).toBeNull();
+    expect(missing.getElementById(CONFIG_NOTICE_ID)).not.toBeNull();
   });
 
   it("throws when the page has no </head> or <body>", () => {

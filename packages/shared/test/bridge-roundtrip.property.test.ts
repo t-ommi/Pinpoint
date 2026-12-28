@@ -37,7 +37,7 @@ describe("Property 45: Bridge messages round trip", () => {
   /** **Validates: Requirements 26.1** */
   it("the type discriminator of every message schema is unique", () => {
     const types = BridgeMessageSchema.options.map((option) => option.shape.type.value);
-    expect(types).toHaveLength(14);
+    expect(types).toHaveLength(19);
     expect(new Set(types).size).toBe(types.length);
     expect([...BRIDGE_MESSAGE_TYPES].sort()).toEqual([...types].sort());
   });

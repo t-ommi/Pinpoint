@@ -29,6 +29,12 @@ body {
   color: #7a4100;
 }
 
+/* Sticky, so the Acceptance_Suite can test Markup on a sticky element (annotation-tools Req 18.9). */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
 .site-nav {
   display: flex;
   align-items: center;

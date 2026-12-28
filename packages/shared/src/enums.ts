@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 export const ROLES = ["Owner", "Member", "Reviewer"] as const;
 export const STATUSES = ["Open", "In progress", "Resolved"] as const;

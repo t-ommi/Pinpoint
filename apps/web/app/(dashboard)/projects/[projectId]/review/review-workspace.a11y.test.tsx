@@ -5,6 +5,7 @@
 // the iframe.
 import { STATUSES, createBridgeMessage, type FeedbackDTO } from "@pinpoint/shared";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveRegionProvider } from "@/components/ui-state";
 import { ReviewWorkspace } from "./review-workspace";
@@ -100,6 +101,18 @@ describe("ReviewWorkspace accessibility", () => {
     expect(screen.getAllByRole("button", { name: /\S/ })).toHaveLength(all.length);
     expect(screen.getByRole("button", { name: /^Pin 1\b.*Located one/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Pin 2\b.*Lost one/ })).toBeTruthy();
+  });
+
+  it("has no scrollable-region-focusable violation with the Feedback list region present", async () => {
+    await connectedWorkspace();
+    const region = screen.getByRole("region", { name: "Feedback list" });
+    expect(region.getAttribute("tabindex")).toBe("0");
+    // axe schedules work with timers, so switch to real ones for the scan.
+    vi.useRealTimers();
+    const results = await axe.run(region, {
+      runOnly: { type: "rule", values: ["scrollable-region-focusable"] },
+    });
+    expect(results.violations).toEqual([]);
   });
 
   it("returns focus to the Reattach button when reattach is cancelled", async () => {

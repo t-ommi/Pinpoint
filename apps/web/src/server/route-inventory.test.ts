@@ -11,7 +11,7 @@ import * as shared from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { pipelineRouteInfo } from "./http";
-import { CreateFeedbackBody } from "./services/feedback";
+import { CreateFeedbackBody, PatchFeedbackBody } from "./services/feedback";
 
 const apiDir = fileURLToPath(new URL("../../app/api", import.meta.url));
 const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]);
@@ -39,8 +39,10 @@ const sharedSchemas = new Set<unknown>(Object.values(shared));
 /**
  * Body schemas built in the server from a Shared_Package schema. `CreateFeedbackBody` is
  * `CreateFeedbackInput` with the Anchor left to the Anchor_Parser (design "Feedback create").
+ * `PatchFeedbackBody` is `PatchFeedbackInput` with `area` and `group` left to their parsers
+ * (annotation-tools design, "API errors added").
  */
-const derivedBodySchemas = new Set<unknown>([CreateFeedbackBody]);
+const derivedBodySchemas = new Set<unknown>([CreateFeedbackBody, PatchFeedbackBody]);
 
 const files = routeFiles(apiDir);
 

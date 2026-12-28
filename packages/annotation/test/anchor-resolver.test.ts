@@ -1,7 +1,12 @@
 import type { Anchor } from "@pinpoint/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { generateAnchor } from "../src/anchor-generator";
-import { isUnlocated, resolveAnchor, UNLOCATED } from "../src/anchor-resolver";
+import {
+  isUnlocated,
+  resolveAnchor,
+  resolveReferenceByContent,
+  UNLOCATED,
+} from "../src/anchor-resolver";
 import { createUiRoot, isInsideUiRoot, type UiRoot } from "../src/ui-root";
 
 let root: UiRoot | null = null;
@@ -192,5 +197,38 @@ describe("isUnlocated", () => {
   it("distinguishes elements, including ones with a type property, from UNLOCATED", () => {
     expect(isUnlocated(UNLOCATED)).toBe(true);
     expect(isUnlocated(document.createElement("input"))).toBe(false);
+  });
+});
+
+describe("resolveReferenceByContent (annotation-tools Req 19.4)", () => {
+  const main = (excerpt: string) =>
+    anchor({ tagName: "main", selector: "main", textExcerpt: excerpt });
+
+  it("returns the selector's single element when it contains every resolved Content_Anchor", () => {
+    html(`<main><section class="b">B</section><section class="a">A</section></main>`);
+    const stale = main("A B");
+    expect(isUnlocated(resolveAnchor(stale, document))).toBe(true);
+    expect(resolveReferenceByContent(stale, [q("section.a"), q("section.b")], document)).toBe(
+      q("main"),
+    );
+  });
+
+  it("refuses without contents, with a content outside it, a tag mismatch or several matches", () => {
+    html(`<main><section>A</section></main><aside>X</aside>`);
+    expect(isUnlocated(resolveReferenceByContent(main("A"), [], document))).toBe(true);
+    expect(isUnlocated(resolveReferenceByContent(main("A"), [q("aside")], document))).toBe(true);
+    expect(isUnlocated(resolveReferenceByContent(main("A"), [q("main")], document))).toBe(true);
+    const wrongTag = anchor({ tagName: "div", selector: "main" });
+    expect(isUnlocated(resolveReferenceByContent(wrongTag, [q("section")], document))).toBe(true);
+    html(`<main><section>A</section></main><main></main>`);
+    expect(isUnlocated(resolveReferenceByContent(main("A"), [q("section")], document))).toBe(true);
+  });
+
+  it("never returns an excluded element", () => {
+    html(`<main><section>A</section></main>`);
+    const excluded = (node: Node) => node === q("main");
+    expect(
+      isUnlocated(resolveReferenceByContent(main("A"), [q("section")], document, excluded)),
+    ).toBe(true);
   });
 });

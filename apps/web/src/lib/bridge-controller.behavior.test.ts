@@ -222,6 +222,61 @@ describe("workspace Bridge reset", () => {
   });
 });
 
+describe("workspace Bridge Markup messages (annotation-tools Req 9.3)", () => {
+  const connect = async (t: ReturnType<typeof setup>) => {
+    t.deliver(HANDSHAKE);
+    t.pending[0]!.resolve(TOKEN_1);
+    await t.flush();
+  };
+  const types = (t: ReturnType<typeof setup>) =>
+    t.frame.postMessage.mock.calls.map(([m]) => (m as { type: string }).type);
+
+  it("sends no Markup message to a Widget that never announced capabilities", async () => {
+    const t = setup();
+    await connect(t);
+    t.controller.startMarkupEdit(FEEDBACK_ID);
+    t.controller.startItemReattach(FEEDBACK_ID, 1);
+    expect(t.controller.markupSupported).toBe(false);
+    expect(types(t)).toEqual(["handshake.ack"]);
+  });
+
+  it("answers capabilities once, then sends and receives the Markup messages", async () => {
+    const onCapabilities = vi.fn();
+    const onMarkupState = vi.fn();
+    const onMarkupEdited = vi.fn();
+    const t = setup({ onCapabilities, onMarkupState, onMarkupEdited });
+    await connect(t);
+    t.deliver(createBridgeMessage("capabilities", { markup: 1 }));
+    t.deliver(createBridgeMessage("capabilities", { markup: 1 }));
+    expect(onCapabilities).toHaveBeenCalledOnce();
+    expect(t.controller.markupSupported).toBe(true);
+
+    const items = [{ id: FEEDBACK_ID, moved: true, groupItems: [{ located: false }] }];
+    t.deliver(createBridgeMessage("feedback.markupState", { items }));
+    t.deliver(createBridgeMessage("feedback.markupEdited", { feedbackId: FEEDBACK_ID }));
+    expect(onMarkupState).toHaveBeenCalledWith(items);
+    expect(onMarkupEdited).toHaveBeenCalledWith(FEEDBACK_ID);
+
+    t.controller.startMarkupEdit(FEEDBACK_ID);
+    t.controller.startItemReattach(FEEDBACK_ID, 0);
+    t.controller.startItemReattach(FEEDBACK_ID, 2);
+    expect(t.frame.postMessage.mock.calls.slice(1)).toEqual([
+      [createBridgeMessage("capabilities", { markup: 1 }), SITE],
+      [createBridgeMessage("markup.edit.start", { feedbackId: FEEDBACK_ID }), SITE],
+      [createBridgeMessage("reattach.item.start", { feedbackId: FEEDBACK_ID, itemIndex: 2 }), SITE],
+    ]);
+
+    // A new handshake forgets the Widget's capabilities.
+    t.deliver(HANDSHAKE);
+    t.pending[1]!.resolve(TOKEN_2);
+    await t.flush();
+    expect(t.controller.markupSupported).toBe(false);
+    t.controller.startMarkupEdit(FEEDBACK_ID);
+    expect(types(t).at(-1)).toBe("handshake.ack");
+    t.expectTargetsOnly(SITE);
+  });
+});
+
 describe("createReviewTokenFetcher", () => {
   it("POSTs to the Session-authenticated review-token route and validates the reply", async () => {
     const fetchImpl = vi.fn(

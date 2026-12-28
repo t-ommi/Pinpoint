@@ -89,7 +89,7 @@ describe("Property 36: PATCH minimum Role depends on the Status field", () => {
           );
           const feedback = await createFeedback(
             repo,
-            { userId, projectId },
+            { userId, projectId, role },
             {
               pageUrl: `${site}/pricing`,
               title: "Clipped",

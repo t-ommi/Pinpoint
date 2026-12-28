@@ -97,3 +97,27 @@ export function resolveAnchor(
 
   return UNLOCATED;
 }
+
+/**
+ * The Reference element fallback for an Area whose Reference_Anchor is unlocated but whose
+ * Content_Anchors resolve (annotation-tools Req 19.4). A Broad_Anchor such as `main` stores a
+ * text excerpt that changes whenever its content is reordered, so `resolveAnchor` misses it
+ * exactly when the Content_Anchors are needed. This returns the single non-excluded element
+ * that the stored selector matches when its tag name equals the stored one and it contains
+ * every element in `contents` (the resolved Content_Anchor elements, which are its descendants
+ * by construction). Otherwise `UNLOCATED`. Without `contents` nothing corroborates the match,
+ * so it returns `UNLOCATED`.
+ */
+export function resolveReferenceByContent(
+  anchor: Anchor,
+  contents: readonly Element[],
+  doc: Document,
+  isExcluded: IsExcluded = notExcluded,
+): ResolveResult {
+  if (contents.length === 0) return UNLOCATED;
+  const bySelector = candidates(doc, anchor.selector, isExcluded);
+  if (bySelector.length !== 1) return UNLOCATED;
+  const only = bySelector[0]!;
+  if (only.tagName.toLowerCase() !== anchor.tagName.toLowerCase()) return UNLOCATED;
+  return contents.every((c) => c !== only && only.contains(c)) ? only : UNLOCATED;
+}

@@ -1,2 +1,4 @@
 .vercel
 .env*
+# Previous Widget build for the compatibility test, copied in by CI.
+legacy/

@@ -65,6 +65,7 @@ describe("connectBridge", () => {
     panel.openThread(FEEDBACK_ID);
     panel.requestToken();
     expect(sent.slice(1)).toEqual([
+      { data: createBridgeMessage("capabilities", { markup: 1 }), target: APP },
       { data: createBridgeMessage("pin.activated", { feedbackId: FEEDBACK_ID }), target: APP },
       { data: createBridgeMessage("token.request", {}), target: APP },
     ]);
@@ -79,6 +80,96 @@ describe("connectBridge", () => {
     deliver({ ...createBridgeMessage("thread.select", { feedbackId: FEEDBACK_ID }), v: 2 });
     expect(tokens).toHaveBeenCalledExactlyOnceWith(TOKEN);
     expect(selected).toHaveBeenCalledExactlyOnceWith(FEEDBACK_ID);
+    panel.destroy();
+  });
+
+  it("sends Markup messages only after the workspace's capabilities", async () => {
+    const { widgetWin, sent, deliver } = framedWidget();
+    const pending = connectBridge({
+      window: widgetWin,
+      appOrigin: APP,
+      pageUrl: "https://s.test/",
+    });
+    deliver(createBridgeMessage("handshake.ack", TOKEN));
+    const panel = (await pending)!.panel;
+    const edits = vi.fn();
+    const items = vi.fn();
+    panel.onMarkupEditRequested(edits);
+    panel.onItemReattachRequested(items);
+
+    panel.notifyMarkupState([{ feedbackId: FEEDBACK_ID, moved: true, groupItemsLocated: [false] }]);
+    panel.notifyMarkupEdited(FEEDBACK_ID);
+    expect(sent.map((s) => s.data.type)).toEqual(["handshake.request", "capabilities"]);
+
+    const state = createBridgeMessage("feedback.markupState", {
+      items: [{ id: FEEDBACK_ID, moved: true, groupItems: [{ located: false }] }],
+    });
+    deliver(createBridgeMessage("capabilities", { markup: 1 }));
+    expect(sent.slice(2).map((s) => s.data)).toEqual([state]);
+    panel.notifyMarkupState([{ feedbackId: FEEDBACK_ID, moved: false }]);
+    panel.notifyMarkupEdited(FEEDBACK_ID);
+    expect(sent.slice(3).map((s) => s.data)).toEqual([
+      createBridgeMessage("feedback.markupState", { items: [{ id: FEEDBACK_ID, moved: false }] }),
+      createBridgeMessage("feedback.markupEdited", { feedbackId: FEEDBACK_ID }),
+    ]);
+
+    deliver(createBridgeMessage("markup.edit.start", { feedbackId: FEEDBACK_ID }));
+    deliver(createBridgeMessage("reattach.item.start", { feedbackId: FEEDBACK_ID, itemIndex: 2 }));
+    expect(edits).toHaveBeenCalledExactlyOnceWith(FEEDBACK_ID);
+    expect(items).toHaveBeenCalledExactlyOnceWith(FEEDBACK_ID, 2);
+    panel.destroy();
+  });
+
+  it("keeps working with an old workspace that never sends capabilities", async () => {
+    const { widgetWin, sent, deliver } = framedWidget();
+    const pending = connectBridge({
+      window: widgetWin,
+      appOrigin: APP,
+      pageUrl: "https://s.test/",
+    });
+    deliver(createBridgeMessage("handshake.ack", TOKEN));
+    const panel = (await pending)!.panel;
+    const selected = vi.fn();
+    const reattach = vi.fn();
+    const reviewMode = vi.fn();
+    const refresh = vi.fn();
+    panel.onThreadSelected(selected);
+    panel.onReattachRequested(reattach);
+    panel.onReviewModeRequested(reviewMode);
+    panel.onRefreshRequested(refresh);
+
+    // Markup sends are dropped silently; existing sends go out unchanged.
+    panel.showFeedbackList([
+      { feedback: { id: FEEDBACK_ID } as never, pinNumber: 1, located: true },
+    ] as never);
+    panel.notifyMarkupState([{ feedbackId: FEEDBACK_ID, moved: true }]);
+    panel.notifyMarkupEdited(FEEDBACK_ID);
+    panel.openThread(FEEDBACK_ID);
+    panel.notifyReviewMode(true);
+    panel.notifyFeedbackChanged({ kind: "created", feedbackId: FEEDBACK_ID } as never);
+    panel.notifyPageChanged("https://s.test/next");
+    expect(sent.map((s) => s.data)).toEqual([
+      createBridgeMessage("handshake.request", { pageUrl: "https://s.test/" }),
+      createBridgeMessage("capabilities", { markup: 1 }),
+      createBridgeMessage("feedback.state", {
+        items: [{ id: FEEDBACK_ID, pinNumber: 1, located: true }],
+      }),
+      createBridgeMessage("pin.activated", { feedbackId: FEEDBACK_ID }),
+      createBridgeMessage("reviewMode.changed", { on: true }),
+      createBridgeMessage("feedback.created", { feedbackId: FEEDBACK_ID }),
+      createBridgeMessage("page.changed", { canonicalUrl: "https://s.test/next" }),
+    ]);
+
+    // Existing workspace-to-Widget messages are still handled.
+    deliver(createBridgeMessage("thread.select", { feedbackId: FEEDBACK_ID }));
+    deliver(createBridgeMessage("reattach.start", { feedbackId: FEEDBACK_ID }));
+    deliver(createBridgeMessage("reviewMode.set", { on: false }));
+    deliver(createBridgeMessage("feedback.refresh", {}));
+    expect(selected).toHaveBeenCalledExactlyOnceWith(FEEDBACK_ID);
+    expect(reattach).toHaveBeenCalledExactlyOnceWith(FEEDBACK_ID);
+    expect(reviewMode).toHaveBeenCalledExactlyOnceWith(false);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(sent.filter((s) => s.data.type === "capabilities")).toHaveLength(1);
     panel.destroy();
   });
 

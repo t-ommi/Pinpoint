@@ -1,0 +1,428 @@
+{
+  "pbtResults": {
+    "1.2 Write property test for lasso classification": {
+      "status": "passed",
+      "lastRunTimestamp": 1798472462158
+    },
+    "1.5 Write property test for union of lassos": {
+      "status": "passed",
+      "lastRunTimestamp": 1798472508816
+    },
+    "1.4 Write property test for lasso fidelity": {
+      "status": "passed",
+      "lastRunTimestamp": 1798472981042
+    },
+    "1.7 Write property test for host translation invariance": {
+      "status": "passed",
+      "lastRunTimestamp": 1798472640787
+    },
+    "3.2 Write property test for undo": {
+      "status": "passed",
+      "lastRunTimestamp": 1798473149338
+    }
+  },
+  "executionHistory": {
+    "1.1 Create `paint/lasso.ts`": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472266778
+      },
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472274388
+      },
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472402799
+      }
+    ],
+    "1.2 Write property test for lasso classification": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472266894
+      },
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472413237
+      },
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472470506
+      }
+    ],
+    "1.3 Add polygon fill to `area/compute-area.ts`": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472267001
+      },
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472413395
+      },
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472470390
+      }
+    ],
+    "1.4 Write property test for lasso fidelity": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472267085
+      },
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472479015
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472999483
+      }
+    ],
+    "1.5 Write property test for union of lassos": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472267161
+      },
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472481045
+      },
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472654891
+      }
+    ],
+    "1.6 Write property test for valid Area output": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472267246
+      },
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472482475
+      },
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472655001
+      }
+    ],
+    "1.7 Write property test for host translation invariance": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472267346
+      },
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472484145
+      },
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472655099
+      }
+    ],
+    "2. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472267428
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473008503
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473030870
+      }
+    ],
+    "3.1 Update `paint/markup-draft.ts`": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472267519
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473034403
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473115896
+      }
+    ],
+    "3.2 Write property test for undo": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472267619
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473127785
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473201731
+      }
+    ],
+    "3.3 Update `area/area-builder.ts` to pass `shape` and handle `brush` 0": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472267712
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473129348
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473201944
+      }
+    ],
+    "3.4 Update `paint/paint-surface.ts`": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472267799
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473131151
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473202586
+      }
+    ],
+    "3.5 Update `paint/paint-layer.ts`": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472267877
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473133160
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473203294
+      }
+    ],
+    "3.6 Update `area/compute-area.ts` bounds and `markup-edit.ts` for `brush` 0 lassos": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472267960
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473134534
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473203888
+      }
+    ],
+    "4.1 Update `tools/tool-model.ts` and `tool-controller.ts`": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472268045
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473209255
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473291472
+      }
+    ],
+    "4.2 Update `tools/tool-switcher.ts`, `init.ts` and `styles.ts`": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472268128
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473296386
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473397795
+      }
+    ],
+    "4.3 Update existing tests that reference brush behavior": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472268238
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473404268
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473790622
+      }
+    ],
+    "5. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472268336
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473799649
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473823240
+      }
+    ],
+    "6.1 Write edge-case tests": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472268425
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473828093
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798474150188
+      }
+    ],
+    "6.2 Write smoke tests": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472268521
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473829118
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798474150307
+      }
+    ],
+    "6.3 Update demo acceptance scenarios to draw a lasso": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472268601
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473830637
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798474150421
+      }
+    ],
+    "7. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "121b0f44-4335-410e-a7e8-fceaaec93e2a",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472268693
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798474159189
+      },
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798474265074
+      }
+    ],
+    "1. Add the pure lasso logic and polygon fill": [
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798472999774
+      }
+    ],
+    "3. Switch the draft and paint surface to lassos": [
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473203983
+      }
+    ],
+    "4. Remove the brush from tools and UI": [
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798473790719
+      }
+    ],
+    "6. Add edge-case, smoke and integration coverage": [
+      {
+        "executionId": "2bea8987-2108-4b96-b448-297714326c45",
+        "chatSessionId": "sess_3a4fe072-bbd0-4987-9687-20479813e4de",
+        "timestamp": 1798474150539
+      }
+    ]
+  }
+}

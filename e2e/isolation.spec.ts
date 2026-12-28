@@ -53,9 +53,15 @@ const STYLE_PROPERTIES = [
   "cursor",
 ];
 
-/** Document-relative rectangle of every host page element, plus the document scroll size. */
+/**
+ * Document-relative rectangle of every host page element, plus the document scroll size.
+ * Measured at scroll 0 (then restored): the sticky Demo_Site header's document position follows
+ * the scroll, and hovering a target may scroll it into view.
+ */
 function hostLayout(page: Page) {
   return page.evaluate((widgetTags) => {
+    const { scrollX, scrollY } = window;
+    window.scrollTo({ left: 0, top: 0, behavior: "instant" });
     const rects = [...document.querySelectorAll("body *")]
       .filter((el) => !widgetTags.includes(el.tagName.toLowerCase()))
       .map((el) => {
@@ -71,7 +77,9 @@ function hostLayout(page: Page) {
         ];
       });
     const root = document.documentElement;
-    return { rects, scrollWidth: root.scrollWidth, scrollHeight: root.scrollHeight };
+    const layout = { rects, scrollWidth: root.scrollWidth, scrollHeight: root.scrollHeight };
+    window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
+    return layout;
   }, WIDGET_TAGS);
 }
 

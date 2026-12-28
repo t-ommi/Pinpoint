@@ -70,13 +70,14 @@ test("closed shadow root: elementFromPoint through the root reference returns in
   expect(await page.evaluate(() => globalThis.ppCheck.hostAt(600, 30))).toBe("header");
 });
 
-test("a mouse drag paints a Stroke and host page listeners see none of its events", async ({
+test("a mouse drag draws a Lasso and host page listeners see none of its events", async ({
   page,
 }) => {
   await page.mouse.move(500, 300);
   await page.mouse.down();
-  await page.mouse.move(560, 340, { steps: 5 });
+  await page.mouse.move(620, 300, { steps: 5 });
   await page.mouse.move(620, 380, { steps: 5 });
+  await page.mouse.move(500, 380, { steps: 5 });
   await page.mouse.up();
   const s = await state(page);
   expect(s.strokes).toHaveLength(1);
@@ -90,6 +91,7 @@ test("a Stroke from the fixed header into the page flow records both layers", as
   await page.mouse.move(500, 30);
   await page.mouse.down();
   await page.mouse.move(500, 300, { steps: 20 });
+  await page.mouse.move(620, 300, { steps: 5 });
   await page.mouse.up();
   const s = await state(page);
   expect(s.strokes[0]!.host).toBe("header");
@@ -175,6 +177,7 @@ test("edge auto-scroll scrolls the root and adds points while the pointer is sti
   await expect.poll(() => scrollY(page)).toBeGreaterThan(50);
   expect((await state(page)).activePoints).toBeGreaterThan(before + 5);
   await page.mouse.move(600, 400);
+  await page.mouse.move(720, 400, { steps: 3 });
   await page.mouse.up();
   const stopped = await scrollY(page);
   await page.waitForTimeout(200);

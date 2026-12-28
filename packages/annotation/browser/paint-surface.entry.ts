@@ -12,7 +12,7 @@ const HOST_EVENTS = ["pointerdown", "pointermove", "pointerup", "mousedown", "mo
 
 const ui = createUiRoot(document);
 const draft = createMarkupDraft((node) => node.getBoundingClientRect());
-const surface = createPaintSurface({ ui, draft, brush: () => 24 });
+const surface = createPaintSurface({ ui, draft });
 const selected: string[] = [];
 const interceptor = createClickInterceptor({
   ui,

@@ -288,7 +288,7 @@ describe("ReviewWorkspace selection and states (preserved)", () => {
     expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
   });
 
-  it("opens an Unlocated item without a Widget scroll or Pin activation", async () => {
+  it("opens an Unlocated item without a Pin activation or extra Widget message", async () => {
     const w = await connectWithTwoItems(false);
     const before = w.current.spy.mock.calls.length;
     fireEvent.click(screen.getByRole("button", { name: /^Pin 2/ }));
@@ -299,8 +299,11 @@ describe("ReviewWorkspace selection and states (preserved)", () => {
     // Only the existing thread.select goes to the Widget: no extra message after it.
     const sent = w.current.spy.mock.calls.slice(before).map(([m]) => (m as BridgeMessage).type);
     expect(sent).toEqual(["thread.select"]);
-    // The workspace asks the browser to scroll the sidebar entry only, not the iframe element.
-    expect(scrolledTargets()).not.toContain(w.current.frame);
+    // The workspace may scroll the iframe element itself into view (the reveal applies to
+    // Unlocated items too), but nothing is sent to the Widget beyond thread.select.
+    for (const target of scrolledTargets()) {
+      expect([w.current.frame, entry]).toContain(target);
+    }
     w.expectTargetsOnly(SITE);
   });
 

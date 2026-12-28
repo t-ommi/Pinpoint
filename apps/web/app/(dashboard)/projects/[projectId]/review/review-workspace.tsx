@@ -258,6 +258,7 @@ export function ReviewWorkspace({
   useEffect(() => {
     if (selectedId === null) return;
     entryRefs.current.get(selectedId)?.scrollIntoView?.({ block: "nearest" });
+    frameRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [selectedId]);
 
   useEffect(() => {

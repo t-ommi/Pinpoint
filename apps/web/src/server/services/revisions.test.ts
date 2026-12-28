@@ -1,4 +1,5 @@
 // Unit tests for the Revision_History service (Req 12.3, 12.4, 12.12).
+import { CATEGORIES } from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
 import {
   listFeedbackRevisions,
@@ -54,7 +55,7 @@ describe("toRevisionDTO", () => {
       version: 2,
       title: "Title v2",
       body: "Body v2",
-      category: "Accessibility",
+      category: CATEGORIES[3],
       editorName: "Ada",
       savedAt: "2026-01-02T00:00:00.000Z",
     });

@@ -1,6 +1,7 @@
 // Unit tests for the Dashboard reads (Req 8.1, 8.3, 8.6, 13.7). The repository is an in-memory
 // stand-in that returns what the database query would; the filtering and ordering under test
 // are the real `selectUrgent`, `loadUrgent` and `loadStatusCounts`.
+import { STATUSES } from "@pinpoint/shared";
 import type { Status } from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
 import { URGENT_LIMIT, loadStatusCounts, loadUrgent, selectUrgent } from "./dashboard";
@@ -34,7 +35,7 @@ function repoWith(candidates: UrgentCandidate[], statuses: Status[] = []): Dashb
 
 describe("selectUrgent", () => {
   it("keeps only non-deleted Urgent Feedback that is Open or In progress", () => {
-    const keep = [candidate(1), candidate(2, { status: "In progress" })];
+    const keep = [candidate(1), candidate(2, { status: STATUSES[1] })];
     const drop = [
       candidate(3, { status: "Resolved" }),
       candidate(5, { priority: "High" }),

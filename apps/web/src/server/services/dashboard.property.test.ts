@@ -48,10 +48,7 @@ describe("Property 14: Urgent selection", () => {
     fc.assert(
       fc.property(candidatesArb, (candidates) => {
         const matching = candidates.filter(
-          (c) =>
-            c.deletedAt === null &&
-            c.priority === "Urgent" &&
-            (c.status === "Open" || c.status === "In progress"),
+          (c) => c.deletedAt === null && c.priority === "Urgent" && c.status !== "Resolved",
         );
         const result = selectUrgent(candidates, 10);
 

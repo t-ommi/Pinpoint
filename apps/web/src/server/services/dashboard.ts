@@ -7,6 +7,7 @@
 // `loadUrgent` has already checked the User's Membership of the Project.
 //
 // Deleted_Items (deletedAt not null) are left out of every count and list here (Req 13.7).
+import { STATUSES } from "@pinpoint/shared";
 import type { Category, Priority, Status } from "@pinpoint/shared";
 import { countByStatus } from "@/lib/feedback-counts";
 import type { StatusCounts } from "@/lib/feedback-counts";
@@ -28,8 +29,8 @@ import {
 } from "../enum-map";
 import type { ProjectRow } from "./projects";
 
-/** The Statuses listed in the Urgent_Section (Req 8.1). */
-export const URGENT_STATUSES: readonly Status[] = ["Open", "In progress"];
+/** The Statuses listed in the Urgent_Section: Open and In progress (Req 8.1). */
+export const URGENT_STATUSES: readonly Status[] = STATUSES.filter((s) => s !== "Resolved");
 
 /** The default number of items in the Urgent_Section (Req 8.1, assumed 10). */
 export const URGENT_LIMIT = 10;

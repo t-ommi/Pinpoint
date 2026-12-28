@@ -1,4 +1,4 @@
-// ToolController: the active Selection_Tool, the Group toggle and the Brush_Size while
+// ToolController: the active Selection_Tool, and the Group toggle while
 // Review_Mode is on (annotation-tools Req 1, 2.4, 2.10, 13.3, 15.5, 15.10, 16.1).
 //
 // The controller adds no listener to `document` or `window`. Keys arrive through the
@@ -14,7 +14,7 @@
 // - `edit` and `conflict`: the MarkupEditFlow and ConflictDialog (tasks 9.3, 9.4);
 // - `onDone`: the AreaBuilder and Group Done flow (tasks 6.9, 9.1);
 // - `isKeyboardSelectionActive`: keyboard Markup (task 5.8), which owns Enter while active.
-import type { MarkupDraft } from "../paint/markup-draft";
+import { MAX_LASSOS, type LassoResult, type MarkupDraft } from "../paint/markup-draft";
 import type { ReviewModeState } from "../review-mode";
 import { COMPOSER_CLASS } from "../styles";
 import type { UiRoot } from "../ui-root";
@@ -26,9 +26,7 @@ import {
   isPaintingTool,
   offeredTools,
   shortcutAction,
-  stepBrush,
   TOOL_LABELS,
-  type BrushSize,
   type EscapeSnapshot,
   type EscapeStep,
   type PaintingTool,
@@ -44,8 +42,10 @@ export * from "./tool-model";
 export interface SurfacePort {
   /** Mounts the surface for `tool`, or switches the mounted surface to `tool`. */
   mount(tool: PaintingTool): void;
-  /** Removes the surface, its brush preview and its listeners. No-op while unmounted. */
+  /** Removes the surface and its listeners. No-op while unmounted. */
   unmount(): void;
+  /** Drops the Lasso or Arrow in progress without adding it. */
+  cancelGesture?(): void;
   destroy?(): void;
 }
 
@@ -103,7 +103,9 @@ export interface ToolControllerOptions {
   /** Runs on Done. A returned string is announced as the Done result (Req 13.3). */
   onDone?: (ctx: DoneContext) => string | void;
   isKeyboardSelectionActive?: () => boolean;
-  /** Called after each change of tool, Group toggle or Brush_Size. */
+  /** Shows a message inside the Pinpoint_UI_Root (Req 2.3, 2.4). */
+  notify?: (text: string, tone: "info" | "error") => void;
+  /** Called after each change of tool or Group toggle. */
   onChange?: (state: ToolState) => void;
 }
 
@@ -122,7 +124,6 @@ export interface ToolController {
   /** Activates an offered tool, keeping the draft and any open Composer (Req 1.3, 1.4, 1.8). */
   setTool(tool: SelectionTool): boolean;
   setGroup(on: boolean): boolean;
-  setBrush(brush: BrushSize): boolean;
   undo(): boolean;
   clear(): boolean;
   deleteArrow(index: number): boolean;
@@ -133,6 +134,8 @@ export interface ToolController {
   announce(text: string): void;
   /** Re-renders and announces the counts after the PaintSurface or keyboard Markup changed the draft. */
   markupChanged(): void;
+  /** Reports a Lasso result from the PaintSurface: notices for degenerate Lassos and the limit, and the Lasso count announcement. */
+  lassoEnded(result: LassoResult): void;
   /** Re-renders after a port's state changed (for example the GroupDraft). */
   refresh(): void;
 
@@ -200,7 +203,6 @@ export function createToolController(options: ToolControllerOptions): ToolContro
   const switcher = createToolSwitcher(ui, {
     setTool: (tool) => void controller.setTool(tool),
     toggleGroup: () => void controller.setGroup(!state.group),
-    setBrush: (brush) => void controller.setBrush(brush),
     undo: () => void controller.undo(),
     clear: () => void controller.clear(),
     done: () => void controller.done(),
@@ -228,8 +230,6 @@ export function createToolController(options: ToolControllerOptions): ToolContro
       tool: state.tool,
       groupOffered: on && groupOffered(mode),
       group: state.group,
-      brushOffered: state.tool === "area",
-      brush: state.brush,
       markupOffered: painting,
       canUndo: draft.canUndo(),
       canClear: !draft.isEmpty(),
@@ -295,10 +295,6 @@ export function createToolController(options: ToolControllerOptions): ToolContro
         return offered().includes(action.tool) && controller.setTool(action.tool);
       case "group":
         return controller.setGroup(!state.group);
-      case "brush":
-        return (
-          state.tool === "area" && controller.setBrush(stepBrush(state.brush, action.direction))
-        );
       case "undo":
         return controller.undo();
       case "clear":
@@ -330,6 +326,13 @@ export function createToolController(options: ToolControllerOptions): ToolContro
         layer?.redraw();
         render();
         switcher.announce("Arrow cancelled.");
+        return;
+      case "cancelLasso":
+        surface?.cancelGesture?.();
+        draft.cancelStroke();
+        layer?.redraw();
+        render();
+        switcher.announce(`Lasso cancelled. ${countsText(draft.strokes().length, draft.arrows().length)}`);
         return;
       case "discardMarkup":
         discardDraft();
@@ -416,16 +419,6 @@ export function createToolController(options: ToolControllerOptions): ToolContro
       return true;
     },
 
-    setBrush(brush) {
-      if (!isOn()) return false;
-      if (state.brush !== brush) {
-        setState({ ...state, brush });
-        render();
-      }
-      switcher.announce(`Brush size ${brush} pixels.`);
-      return true;
-    },
-
     undo() {
       if (!isOn() || !draft.undo()) return false;
       draftChanged("Undone.");
@@ -487,6 +480,25 @@ export function createToolController(options: ToolControllerOptions): ToolContro
       draftChanged("");
     },
 
+    lassoEnded(result) {
+      if (!isOn()) return;
+      switch (result.kind) {
+        case "accepted": {
+          const n = draft.strokes().length;
+          switcher.announce(`Lasso added. ${n} ${n === 1 ? "lasso" : "lassos"}.`);
+          return;
+        }
+        case "degenerate":
+          options.notify?.("Draw a closed loop around the area.", "error");
+          return;
+        case "limit_reached":
+          options.notify?.(`Limit of ${MAX_LASSOS} lassos reached. Undo a lasso to add more.`, "error");
+          return;
+        default:
+          return;
+      }
+    },
+
     refresh() {
       render();
     },
@@ -516,7 +528,7 @@ export function createToolController(options: ToolControllerOptions): ToolContro
     escapeSnapshot() {
       return {
         arrowInProgress: draft.activeArrow() !== null,
-        strokeInProgress: draft.activeStroke() !== null,
+        lassoInProgress: draft.activeStroke() !== null,
         hasMarkup: !draft.isEmpty(),
         groupSize: groupSize(),
         groupDiscardAsked: groupAsked,

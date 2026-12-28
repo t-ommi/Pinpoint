@@ -1,4 +1,4 @@
-// Pure parts of the ToolController: tool and Brush_Size values, the tools offered per
+// Pure parts of the ToolController: tool values, the tools offered per
 // Review_Mode state, the keyboard shortcut table and the Escape order. No DOM access, so model
 // tests can drive them directly (annotation-tools Properties 13 and 14).
 import type { ReviewModeState } from "../review-mode";
@@ -8,27 +8,20 @@ export type SelectionTool = (typeof SELECTION_TOOLS)[number];
 /** The Selection_Tools that mount the PaintSurface. */
 export type PaintingTool = Exclude<SelectionTool, "element">;
 
-/** Brush_Size presets in CSS px (Req 2.4, assumed). */
-export const BRUSH_SIZES = [8, 24, 48] as const;
-export type BrushSize = (typeof BRUSH_SIZES)[number];
-export const DEFAULT_BRUSH: BrushSize = 24;
-
 export type ToolState = {
   readonly tool: SelectionTool;
   readonly group: boolean;
-  readonly brush: BrushSize;
 };
 
 /** The state on every Review_Mode enable (Req 1.2, 2.4, 16.1). */
 export const INITIAL_TOOL_STATE: ToolState = {
   tool: "element",
   group: false,
-  brush: DEFAULT_BRUSH,
 };
 
 export const TOOL_LABELS: Readonly<Record<SelectionTool, string>> = {
   element: "Select element",
-  area: "Paint area",
+  area: "Lasso",
   arrow: "Draw arrow",
 };
 
@@ -41,13 +34,6 @@ export const TOOL_SHORTCUTS: Readonly<Record<SelectionTool, string>> = {
 
 export function isPaintingTool(tool: SelectionTool): tool is PaintingTool {
   return tool !== "element";
-}
-
-/** The next smaller (`-1`) or larger (`1`) preset, clamped at the ends. */
-export function stepBrush(brush: BrushSize, direction: -1 | 1): BrushSize {
-  const i = BRUSH_SIZES.indexOf(brush);
-  const next = Math.min(Math.max(i + direction, 0), BRUSH_SIZES.length - 1);
-  return BRUSH_SIZES[next]!;
 }
 
 /**
@@ -77,7 +63,6 @@ export function groupOffered(mode: ReviewModeState): boolean {
 export type ShortcutAction =
   | { readonly kind: "tool"; readonly tool: SelectionTool }
   | { readonly kind: "group" }
-  | { readonly kind: "brush"; readonly direction: -1 | 1 }
   | { readonly kind: "done" }
   | { readonly kind: "undo" }
   | { readonly kind: "deleteArrow" }
@@ -89,7 +74,7 @@ export type KeyLike = Pick<
 >;
 
 /**
- * Maps a key to its shortcut (design, ToolController). Letters and brackets apply only without
+ * Maps a key to its shortcut (design, ToolController). Letters apply only without
  * Ctrl, Alt and Meta; undo is Ctrl+Z or Cmd+Z. Editable targets and the Composer are checked by
  * the controller, which knows the focused element.
  */
@@ -106,10 +91,6 @@ export function shortcutAction(event: KeyLike): ShortcutAction | null {
       return shiftKey ? { kind: "clear" } : { kind: "deleteArrow" };
     case "Enter":
       return shiftKey ? null : { kind: "done" };
-    case "[":
-      return { kind: "brush", direction: -1 };
-    case "]":
-      return { kind: "brush", direction: 1 };
   }
   switch (key.toLowerCase()) {
     case "v":
@@ -127,8 +108,9 @@ export function shortcutAction(event: KeyLike): ShortcutAction | null {
 /** What the controller sees when Escape is pressed. */
 export type EscapeSnapshot = {
   readonly arrowInProgress: boolean;
-  readonly strokeInProgress: boolean;
-  /** The draft has a Stroke, an Arrow or a base shape. */
+  /** A Lasso is being drawn. */
+  readonly lassoInProgress: boolean;
+  /** The draft has a Lasso, an Arrow or a base shape. */
   readonly hasMarkup: boolean;
   readonly groupSize: number;
   /** The "Discard N grouped items?" prompt is shown. */
@@ -141,6 +123,7 @@ export type EscapeSnapshot = {
 export type EscapeStep =
   | "focusConflict"
   | "cancelArrow"
+  | "cancelLasso"
   | "discardMarkup"
   | "askDiscardGroup"
   | "discardGroup"
@@ -151,20 +134,22 @@ export type EscapeStep =
  * behavior (close the Composer, then turn Review_Mode off). Req 2.10, 15.10, 17.7, gap 9.
  *
  * 1. An Arrow is being drawn: cancel that Arrow only.
- * 2. A Stroke is in progress or unsubmitted Markup exists, no Composer and no Markup_Edit is
- *    open: discard the Markup and stay in the tool. In a Markup_Edit, step 4 discards the
+ * 2. A Lasso is being drawn: cancel that Lasso only and keep earlier Lassos (Req 3.2).
+ * 3. Unsubmitted Markup exists, no Composer and no Markup_Edit is
+ *    open: discard the Markup and stay in the tool. In a Markup_Edit, step 5 discards the
  *    whole draft instead, so the stored Markup is never half-discarded.
- * 3. A draft Group exists and no Composer or Markup_Edit is open: ask to discard it. With the
+ * 4. A draft Group exists and no Composer or Markup_Edit is open: ask to discard it. With the
  *    question shown, Escape again discards it, so repeated Escapes reach Review_Mode off.
- * 4. A Markup_Edit is open: cancel it.
- * 5. A Markup_Conflict is shown: keep the dialog and move focus to it. The dialog is modal, so
+ * 5. A Markup_Edit is open: cancel it.
+ * 6. A Markup_Conflict is shown: keep the dialog and move focus to it. The dialog is modal, so
  *    this step is checked first: no other step may discard Markup behind it.
  */
 export function escapeStep(s: EscapeSnapshot): EscapeStep | null {
   if (s.conflictShown) return "focusConflict";
   if (s.arrowInProgress) return "cancelArrow";
+  if (s.lassoInProgress) return "cancelLasso";
   const free = !s.composerOpen && !s.editOpen;
-  if (free && (s.strokeInProgress || s.hasMarkup)) return "discardMarkup";
+  if (free && s.hasMarkup) return "discardMarkup";
   if (free && s.groupSize > 0) return s.groupDiscardAsked ? "discardGroup" : "askDiscardGroup";
   if (s.editOpen) return "cancelEdit";
   return null;
@@ -173,6 +158,6 @@ export function escapeStep(s: EscapeSnapshot): EscapeStep | null {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Live-region count text (Req 13.3). */
-export function countsText(strokes: number, arrows: number): string {
-  return `${plural(strokes, "stroke", "strokes")}, ${plural(arrows, "arrow", "arrows")}.`;
+export function countsText(lassos: number, arrows: number): string {
+  return `${plural(lassos, "lasso", "lassos")}, ${plural(arrows, "arrow", "arrows")}.`;
 }

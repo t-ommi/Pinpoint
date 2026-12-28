@@ -107,6 +107,41 @@ describe("ReviewWorkspace", () => {
     expect(frame.style.width).toBe("768px");
   });
 
+  // review-workspace-iframe-visibility, task 4.1 (Req 2.1, 2.2, 2.4).
+  it("keeps the iframe column sticky at the large breakpoint", async () => {
+    const { frame } = renderWorkspace();
+    await flush();
+    const wrapper = frame.parentElement as HTMLElement;
+    expect(wrapper.classList.contains("lg:sticky")).toBe(true);
+    expect(wrapper.classList.contains("lg:self-start")).toBe(true);
+  });
+
+  it("puts the Feedback list in a named, focusable, scrollable region", async () => {
+    renderWorkspace();
+    await flush();
+    const region = screen.getByRole("region", { name: "Feedback list" });
+    expect(region.getAttribute("tabindex")).toBe("0");
+    expect(region.classList.contains("overflow-y-auto")).toBe(true);
+  });
+
+  it("scrolls the iframe into view on selection, and not when the selection is cleared", async () => {
+    const { frame } = renderWorkspace();
+    const scroll = vi.fn();
+    frame.scrollIntoView = scroll;
+    await flush();
+    const button = screen.getByRole("button", { name: /^Pin 1/ });
+    fireEvent.click(button);
+    await flush();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+
+    scroll.mockClear();
+    fireEvent.click(button);
+    await flush();
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
   it("shows the embed fallback after 10 seconds and removes it on a late handshake", async () => {
     const { deliver, posted } = renderWorkspace();
     await flush();

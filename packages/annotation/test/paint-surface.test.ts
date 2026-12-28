@@ -45,7 +45,14 @@ let selected: Element[];
 function fire(
   target: EventTarget,
   type: string,
-  init: { x?: number; y?: number; button?: number; pointerType?: string; pointerId?: number } = {},
+  init: {
+    x?: number;
+    y?: number;
+    button?: number;
+    pointerType?: string;
+    pointerId?: number;
+    detail?: number;
+  } = {},
 ): MouseEvent {
   const event = new MouseEvent(type, {
     bubbles: true,
@@ -54,6 +61,8 @@ function fire(
     clientX: init.x ?? 100,
     clientY: init.y ?? 100,
     button: init.button ?? 0,
+    // A browser reports the click count of pointer clicks; keyboard activation sends 0.
+    detail: type === "click" ? (init.detail ?? 1) : 0,
   });
   if (type.includes("pointer")) {
     Object.defineProperties(event, {
@@ -302,6 +311,22 @@ describe("routing", () => {
     fire(toolbarButton, "pointerdown");
     fire(toolbarButton, "click");
     expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes a keyboard-activated click at 0, 0 to the focused control, also after a gesture", () => {
+    const clicked = vi.fn();
+    toolbarButton.addEventListener("click", clicked);
+    // Chrome sends Enter or Space activation as a click with detail 0 at 0, 0, which hit-tests
+    // to the surface.
+    fire(toolbarButton, "click", { x: 0, y: 0, detail: 0 });
+    expect(clicked).toHaveBeenCalledTimes(1);
+    drag([
+      [10, 10],
+      [60, 60],
+    ]);
+    fire(toolbarButton, "click", { x: 0, y: 0, detail: 0 });
+    expect(clicked).toHaveBeenCalledTimes(2);
+    expect(draft.strokes()).toHaveLength(1);
   });
 
   it("ignores a second pointer during a gesture", () => {

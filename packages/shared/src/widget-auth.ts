@@ -1,7 +1,7 @@
 // Review_Token issue and the Widget sign-in popup (Req 8.1, 8.8, 8.10). The popup at
 // `/widget-auth` posts a `pinpoint.token` message to its opener; the Widget validates it with
 // `parseWidgetTokenMessage` after checking `event.origin` and `event.source`.
-import { z } from "zod";
+import * as z from "zod";
 import type { Result } from "./result";
 
 /** Upper bound for a Review_Token string; the signed token is far shorter. */

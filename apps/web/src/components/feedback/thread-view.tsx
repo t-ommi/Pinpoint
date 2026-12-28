@@ -21,6 +21,7 @@ import {
   useAnnounce,
 } from "@/components/ui-state";
 import { formatTimestamp, reviewWorkspaceHref } from "@/lib/feedback-query";
+import { AnnotationBadges } from "./annotation-badges";
 import { useVisiblePolling } from "./use-visible-polling";
 
 export type ThreadViewProps = {
@@ -154,6 +155,7 @@ export function ThreadView({
         )}
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <CategoryBadge category={feedback.category} />
+          <AnnotationBadges feedback={feedback} />
           <Text value={feedback.authorName} />
           <time dateTime={feedback.createdAt}>{formatTimestamp(feedback.createdAt)}</time>
         </div>

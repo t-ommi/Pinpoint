@@ -29,6 +29,7 @@ import {
   type FeedbackFilters,
   type FilterKey,
 } from "@/lib/feedback-query";
+import { AnnotationBadges } from "./annotation-badges";
 
 export type FilterOption = { id: string; label: string };
 
@@ -173,6 +174,7 @@ export function FeedbackBrowser({
                   <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                     <CategoryBadge category={item.category} />
                     <StatusBadge status={item.status} />
+                    <AnnotationBadges feedback={item} />
                     <Text value={item.authorName} />
                     <time dateTime={item.createdAt}>{formatTimestamp(item.createdAt)}</time>
                   </div>

@@ -40,12 +40,21 @@ export function canonicalOrSelf(url: string): string {
 
 export type WidgetFeedbackState = BridgePayload<"feedback.state">["items"];
 
+export type WidgetMarkupState = BridgePayload<"feedback.markupState">["items"];
+
 export type SidebarEntry = {
   feedback: FeedbackDTO;
   /** From the Widget when it reported one; otherwise by creation order (Req 18.2). */
   pinNumber: number;
   /** `false` when the Widget reported the Anchor as unlocated; `null` before any report. */
   located: boolean | null;
+  /** The Widget reported the Markup as possibly moved (annotation-tools Req 19.5, 19.7). */
+  moved: boolean;
+  /**
+   * Item indexes (1 or higher, the Primary_Item is 0) of Group_Items the Widget could not
+   * resolve, while the Feedback itself is located (annotation-tools Req 16.10).
+   */
+  unlocatedItems: number[];
 };
 
 const compareCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -58,8 +67,10 @@ const compareCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ?
 export function buildSidebarEntries(
   items: readonly FeedbackDTO[],
   widgetState: WidgetFeedbackState | null,
+  markupState: WidgetMarkupState | null = null,
 ): SidebarEntry[] {
   const reported = new Map((widgetState ?? []).map((item) => [item.id, item]));
+  const markup = new Map((markupState ?? []).map((item) => [item.id, item]));
   const ordered = [...items].sort((a, b) => {
     const byTime = Date.parse(a.createdAt) - Date.parse(b.createdAt);
     return byTime !== 0 ? byTime : compareCodeUnits(a.id, b.id);
@@ -67,10 +78,19 @@ export function buildSidebarEntries(
   return ordered
     .map((feedback, index) => {
       const state = reported.get(feedback.id);
+      const located = state === undefined ? null : state.located;
+      const marked = markup.get(feedback.id);
+      // Unlocated_Feedback uses the whole-Feedback reattach flow, not per-item (Req 16.11).
+      const unlocatedItems =
+        located === false
+          ? []
+          : (marked?.groupItems ?? []).flatMap((item, i) => (item.located ? [] : [i + 1]));
       return {
         feedback,
         pinNumber: state?.pinNumber ?? index + 1,
-        located: state === undefined ? null : state.located,
+        located,
+        moved: marked?.moved ?? false,
+        unlocatedItems,
       };
     })
     .sort((a, b) => a.pinNumber - b.pinNumber);

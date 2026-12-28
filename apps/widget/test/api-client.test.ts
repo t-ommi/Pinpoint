@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { createApiClient, NOT_SIGNED_IN_MESSAGE } from "../src/api-client";
+import { describe, expect, it, vi } from "vitest";
+import { createApiClient, NOT_SIGNED_IN_MESSAGE, TIMEOUTS } from "../src/api-client";
 
 type Call = { url: string; init: RequestInit };
 
@@ -97,6 +97,97 @@ describe("widget ApiClient", () => {
     expect(await network.api.getMyRole()).toMatchObject({ ok: false, kind: "network" });
     const timeout = setup(() => Promise.reject(new DOMException("Timed out", "TimeoutError")));
     expect(await timeout.api.getMyRole()).toMatchObject({ ok: false, kind: "timeout" });
+  });
+
+  it("sends patchMarkup as a PATCH with the MarkupPatch body", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { api, calls } = setup(() => json(feedback));
+    const patch = {
+      anchor: { selector: "#a" },
+      area: null,
+      expectedMarkupVersion: 3,
+    } as unknown as Parameters<NonNullable<typeof api.patchMarkup>>[1];
+    expect(await api.patchMarkup?.("f/1", patch)).toEqual({ ok: true, data: feedback });
+    expect(calls[0]?.url).toBe("https://app.example.test/api/projects/p1/feedback/f%2F1");
+    expect(calls[0]?.init.method).toBe("PATCH");
+    expect(JSON.parse(calls[0]?.init.body as string)).toEqual(patch);
+    expect(calls[0]?.init.signal).toBeInstanceOf(AbortSignal);
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000);
+    timeout.mockRestore();
+  });
+
+  it("maps markup_conflict to conflict with the current Feedback", async () => {
+    const current = { id: "f1", title: "Newer" };
+    const { api } = setup(() =>
+      json({ error: { code: "markup_conflict", message: "x", current } }, 409),
+    );
+    const patch = { anchor: {}, area: null, expectedMarkupVersion: 1 } as unknown as Parameters<
+      NonNullable<typeof api.patchMarkup>
+    >[1];
+    expect(await api.patchMarkup?.("f1", patch)).toEqual({
+      ok: false,
+      kind: "conflict",
+      message: "Someone else changed this markup.",
+      current,
+    });
+  });
+
+  it("omits current when the markup_conflict body has no valid Feedback", async () => {
+    const patch = { anchor: {}, area: null, expectedMarkupVersion: 1 } as unknown as Parameters<
+      NonNullable<ReturnType<typeof createApiClient>["patchMarkup"]>
+    >[1];
+    for (const current of [undefined, { id: 5, title: "Bad" }, "f1"]) {
+      const { api } = setup(() => json({ error: { code: "markup_conflict", current } }, 409));
+      expect(await api.patchMarkup?.("f1", patch)).toEqual({
+        ok: false,
+        kind: "conflict",
+        message: "Someone else changed this markup.",
+      });
+    }
+  });
+
+  it("times patchMarkup out after 10 seconds", async () => {
+    expect(TIMEOUTS.patchMarkup).toBe(10_000);
+    // Exercise the setTimeout fallback so fake timers control the abort.
+    const original = AbortSignal.timeout;
+    Object.defineProperty(AbortSignal, "timeout", { value: undefined, configurable: true });
+    vi.useFakeTimers();
+    try {
+      const hang = (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) =>
+          init.signal?.addEventListener("abort", () => reject(init.signal?.reason)),
+        );
+      const client = createApiClient({
+        apiOrigin: "https://app.example.test",
+        projectId: "p1",
+        fetch: hang as unknown as typeof fetch,
+        getToken: () => "tok",
+        onUnauthorized: () => {},
+      });
+      let settled: unknown = "pending";
+      const patch = { anchor: {}, area: null, expectedMarkupVersion: 1 } as unknown as Parameters<
+        NonNullable<typeof client.patchMarkup>
+      >[1];
+      void client.patchMarkup?.("f1", patch).then((r) => (settled = r));
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(settled).toBe("pending");
+      await vi.advanceTimersByTimeAsync(1);
+      expect(settled).toMatchObject({ ok: false, kind: "timeout" });
+    } finally {
+      vi.useRealTimers();
+      Object.defineProperty(AbortSignal, "timeout", { value: original, configurable: true });
+    }
+  });
+
+  it("keeps the project_archived message", async () => {
+    const { api } = setup(() =>
+      json({ error: { code: "project_archived", message: "This project is archived." } }, 409),
+    );
+    expect(await api.setStatus("f1", "Resolved")).toEqual({
+      ok: false,
+      kind: "conflict",
+      message: "This project is archived.",
+    });
   });
 
   it("parses the Role from /me", async () => {

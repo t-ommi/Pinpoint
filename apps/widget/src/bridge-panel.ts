@@ -11,12 +11,15 @@
 // Anything else is dropped before a handler runs.
 import type {
   FeedbackChangeEvent,
+  MarkupStateItem,
   PanelFeedbackItem,
   PanelHost,
   Unsubscribe,
 } from "@pinpoint/annotation";
 import {
   createBridgeMessage,
+  createCapabilityGate,
+  MARKUP_CAPABILITY_VERSION,
   MAX_PAGE_URL_LENGTH,
   normalizePageUrl,
   receiveBridgeMessage,
@@ -40,6 +43,12 @@ export interface BridgePanelHost extends PanelHost {
   onTokenUpdate(cb: (token: BridgeToken) => void): Unsubscribe;
   /** `feedback.refresh` from the workspace (after a Status change or Reply). */
   onRefreshRequested(cb: () => void): Unsubscribe;
+  // Markup members (annotation-tools Req 9.2, 16.16, 19.7). Sends wait for the workspace's
+  // `capabilities`; the latest Markup state is resent when it arrives.
+  notifyMarkupState(items: MarkupStateItem[]): void;
+  notifyMarkupEdited(feedbackId: string): void;
+  onMarkupEditRequested(cb: (feedbackId: string) => void): Unsubscribe;
+  onItemReattachRequested(cb: (feedbackId: string, itemIndex: number) => void): Unsubscribe;
   /** Removes the message listener. Later sends are no-ops. Idempotent. */
   destroy(): void;
 }
@@ -110,15 +119,34 @@ function listenerSet<A extends unknown[]>() {
 function createBridgePanel(options: ConnectBridgeOptions): BridgePanelHost {
   const { window: win, appOrigin, warn } = options;
   let open = true;
-  const send = createSender(win, appOrigin, () => open);
+  // New message types go out only after the workspace's `capabilities` (annotation-tools Req 9.3).
+  const gate = createCapabilityGate();
+  const post = createSender(win, appOrigin, () => open);
+  const send: Sender = (type, payload) => {
+    if (gate.canSend(type)) post(type, payload);
+  };
+  // The latest Markup state, resent once the workspace announces support.
+  let markupState: BridgePayload<"feedback.markupState"> | null = null;
   const threadSelected = listenerSet<[string]>();
   const reattach = listenerSet<[string]>();
   const reviewMode = listenerSet<[boolean]>();
   const tokens = listenerSet<[BridgeToken]>();
   const refresh = listenerSet<[]>();
+  const markupEdit = listenerSet<[string]>();
+  const itemReattach = listenerSet<[string, number]>();
 
   const dispatch = (message: BridgeMessage) => {
     switch (message.type) {
+      case "capabilities":
+        gate.receive(message);
+        if (markupState) send("feedback.markupState", markupState);
+        break;
+      case "markup.edit.start":
+        markupEdit.emit(message.payload.feedbackId);
+        break;
+      case "reattach.item.start":
+        itemReattach.emit(message.payload.feedbackId, message.payload.itemIndex);
+        break;
       case "thread.select":
         threadSelected.emit(message.payload.feedbackId);
         break;
@@ -150,6 +178,7 @@ function createBridgePanel(options: ConnectBridgeOptions): BridgePanelHost {
     if (received.ok) dispatch(received.value);
   };
   win.addEventListener("message", onMessage);
+  send("capabilities", { markup: MARKUP_CAPABILITY_VERSION });
 
   return {
     kind: "bridge",
@@ -179,6 +208,23 @@ function createBridgePanel(options: ConnectBridgeOptions): BridgePanelHost {
       if (ev.kind === "created") send("feedback.created", { feedbackId: ev.feedbackId });
       else if (ev.kind === "reattached") send("feedback.reattached", { feedbackId: ev.feedbackId });
     },
+    notifyMarkupState(items) {
+      markupState = {
+        items: items.map((i) => ({
+          id: i.feedbackId,
+          moved: i.moved,
+          ...(i.groupItemsLocated && {
+            groupItems: i.groupItemsLocated.map((located) => ({ located })),
+          }),
+        })),
+      };
+      send("feedback.markupState", markupState);
+    },
+    notifyMarkupEdited(feedbackId) {
+      send("feedback.markupEdited", { feedbackId });
+    },
+    onMarkupEditRequested: markupEdit.add,
+    onItemReattachRequested: itemReattach.add,
     notifyPageChanged(canonicalUrl) {
       send("page.changed", { canonicalUrl });
     },
@@ -191,7 +237,16 @@ function createBridgePanel(options: ConnectBridgeOptions): BridgePanelHost {
       if (!open) return;
       open = false;
       win.removeEventListener("message", onMessage);
-      for (const set of [threadSelected, reattach, reviewMode, tokens, refresh]) set.clear();
+      for (const set of [
+        threadSelected,
+        reattach,
+        reviewMode,
+        tokens,
+        refresh,
+        markupEdit,
+        itemReattach,
+      ])
+        set.clear();
     },
   };
 }

@@ -1,5 +1,6 @@
-// Demo_Site page behavior: hero CTA click log, form confirmation and the remove-CTA test switch
-// (Req 33.3, 33.4, 33.7, 33.8, 34.10). Functions take their DOM and storage dependencies as
+// Demo_Site page behavior: hero CTA click log, form confirmation, the remove-CTA test switch
+// (Req 33.3, 33.4, 33.7, 33.8, 34.10) and the `?order=reversed` section swap (annotation-tools
+// Req 19.11). Functions take their DOM and storage dependencies as
 // arguments so they can be unit-tested in jsdom.
 
 export const CTA_SELECTOR = 'a[data-review-id="hero-cta"]';
@@ -46,6 +47,31 @@ export function removeCtaEarlyScript(): string {
 /** Replaces the placeholder in `html` with the early removal script. */
 export function injectRemoveCtaScript(html: string): string {
   return html.split(REMOVE_CTA_PLACEHOLDER).join(removeCtaEarlyScript());
+}
+
+/** Query parameter and value that swap the `features` and `contact` sections (Req 19.11). */
+export const ORDER_PARAM = "order";
+export const REVERSED_ORDER_VALUE = "reversed";
+
+/** True when `search` (a `location.search` string) asks for the reversed section order. */
+export function isReversedOrder(search: string): boolean {
+  return new URLSearchParams(search).getAll(ORDER_PARAM).includes(REVERSED_ORDER_VALUE);
+}
+
+/**
+ * Moves `main > section.contact` before `main > section.features`. Returns true when the
+ * sections were swapped; pages without both sections, or with contact already first, are left
+ * unchanged.
+ */
+export function reverseSections(doc: Document): boolean {
+  const features = doc.querySelector("main > section.features");
+  const contact = doc.querySelector("main > section.contact");
+  if (!features || !contact || features.parentElement !== contact.parentElement) return false;
+  if (!(features.compareDocumentPosition(contact) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+    return false;
+  }
+  features.before(contact);
+  return true;
 }
 
 function showClick(doc: Document, text: string): void {
@@ -103,6 +129,8 @@ export interface DemoPageEnv {
 /** Wires the page handlers and returns the test hooks exposed as `window.__demo`. */
 export function initDemoPage({ document: doc, location, sessionStorage }: DemoPageEnv): DemoHooks {
   if (isRemoveCtaEnabled(location.search)) removeCta(doc);
+  // Runs before the deferred Widget script, which comes later in the document.
+  if (isReversedOrder(location.search)) reverseSections(doc);
 
   showStoredCtaClick(doc, sessionStorage);
 

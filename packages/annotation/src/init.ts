@@ -8,7 +8,7 @@
 // (`api.patchMarkup` and the PanelHost Markup members) are used only when present (Req 11.2).
 import type { Anchor, FeedbackDTO } from "@pinpoint/shared";
 import { generateAnchor } from "./anchor-generator";
-import { isUnlocated, resolveAnchor } from "./anchor-resolver";
+import { isUnlocated, resolveAnchor, resolveReferenceByContent } from "./anchor-resolver";
 import type { AreaBuilderEnv } from "./area/area-builder";
 import { windowScheduler } from "./area/compute-area";
 import { createClickInterceptor, type SelectHandler } from "./click-interceptor";
@@ -226,7 +226,18 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     const found = resolveAnchor(anchor, doc, isExcluded);
     return isUnlocated(found) ? null : found;
   };
-  const store: FeedbackStore<Element> = createFeedbackStore({ api, resolve, markup: true });
+  // A broad Reference element whose content was reordered is found through its Content_Anchors
+  // (annotation-tools Req 19.4).
+  const resolveReference = (anchor: Anchor, contents: readonly Element[]): Element | null => {
+    const found = resolveReferenceByContent(anchor, contents, doc, isExcluded);
+    return isUnlocated(found) ? null : found;
+  };
+  const store: FeedbackStore<Element> = createFeedbackStore({
+    api,
+    resolve,
+    resolveReference,
+    markup: true,
+  });
 
   // --- Stored Markup: Area_Highlights and Pins (annotation-tools Req 7, 16.8, 19.5) -----------
   const areas = createAreaHighlightRenderer({ ui, storage });

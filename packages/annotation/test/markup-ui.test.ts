@@ -58,6 +58,8 @@ function fire(
     clientX: init.x ?? 100,
     clientY: init.y ?? 100,
     button: init.button ?? 0,
+    // A browser reports the click count of pointer clicks; keyboard activation sends 0.
+    detail: type === "click" ? 1 : 0,
   });
   if (type.includes("pointer")) {
     Object.defineProperties(event, {

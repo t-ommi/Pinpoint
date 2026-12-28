@@ -101,6 +101,13 @@ export interface FeedbackStoreOptions<T> {
    * the mvp behavior: one item per Feedback at its `anchor`, with no Area.
    */
   markup?: boolean;
+  /**
+   * The Reference element fallback (annotation-tools Req 19.4): called for an Area item whose
+   * Reference_Anchor does not resolve while some of its Content_Anchors do, with those resolved
+   * targets. Returns the Reference element they corroborate, or null. Without it, such an item
+   * stays unlocated. Used only with `markup`.
+   */
+  resolveReference?: (anchor: Anchor, contents: readonly T[]) => T | null;
 }
 
 export interface FeedbackStore<T> {
@@ -248,12 +255,39 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
     for (const cb of [...listeners]) cb();
   };
 
-  /** Content_Anchors resolve only while their item's Reference element does (Req 19.4, 19.5). */
+  /**
+   * Content_Anchors resolve only while their item's Reference element does (Req 19.4, 19.5);
+   * `fallbackItem` is the one way an unresolved Reference element is found through them.
+   */
   const resolveContent = (area: AreaV1 | null, target: T | null): (T | null)[] =>
     (area?.contentAnchors ?? []).map((c) => (target === null ? null : resolve(c.anchor)));
 
+  /**
+   * For an item whose Reference_Anchor did not resolve: resolves its Content_Anchors and asks
+   * `resolveReference` for the Reference element they corroborate (Req 19.4). Null when the
+   * option is absent, the item has no Content_Anchors, none resolves or the fallback refuses.
+   */
+  const fallbackItem = (
+    anchor: Anchor | null,
+    area: AreaV1 | null,
+  ): { target: T; contentTargets: (T | null)[] } | null => {
+    const contents = area?.contentAnchors ?? [];
+    if (options.resolveReference === undefined || anchor === null || contents.length === 0) {
+      return null;
+    }
+    const contentTargets = contents.map((c) => resolve(c.anchor));
+    const found = contentTargets.filter((t): t is T => t !== null);
+    if (found.length === 0) return null;
+    const target = options.resolveReference(anchor, found);
+    return target === null ? null : { target, contentTargets };
+  };
+
   const resolveItem = ({ anchor, area }: ParsedItem): ItemState<T> => {
     const target = anchor === null ? null : resolve(anchor);
+    if (target === null) {
+      const fallback = fallbackItem(anchor, area);
+      if (fallback !== null) return { anchor, area, ...fallback };
+    }
     return { anchor, area, target, contentTargets: resolveContent(area, target) };
   };
 
@@ -291,6 +325,10 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
     let target = item.target;
     if (target !== null && isDetached(target)) target = null;
     if (target === null && item.anchor !== null) target = resolve(item.anchor);
+    if (target === null) {
+      const fallback = fallbackItem(item.anchor, item.area);
+      if (fallback !== null) return { ...item, ...fallback };
+    }
     const contents = item.area?.contentAnchors ?? [];
     const contentTargets = contents.map((content, i) => {
       if (target === null) return null;

@@ -1,7 +1,7 @@
 // postMessage Bridge between the Review_Workspace and the Widget (Req 26). Every message is an
 // envelope `{ ns: "pinpoint", v, type, payload }`; envelopes and payloads are strict, so unknown
 // keys fail validation.
-import { z } from "zod";
+import * as z from "zod";
 import type { Result } from "./result";
 import { MAX_PAGE_URL_LENGTH } from "./url";
 import { MAX_REVIEW_TOKEN_LENGTH } from "./widget-auth";

@@ -111,12 +111,28 @@ jobs:
       VITE_PINPOINT_WIDGET_URL: http://localhost:3000/widget.js
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Full history, so the legacy Widget step can find the merge-base with main.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The previous Widget build for the compatibility scenario (annotation-tools Req 14.5).
+      # The Demo_Site dev server serves this file as /legacy/widget.js; pages load it with
+      # ?widgetSrc=/legacy/widget.js. On a push to main the merge-base is the pushed commit.
+      - name: Build the legacy Widget from the merge-base with main
+        run: |
+          base="$(git merge-base HEAD origin/main)"
+          echo "Legacy Widget from $base"
+          legacy="$RUNNER_TEMP/legacy-widget"
+          git worktree add --detach "$legacy" "$base"
+          (cd "$legacy" && pnpm install --frozen-lockfile && pnpm --filter @pinpoint/widget build)
+          mkdir -p apps/demo/legacy/dist
+          cp "$legacy/apps/widget/dist/widget.js" apps/demo/legacy/dist/widget.js
+          git worktree remove --force "$legacy"
       - run: pnpm run db:deploy
       - run: pnpm run db:seed
       - run: pnpm exec playwright install --with-deps chromium

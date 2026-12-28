@@ -434,6 +434,10 @@ export function createPaintSurface(options: PaintSurfaceOptions): PaintSurface {
       else if (type === "pointerup") finish(pointer.clientX, pointer.clientY);
       return true;
     }
+    // Enter or Space on a focused control, and script `click()` calls, fire a click with
+    // `detail` 0 and no pointer position (Chrome reports 0, 0). Such a click never belongs to a
+    // gesture or to the surface, so it reaches the toolbar, Pin or panel control (Req 1.5).
+    if (type === "click" && (event as MouseEvent).detail === 0) return false;
     if (type === "click" && swallowClick) {
       swallowClick = false;
       block(event);

@@ -285,58 +285,58 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Single-item Group sends no `group`; Page change confirmation; Repaint visibility; element reattach payload; per-item reattach payload; edit entry visibility; hidden stored highlight; Primary_Item promotion; cancel sends nothing; both conflict choices; second conflict; listener cleanup after Review_Mode off and destroy
     - _Requirements: 10.1, 10.3, 12.2, 14.2, 16.4, 16.6, 16.12, 17.1, 17.2, 17.5, 17.7, 20.10, 20.11, 20.13_
 
-- [-] 10. Checkpoint - Ensure all tests pass
+- [x] 10. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
   - Then commit every change made since the previous checkpoint, including tasks.md, in one commit whose message names this checkpoint and the section it closes (for example `feat(annotation-tools): checkpoint 4 - storage and API`). Do not push.
 
-- [ ] 11. Integrate with the Widget, Dashboard and Review_Workspace
-  - [~] 11.1 Extend the Widget ApiClient
+- [x] 11. Integrate with the Widget, Dashboard and Review_Workspace
+  - [x] 11.1 Extend the Widget ApiClient
     - `apps/widget/src/api-client.ts`: `patchMarkup` with the `MarkupPatch` body and a 10-second timeout; `markup_conflict` mapped to `kind: "conflict"` with its message and `current`; `project_archived` message unchanged
     - _Requirements: 10.2, 17.6, 20.9_
 
-  - [~] 11.2 Extend the Widget Bridge PanelHost
+  - [x] 11.2 Extend the Widget Bridge PanelHost
     - `apps/widget/src/bridge-panel.ts`: send `capabilities` after the handshake; implement `notifyMarkupState`, `notifyMarkupEdited`, `onMarkupEditRequested` and `onItemReattachRequested` through the capability gate
     - _Requirements: 9.2, 9.3, 16.16, 19.7_
 
-  - [~] 11.3 Write unit tests for the Widget changes
+  - [x] 11.3 Write unit tests for the Widget changes
     - `patchMarkup` body and timeout; conflict mapping with `current`; no new message type sent before the workspace's `capabilities`; old workspace keeps working
     - _Requirements: 9.3, 20.9_
 
-  - [~] 11.4 Add Dashboard indicators
+  - [x] 11.4 Add Dashboard indicators
     - `feedback-browser.tsx` and `thread-view.tsx`: "Area", "Group · N items" and "Markup edited" text badges with neutral badge tokens; filters unchanged
     - _Requirements: 9.1, 9.4, 16.16, 17.11_
 
-  - [~] 11.5 Extend the Review_Workspace
+  - [x] 11.5 Extend the Review_Workspace
     - `bridge-controller.ts` and `review-workspace.tsx`: send `capabilities`; store `feedback.markupState`; show "May have moved" and per-item "Unlocated" with a Reattach button sending `reattach.item.start`; show "Edit markup" when the Widget announced support and the DTO allows it; refetch the thread on `feedback.markupEdited`
     - _Requirements: 9.2, 9.3, 16.10, 16.16, 17.1, 19.7_
 
-  - [~] 11.6 Write component tests for the Dashboard and Review_Workspace
+  - [x] 11.6 Write component tests for the Dashboard and Review_Workspace
     - Badges and text labels; filters unchanged for Area_Feedback; Moved and Unlocated item states; Edit and item Reattach messages; no new messages to a Widget without `capabilities`
     - _Requirements: 9.1, 9.3, 9.4, 16.16, 17.11, 19.7_
 
-- [ ] 12. Build the demo changes and the acceptance scenarios
-  - [~] 12.1 Prepare the Demo_Site and the legacy Widget build
+- [x] 12. Build the demo changes and the acceptance scenarios
+  - [x] 12.1 Prepare the Demo_Site and the legacy Widget build
     - `apps/demo`: sticky header with `data-review-id="site-header"`; `?order=reversed` swapping the `features` and `contact` sections; `widgetSrc` override outside production
     - CI step that builds the Widget from the merge-base with `main` and serves it as `/legacy/widget.js`
     - _Requirements: 14.5, 18.9, 19.11_
 
-  - [~] 12.2 Write acceptance tests for creating and editing Markup
+  - [x] 12.2 Write acceptance tests for creating and editing Markup
     - Paint an area and draw an Arrow, submit, reload, and see the highlight and Pin in place, also after scroll and resize; group three elements and see Pins 1.1 to 1.3 for one thread; edit Markup to add an Arrow and see "Markup edited" with the same thread
     - _Requirements: 7.1, 7.2, 7.3, 14.4, 16.17, 17.14_
 
-  - [~] 12.3 Write the compatibility acceptance test
+  - [x] 12.3 Write the compatibility acceptance test
     - Load Area and Group Feedback in the legacy Widget build and see one element Pin at the Primary_Item with other Feedback intact
     - _Requirements: 11.3, 14.5, 15.11, 16.15_
 
-  - [~] 12.4 Write acceptance tests for fixed elements and broad anchors
+  - [x] 12.4 Write acceptance tests for fixed elements and broad anchors
     - Paint over the sticky header, scroll, and see the highlight stay on it; Markup crossing header and content is refused; paint across two sections, reverse their order, reload, and see the highlight follow the content
     - _Requirements: 18.3, 18.9, 19.11_
 
-  - [~] 12.5 Write acceptance tests for conflicts, accessibility and cleanup
+  - [x] 12.5 Write acceptance tests for conflicts, accessibility and cleanup
     - Two browser contexts edit the same Area_Feedback and the second resolves the conflict with "Keep mine"; keyboard-only area and Arrow creation with an axe scan of the toolbar and dialogs; Review_Mode off leaves links and handlers working with no surface left; 50 Strokes under 4x CPU throttling have no long task over 50 ms
     - _Requirements: 1.5, 1.7, 12.1, 12.2, 13.1, 13.2, 20.13_
 
-- [~] 13. Final checkpoint - Ensure all tests pass
+- [-] 13. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
   - Then commit every change made since the previous checkpoint, including tasks.md, in one commit whose message names this checkpoint and the section it closes (for example `feat(annotation-tools): checkpoint 4 - storage and API`). Do not push.
 

@@ -1,6 +1,6 @@
 // Zod schemas for API request bodies, path and query parameters, and the response DTO types
 // (Req 31.1). Every object schema is strict, so unknown keys fail validation (Req 31.2).
-import { z } from "zod";
+import * as z from "zod";
 import { type Anchor, parseAnchorValue } from "./anchor";
 import { AreaFieldSchema } from "./area";
 import { EmailSchema } from "./email";

@@ -11,9 +11,17 @@
 // Handshake: on a valid `handshake.request` the controller fetches a Review_Token through the
 // Session (`POST /api/projects/:pid/review-token`) and replies with `handshake.ack`. A
 // `token.request` is answered with `token.update` the same way.
+//
+// Markup messages (annotation-tools Req 9.3, 16.16, 19.7): the Widget announces `capabilities`
+// once it is connected. The controller answers the first one per handshake with its own
+// `capabilities` and sends `markup.edit.start` and `reattach.item.start` only after that. An mvp
+// Widget never announces, so it never receives a message type it does not know, and the mvp
+// message sequence is unchanged.
 import {
   createBridgeMessage,
+  createCapabilityGate,
   isOriginAllowed,
+  MARKUP_CAPABILITY_VERSION,
   receiveBridgeMessage,
   ReviewTokenResponseSchema,
   type BridgeMessage,
@@ -37,6 +45,10 @@ export interface BridgeControllerHandlers {
   onReviewModeChanged?(payload: BridgePayload<"reviewMode.changed">): void;
   onFeedbackCreated?(feedbackId: string): void;
   onFeedbackReattached?(feedbackId: string): void;
+  /** The Widget announced Markup support with `capabilities` (once per handshake). */
+  onCapabilities?(payload: BridgePayload<"capabilities">): void;
+  onMarkupState?(items: BridgePayload<"feedback.markupState">["items"]): void;
+  onMarkupEdited?(feedbackId: string): void;
 }
 
 export interface BridgeControllerOptions extends BridgeControllerHandlers {
@@ -61,6 +73,12 @@ export interface BridgeController {
   selectThread(feedbackId: string): void;
   startReattach(feedbackId: string): void;
   refreshFeedback(): void;
+  /** True once the Widget of the current handshake announced `capabilities`. */
+  readonly markupSupported: boolean;
+  /** `markup.edit.start`; dropped unless `markupSupported`. */
+  startMarkupEdit(feedbackId: string): void;
+  /** `reattach.item.start` for Group_Item `itemIndex` (1 or higher); dropped unless `markupSupported`. */
+  startItemReattach(feedbackId: string, itemIndex: number): void;
   /** Forgets the handshake, e.g. when the page assigns a new iframe `src`. */
   reset(): void;
   /** Removes the listener. Later calls are no-ops. Idempotent. */
@@ -94,6 +112,8 @@ export function createBridgeController(options: BridgeControllerOptions): Bridge
   let destroyed = false;
   // Bumped by reset(), destroy() and every new handshake so stale token replies are dropped.
   let generation = 0;
+  // Per handshake: the Widget's `capabilities` opens the new message types (Req 9.3).
+  const gate = createCapabilityGate();
 
   const allowed = (candidate: string) => isOriginAllowed(candidate, baseUrl, allowedOrigins);
 
@@ -125,6 +145,7 @@ export function createBridgeController(options: BridgeControllerOptions): Bridge
     generation++;
     origin = from;
     connected = false;
+    gate.reset();
     options.onHandshakeRequest?.({ origin: from, pageUrl });
     withToken((token) => {
       if (post("handshake.ack", token)) {
@@ -163,6 +184,21 @@ export function createBridgeController(options: BridgeControllerOptions): Bridge
       case "feedback.reattached":
         options.onFeedbackReattached?.(message.payload.feedbackId);
         break;
+      case "capabilities": {
+        const first = !gate.hasPeerCapabilities();
+        gate.receive(message);
+        if (first) {
+          post("capabilities", { markup: MARKUP_CAPABILITY_VERSION });
+          options.onCapabilities?.(message.payload);
+        }
+        break;
+      }
+      case "feedback.markupState":
+        options.onMarkupState?.(message.payload.items);
+        break;
+      case "feedback.markupEdited":
+        options.onMarkupEdited?.(message.payload.feedbackId);
+        break;
       default:
         // Workspace-to-widget types are not meant for the workspace.
         break;
@@ -191,10 +227,23 @@ export function createBridgeController(options: BridgeControllerOptions): Bridge
     selectThread: (feedbackId) => void (connected && post("thread.select", { feedbackId })),
     startReattach: (feedbackId) => void (connected && post("reattach.start", { feedbackId })),
     refreshFeedback: () => void (connected && post("feedback.refresh", {})),
+    get markupSupported() {
+      return connected && gate.hasPeerCapabilities();
+    },
+    startMarkupEdit(feedbackId) {
+      if (connected && gate.canSend("markup.edit.start")) post("markup.edit.start", { feedbackId });
+    },
+    startItemReattach(feedbackId, itemIndex) {
+      if (!connected || !gate.canSend("reattach.item.start")) return;
+      // Index 0 is the Primary_Item, which uses `reattach.start` (design "Bridge additions").
+      if (!Number.isInteger(itemIndex) || itemIndex < 1) return;
+      post("reattach.item.start", { feedbackId, itemIndex });
+    },
     reset() {
       generation++;
       origin = null;
       connected = false;
+      gate.reset();
     },
     destroy() {
       if (destroyed) return;
@@ -202,6 +251,7 @@ export function createBridgeController(options: BridgeControllerOptions): Bridge
       generation++;
       origin = null;
       connected = false;
+      gate.reset();
       win.removeEventListener("message", onMessage);
     },
   };

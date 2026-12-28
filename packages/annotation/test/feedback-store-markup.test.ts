@@ -286,3 +286,58 @@ describe("FeedbackStore with the markup option", () => {
     expect(store.markupFor("f")?.area).toEqual(area());
   });
 });
+
+describe("FeedbackStore Reference fallback through Content_Anchors (Req 19.4)", () => {
+  function storeWith(list: FeedbackDTO[], present: Set<string>) {
+    const calls: { reference: string; contents: string[] }[] = [];
+    const store = createFeedbackStore<Target>({
+      api: { listPageFeedback: () => Promise.resolve({ ok: true, data: list }) },
+      resolve: (a) => {
+        const id = a.stableAttributes.id ?? "";
+        return present.has(id) ? { id } : null;
+      },
+      resolveReference: (a, contents) => {
+        const reference = a.stableAttributes.id ?? "";
+        calls.push({ reference, contents: contents.map((c) => c.id) });
+        return present.has(`${reference}:moved`) ? { id: `${reference}:moved` } : null;
+      },
+      markup: true,
+    });
+    store.setPageUrl(URL);
+    return { store, calls };
+  }
+
+  it("locates an unresolved Reference through its resolved Content_Anchors", async () => {
+    const f = dto("f", { area: area("c1", "c2") });
+    const { store, calls } = storeWith([f], new Set(["c2", "f-primary:moved"]));
+    await flush();
+    expect(calls).toEqual([{ reference: "f-primary", contents: ["c2"] }]);
+    expect(store.located.get("f")).toEqual({ id: "f-primary:moved" });
+    expect(store.itemsFor("f")?.[0]?.contentTargets).toEqual([null, { id: "c2" }]);
+  });
+
+  it("is not asked when the Reference resolves or no Content_Anchor does", async () => {
+    const resolved = dto("a", { area: area("c1") });
+    const noContent = dto("b", { area: area("c9"), createdAt: "2026-01-02T00:00:00.000Z" });
+    const plain = dto("c", { area: area(), createdAt: "2026-01-03T00:00:00.000Z" });
+    const { store, calls } = storeWith([resolved, noContent, plain], new Set(["a-primary", "c1"]));
+    await flush();
+    expect(calls).toEqual([]);
+    expect(store.located.get("a")).toEqual({ id: "a-primary" });
+    expect(store.located.has("b")).toBe(false);
+    expect(store.located.has("c")).toBe(false);
+  });
+
+  it("stays unlocated when the fallback refuses, and reresolve retries it", async () => {
+    const f = dto("f", { area: area("c1") });
+    const present = new Set(["c1"]);
+    const { store } = storeWith([f], present);
+    await flush();
+    expect(store.located.has("f")).toBe(false);
+    expect(targetIds(store, "f")).toEqual([null]);
+    present.add("f-primary:moved");
+    expect(store.reresolve(() => false)).toBe(true);
+    expect(store.located.get("f")).toEqual({ id: "f-primary:moved" });
+    expect(store.reresolve(() => false)).toBe(false);
+  });
+});

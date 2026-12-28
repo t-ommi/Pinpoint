@@ -1192,6 +1192,11 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798424865876
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798425085160
       }
     ],
     "11.1 Extend the Widget ApiClient": [
@@ -1204,6 +1209,16 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798423727097
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798425095089
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798425540313
       }
     ],
     "11.2 Extend the Widget Bridge PanelHost": [
@@ -1216,6 +1231,16 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798423727193
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798425552088
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798429413350
       }
     ],
     "11.3 Write unit tests for the Widget changes": [
@@ -1228,6 +1253,16 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798423727287
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798429425762
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798429543353
       }
     ],
     "11.4 Add Dashboard indicators": [
@@ -1240,6 +1275,16 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798423727385
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798425098978
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798425540455
       }
     ],
     "11.5 Extend the Review_Workspace": [
@@ -1252,6 +1297,16 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798423727492
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798425555931
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798425887914
       }
     ],
     "11.6 Write component tests for the Dashboard and Review_Workspace": [
@@ -1264,6 +1319,16 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798423727582
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798429553480
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798430497496
       }
     ],
     "12.1 Prepare the Demo_Site and the legacy Widget build": [
@@ -1276,6 +1341,16 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798423727665
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798425103028
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798425540802
       }
     ],
     "12.2 Write acceptance tests for creating and editing Markup": [
@@ -1288,6 +1363,16 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798423727749
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798429561141
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798430498459
       }
     ],
     "12.3 Write the compatibility acceptance test": [
@@ -1300,6 +1385,16 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798423727850
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798429565437
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798430499408
       }
     ],
     "12.4 Write acceptance tests for fixed elements and broad anchors": [
@@ -1312,6 +1407,16 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798423727938
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798429570188
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798430500198
       }
     ],
     "12.5 Write acceptance tests for conflicts, accessibility and cleanup": [
@@ -1324,6 +1429,16 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798423728073
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798430509876
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798431675255
       }
     ],
     "13. Final checkpoint - Ensure all tests pass": [
@@ -1336,6 +1451,11 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798423728175
+      },
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798431685944
       }
     ],
     "1. Build the shared contracts": [
@@ -1378,6 +1498,20 @@
         "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
         "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
         "timestamp": 1798424858352
+      }
+    ],
+    "11. Integrate with the Widget, Dashboard and Review_Workspace": [
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798430497619
+      }
+    ],
+    "12. Build the demo changes and the acceptance scenarios": [
+      {
+        "executionId": "505ef03b-e78a-44a9-9f19-d54b1163ca1e",
+        "chatSessionId": "sess_63044721-1b7c-4e02-ab27-73262b4604aa",
+        "timestamp": 1798431675368
       }
     ]
   }

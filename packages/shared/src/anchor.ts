@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { Result } from "./result";
 
 /** Maximum size of Anchor JSON text accepted by `parseAnchor`, in UTF-8 bytes (Req 14.3, assumed). */

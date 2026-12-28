@@ -25,7 +25,7 @@ import { isPaintingTool } from "./tool-model";
 
 /** Messages for each refusal, from the design's client error table. */
 export const DONE_MESSAGES: Readonly<Record<BuildFailureReason, string>> = {
-  empty: "Paint an area or draw an arrow first.",
+  empty: "Draw an area first.",
   mixed_layers:
     "This markup crosses fixed and scrolling content. Use the Group_Tool to mark them separately.",
   too_complex: "This area is too detailed. Undo some strokes or use the Group_Tool.",

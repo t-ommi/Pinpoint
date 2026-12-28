@@ -72,18 +72,16 @@ export const PANEL_PRIMARY_CLASS = "pp-panel-primary";
 export const TOOLBAR_CLASS = "pp-toolbar";
 export const TOOLBAR_ROW_CLASS = "pp-toolbar-row";
 export const TOOLBAR_PROMPT_CLASS = "pp-toolbar-prompt";
-export const BRUSH_GROUP_CLASS = "pp-brush-sizes";
 export const MARKUP_PANEL_CLASS = "pp-markup-panel";
 export const ARROW_LIST_CLASS = "pp-arrow-list";
 export const GROUP_SLOT_CLASS = "pp-group-slot";
 /** PaintSurface: the viewport hit target of the Area_Tool and Arrow_Tool (annotation-tools Req 2.1, 15.1). */
 export const PAINT_SURFACE_CLASS = "pp-paint-surface";
-/** PaintLayer: Stroke and Arrow canvases, Group_Item outlines and the brush preview (Req 2.2, 2.3, 15.6, 16.3). */
+/** PaintLayer: Stroke and Arrow canvases, Group_Item outlines (Req 2.2, 2.3, 15.6, 16.3). */
 export const PAINT_LAYER_CLASS = "pp-paint-layer";
 export const PAINT_CANVAS_CLASS = "pp-paint-canvas";
 export const STROKE_CANVAS_CLASS = "pp-stroke-canvas";
 export const ARROW_CANVAS_CLASS = "pp-arrow-canvas";
-export const BRUSH_PREVIEW_CLASS = "pp-brush-preview";
 export const GROUP_OUTLINE_CLASS = "pp-group-outline";
 export const GROUP_OUTLINE_BADGE_CLASS = "pp-group-outline-badge";
 /** Keyboard Markup: the focus target, the keyboard rectangle and the Arrow points (Req 13.1, 13.2). */
@@ -497,8 +495,6 @@ ${BADGE_RULES}
 }
 .${TOOLBAR_CLASS} button:disabled { opacity: 0.6; cursor: default; }
 .${TOOLBAR_CLASS} :focus-visible { outline: ${FOCUS_RING}; outline-offset: var(--pp-focus-ring-offset); }
-.${BRUSH_GROUP_CLASS} { display: inline-flex; align-items: center; gap: 8px; padding: 0 4px; }
-.${BRUSH_GROUP_CLASS} label { display: inline-flex; align-items: center; gap: 2px; cursor: pointer; }
 .${ARROW_LIST_CLASS} {
   margin: 0;
   padding: 0;
@@ -509,8 +505,8 @@ ${BADGE_RULES}
 }
 .${ARROW_LIST_CLASS} li { display: flex; align-items: center; gap: 4px; }
 .${TOOLBAR_PROMPT_CLASS} { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-/* touch-action: none keeps pen input from panning the page (Req 2.9). The Area_Tool cursor is
-   the brush preview of the PaintLayer. */
+/* touch-action: none keeps pen input from panning the page (Req 2.9). The Area_Tool (Lasso) uses the
+   crosshair cursor (lasso-area-tool Req 1.6). */
 .${PAINT_SURFACE_CLASS} {
   position: fixed;
   inset: 0;
@@ -520,28 +516,21 @@ ${BADGE_RULES}
   -webkit-user-select: none;
   cursor: crosshair;
 }
-.${PAINT_SURFACE_CLASS}[data-tool="area"] { cursor: none; }
 /* A Composer is open for the Markup: the region stays fixed until it is cancelled (Req 3.3). */
 .${PAINT_SURFACE_CLASS}[data-suspended] { pointer-events: none; }
-/* PaintLayer: canvases, Group_Item outlines and the brush preview, never a pointer target.
-   Strokes are drawn opaque on a 40% canvas, so overlaps do not darken (Req 2.3); the Arrow
+/* PaintLayer: canvases, Group_Item outlines, never a pointer target.
+   Lasso fills are drawn opaque on a 40% canvas, so overlaps do not darken (Req 2.3); the Arrow
    canvas stays opaque so Arrows stay legible (Req 15.6). */
 .${PAINT_LAYER_CLASS} { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 .${PAINT_CANVAS_CLASS} { position: fixed; top: 0; left: 0; pointer-events: none; }
 .${STROKE_CANVAS_CLASS} { opacity: 0.4; }
 .${ARROW_CANVAS_CLASS} { opacity: 1; }
-.${BRUSH_PREVIEW_CLASS}, .${GROUP_OUTLINE_CLASS} {
+.${GROUP_OUTLINE_CLASS} {
   position: absolute;
   top: 0;
   left: 0;
   pointer-events: none;
   will-change: transform;
-}
-/* A 1 px dark ring inside a 1 px light ring, visible on light and dark pages (Req 2.2). */
-.${BRUSH_PREVIEW_CLASS} {
-  border: ${BORDER} var(--pp-color-inverse);
-  border-radius: var(--pp-radius-full);
-  box-shadow: 0 0 0 1px var(--pp-color-surface);
 }
 .${GROUP_OUTLINE_CLASS} {
   outline: var(--pp-focus-ring-width) dashed var(--pp-color-accent);
@@ -566,7 +555,7 @@ ${BADGE_RULES}
   font-weight: 600;
   line-height: 1;
 }
-.${BRUSH_PREVIEW_CLASS}[hidden], .${GROUP_OUTLINE_CLASS}[hidden] { display: none; }
+.${GROUP_OUTLINE_CLASS}[hidden] { display: none; }
 /* Keyboard Markup: a focusable full-viewport target that never takes pointer input. The
    rectangle and points carry the focus ring, because they are what the keys move. */
 .${KEYBOARD_MARKUP_CLASS} { position: fixed; inset: 0; pointer-events: none; outline: none; }

@@ -5,14 +5,13 @@
 // decides what is offered and calls `render` after each change.
 //
 // Every control is a native element reachable with Tab and named by its text or a `<label>`.
-// Toggles expose their state with `aria-pressed`, Brush_Size is a native radio group, and the
-// design-token focus ring comes from the stylesheet. All listeners sit on shadow-internal
+// Toggles expose their state with `aria-pressed`, and the design-token focus ring comes from
+// the stylesheet. All listeners sit on shadow-internal
 // elements and share one AbortController, so `destroy` removes them in one call (Req 12.2).
 // Text reaches the DOM through `textContent` only.
 import { el } from "../dom";
 import {
   ARROW_LIST_CLASS,
-  BRUSH_GROUP_CLASS,
   GROUP_SLOT_CLASS,
   INTERACTIVE_CLASS,
   MARKUP_PANEL_CLASS,
@@ -22,14 +21,7 @@ import {
   VISUALLY_HIDDEN_CLASS,
 } from "../styles";
 import type { UiRoot } from "../ui-root";
-import {
-  BRUSH_SIZES,
-  SELECTION_TOOLS,
-  TOOL_LABELS,
-  TOOL_SHORTCUTS,
-  type BrushSize,
-  type SelectionTool,
-} from "./tool-model";
+import { SELECTION_TOOLS, TOOL_LABELS, TOOL_SHORTCUTS, type SelectionTool } from "./tool-model";
 
 /** Everything the switcher shows. Built by the ToolController. */
 export type SwitcherView = {
@@ -39,9 +31,6 @@ export type SwitcherView = {
   readonly tool: SelectionTool;
   readonly groupOffered: boolean;
   readonly group: boolean;
-  /** The Brush_Size radio group, shown for the Area_Tool. */
-  readonly brushOffered: boolean;
-  readonly brush: BrushSize;
   /** Undo, Clear and "Hide areas", shown for the Area_Tool and Arrow_Tool. */
   readonly markupOffered: boolean;
   readonly canUndo: boolean;
@@ -57,7 +46,6 @@ export type SwitcherView = {
 export interface ToolSwitcherActions {
   setTool(tool: SelectionTool): void;
   toggleGroup(): void;
-  setBrush(brush: BrushSize): void;
   undo(): void;
   clear(): void;
   done(): void;
@@ -111,21 +99,6 @@ export function createToolSwitcher(ui: UiRoot, actions: ToolSwitcherActions): To
     attrs: { ...BUTTON, "data-action": "group", "aria-pressed": "false", "aria-keyshortcuts": "G" },
   });
 
-  const radios = new Map<BrushSize, HTMLInputElement>();
-  const brushGroup = el(
-    doc,
-    "div",
-    { className: BRUSH_GROUP_CLASS, attrs: { role: "radiogroup", "aria-label": "Brush size" } },
-    BRUSH_SIZES.map((size) => {
-      const id = `pp-brush-${size}`;
-      const input = el(doc, "input", {
-        attrs: { type: "radio", id, name: "pp-brush", value: String(size) },
-      });
-      radios.set(size, input);
-      return el(doc, "label", { attrs: { for: id } }, [input, doc.createTextNode(`${size} px`)]);
-    }),
-  );
-
   const undoButton = el(doc, "button", {
     text: "Undo",
     attrs: { ...BUTTON, "data-action": "undo", "aria-keyshortcuts": "Control+Z Meta+Z" },
@@ -160,7 +133,6 @@ export function createToolSwitcher(ui: UiRoot, actions: ToolSwitcherActions): To
   const row = el(doc, "div", { className: TOOLBAR_ROW_CLASS }, [
     ...toolButtons.values(),
     groupButton,
-    brushGroup,
     undoButton,
     clearButton,
     areasButton,
@@ -215,17 +187,6 @@ export function createToolSwitcher(ui: UiRoot, actions: ToolSwitcherActions): To
           return actions.discardGroup();
         case "keep-group":
           return actions.keepGroup();
-      }
-    },
-    { signal },
-  );
-  brushGroup.addEventListener(
-    "change",
-    (event) => {
-      const input = event.target as HTMLInputElement;
-      const size = Number(input.value);
-      if (input.checked && (BRUSH_SIZES as readonly number[]).includes(size)) {
-        actions.setBrush(size as BrushSize);
       }
     },
     { signal },
@@ -294,8 +255,6 @@ export function createToolSwitcher(ui: UiRoot, actions: ToolSwitcherActions): To
       }
       groupButton.hidden = !view.groupOffered;
       groupButton.setAttribute("aria-pressed", String(view.group));
-      brushGroup.hidden = !view.brushOffered;
-      for (const [size, input] of radios) input.checked = size === view.brush;
       undoButton.hidden = !view.markupOffered;
       undoButton.disabled = !view.canUndo;
       clearButton.hidden = !view.markupOffered;

@@ -26,7 +26,7 @@ import { mountInPagePanel, type PanelMarkupState } from "./in-page-panel";
 import { createMarkupEditFlow, type MarkupEditFlow } from "./markup-edit";
 import { createNotice, SELECTION_ERROR_MESSAGE } from "./notice";
 import { createKeyboardMarkup } from "./paint/keyboard-markup";
-import { createMarkupDraft, MAX_ARROWS, MAX_STROKES } from "./paint/markup-draft";
+import { createMarkupDraft, MAX_ARROWS } from "./paint/markup-draft";
 import { createPaintLayer } from "./paint/paint-layer";
 import { createPaintSurface } from "./paint/paint-surface";
 import { createPinRenderer } from "./pin-renderer";
@@ -376,7 +376,6 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
   const layer = createPaintLayer({
     ui,
     draft,
-    previewBrush: () => (tools.active && tools.state.tool === "area" ? tools.state.brush : null),
     selectedArrow: () => tools.selectedArrow,
   });
   const announce = (text: string) => tools.announce(text);
@@ -385,15 +384,10 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
   const paintSurface = createPaintSurface({
     ui,
     draft,
-    brush: () => tools.state.brush,
     onMarkupChanged: () => tools.markupChanged(),
     onDraw: () => layer.draw(),
-    onPointerPosition: (x, y) => layer.pointerAt(x, y),
     onSelect,
-    onStrokeEnd: (result) => {
-      if (result.kind === "limit_reached")
-        notify(`Limit of ${MAX_STROKES} strokes reached. Undo a stroke to add more.`, "error");
-    },
+    onStrokeEnd: (result) => tools.lassoEnded(result),
     onArrowEnd: (result) => {
       if (result.kind === "limit_reached")
         notify(
@@ -415,12 +409,10 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     mount(tool) {
       paintSurface.mount(tool);
       keyboard.mount(tool);
-      layer.syncPreview();
     },
     unmount() {
       paintSurface.unmount();
       keyboard.unmount();
-      layer.hidePreview();
     },
     destroy() {
       paintSurface.destroy();
@@ -481,7 +473,7 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
       return groupDraft?.onDone(ctx);
     },
     isKeyboardSelectionActive: () => keyboard.active,
-    onChange: () => layer.syncPreview(),
+    notify,
   });
   groupDraft = createGroupDraft({
     slot: tools.switcher.groupSlot,
@@ -607,7 +599,7 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
       if (destroyed) return;
       composer.destroy();
       notice.destroy();
-      // Turning Review_Mode off removes the surface, layer, brush preview and the tool
+      // Turning Review_Mode off removes the surface, layer and the tool
       // listeners before anything else is torn down (annotation-tools Req 1.7, 12.2).
       reviewMode.destroy();
       watcher.destroy();

@@ -1,6 +1,6 @@
 // annotation-tools acceptance scenarios for creating and editing Markup on the Demo_Site:
 //
-// - Paint an area and draw an Arrow, submit, reload, and see the Area_Highlight and Pin in place,
+// - Draw a lasso area and draw an Arrow, submit, reload, and see the Area_Highlight and Pin in place,
 //   also after a scroll and a viewport resize (Req 7.1, 7.2, 7.3, 14.4).
 // - Group three elements, submit one Feedback item, reload, and see Pins 1.1 to 1.3 for one
 //   thread (Req 16.17).
@@ -24,14 +24,14 @@ import {
   launcherButton,
   mapPoint,
   measureMarkup,
-  paintStroke,
+  drawLasso,
   parseArea,
   parseGroup,
   pinFor,
   pointDistance,
   rect,
   remapBox,
-  strokeBox,
+  lassoBox,
   toolButton,
   type Box,
   type Point,
@@ -61,8 +61,8 @@ async function startReview(page: Page): Promise<void> {
   await expect(annotationTools(page)).toBeVisible();
 }
 
-/** A closed zig-zag over the left part of the hero heading, as viewport points. */
-async function headingStroke(page: Page): Promise<Point[]> {
+/** A closed rectangle over the left part of the hero heading, as viewport points. */
+async function headingLasso(page: Page): Promise<Point[]> {
   const h1 = await rect(page.locator(HERO_HEADING));
   const y = h1.y + h1.height / 2;
   const left = h1.x + 20;
@@ -135,7 +135,7 @@ async function expectedAreaPin(
   return { x: clamp(p.x, width), y: clamp(p.y, height) };
 }
 
-test("a painted area and an Arrow keep their Area_Highlight and Pin after reload, scroll and resize", async ({
+test("a lassoed area and an Arrow keep their Area_Highlight and Pin after reload, scroll and resize", async ({
   page,
   owner,
   createDemoProject,
@@ -147,11 +147,11 @@ test("a painted area and an Arrow keep their Area_Highlight and Pin after reload
   await page.goto(e2eUrls.demoUrl);
   await startReview(page);
 
-  // Paint over the heading, then draw an Arrow at the CTA: one Markup draft (Req 1.8).
-  await toolButton(page, "Paint area").click();
-  await expect(toolButton(page, "Paint area")).toHaveAttribute("aria-pressed", "true");
-  const stroke = await headingStroke(page);
-  await paintStroke(page, stroke);
+  // Lasso the heading, then draw an Arrow at the CTA: one Markup draft (Req 1.8).
+  await toolButton(page, "Lasso").click();
+  await expect(toolButton(page, "Lasso")).toHaveAttribute("aria-pressed", "true");
+  const lasso = await headingLasso(page);
+  await drawLasso(page, lasso);
   await toolButton(page, "Draw arrow").click();
   await expect(toolButton(page, "Draw arrow")).toHaveAttribute("aria-pressed", "true");
   const arrow = await arrowToCta(page);
@@ -162,7 +162,7 @@ test("a painted area and an Arrow keep their Area_Highlight and Pin after reload
 
   // The painted region and Arrow, relative to the hero at creation time.
   const heroAtCreation = await rect(page.locator(HERO));
-  const painted = strokeBox(stroke);
+  const painted = lassoBox(lasso);
 
   await toolButton(page, "Done").click();
   const title = `Area flow ${shortId()}`;
@@ -324,8 +324,8 @@ test("editing the Markup of Area_Feedback adds an Arrow and keeps the same threa
   await startReview(page);
 
   // Area_Feedback with a painted region and no Arrow.
-  await toolButton(page, "Paint area").click();
-  await paintStroke(page, await headingStroke(page));
+  await toolButton(page, "Lasso").click();
+  await drawLasso(page, await headingLasso(page));
   await toolButton(page, "Done").click();
   const title = `Edit flow ${shortId()}`;
   const created = await submitComposer(page, project.id, title);

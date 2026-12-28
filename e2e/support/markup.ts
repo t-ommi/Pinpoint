@@ -1,5 +1,5 @@
-// Helpers for the annotation-tools acceptance specs: the tool bar, pointer gestures for painting
-// and drawing Arrows, and in-page measurement of Area_Highlights and Pins.
+// Helpers for the annotation-tools acceptance specs: the tool bar, pointer gestures for drawing
+// Lassos and Arrows, and in-page measurement of Area_Highlights and Pins.
 //
 // The Widget renders into closed shadow roots; specs call `prepareDemo` (fixtures.ts), which
 // opens them in tests only, so the CSS locators and `shadowRoot` reads below can reach them.
@@ -12,9 +12,6 @@ const AREA_CLASS = "pp-area";
 const AREA_SHAPE_CLASS = "pp-area-shape";
 const AREA_ARROWS_CLASS = "pp-area-arrows";
 const PIN_CLASS = "pp-pin";
-
-/** The default Brush_Size in CSS px (`DEFAULT_BRUSH` in tools/tool-model.ts). */
-export const DEFAULT_BRUSH_PX = 24;
 
 export type Point = { x: number; y: number };
 export type Box = { x: number; y: number; width: number; height: number };
@@ -30,7 +27,7 @@ export const feedbackPanel = (page: Page) =>
 export const annotationTools = (page: Page) =>
   pinpointRoot(page).getByRole("group", { name: "Annotation tools" });
 
-/** A tool bar button by its visible text, such as "Paint area", "Group" or "Done". */
+/** A tool bar button by its visible text, such as "Lasso", "Group" or "Done". */
 export const toolButton = (page: Page, name: string) =>
   annotationTools(page).getByRole("button", { name, exact: true });
 
@@ -54,10 +51,14 @@ export const centerOf = (box: Box): Point => ({
 export const contains = (box: Box, p: Point) =>
   p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height;
 
-/** One Stroke with the primary button through `points`, in viewport CSS px. */
-export async function paintStroke(page: Page, points: readonly Point[]): Promise<void> {
+/**
+ * One Lasso with the primary button through `points`, in viewport CSS px. The Widget closes the
+ * path with a straight line to its first point, so `points` need not repeat it. The loop must
+ * span at least 8 by 8 px and enclose an area, or the Widget treats it as a click or discards it.
+ */
+export async function drawLasso(page: Page, points: readonly Point[]): Promise<void> {
   const [first, ...rest] = points;
-  if (first === undefined) throw new Error("A Stroke needs at least one point.");
+  if (first === undefined) throw new Error("A Lasso needs at least one point.");
   await page.mouse.move(first.x, first.y);
   await page.mouse.down();
   for (const p of rest) await page.mouse.move(p.x, p.y, { steps: 8 });
@@ -72,14 +73,13 @@ export async function drawArrow(page: Page, from: Point, to: Point): Promise<voi
   await page.mouse.up();
 }
 
-/** The bounding box of a painted polyline with the default brush. */
-export function strokeBox(points: readonly Point[], brush = DEFAULT_BRUSH_PX): Box {
+/** The bounding box of a Lasso path. The Lasso region has no brush margin. */
+export function lassoBox(points: readonly Point[]): Box {
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
-  const r = brush / 2;
-  const x = Math.min(...xs) - r;
-  const y = Math.min(...ys) - r;
-  return { x, y, width: Math.max(...xs) + r - x, height: Math.max(...ys) + r - y };
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
 export function parseArea(value: unknown): AreaV1 {

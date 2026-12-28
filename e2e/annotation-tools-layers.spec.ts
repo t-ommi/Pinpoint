@@ -1,9 +1,9 @@
-// Fixed elements and broad anchors (annotation-tools Req 18.3, 18.9, 19.11): Markup painted on the
+// Fixed elements and broad anchors (annotation-tools Req 18.3, 18.9, 19.11): Markup drawn on the
 // sticky Demo_Site header stays on the header when the page scrolls, Markup that crosses the
-// header and the page flow is refused, and Markup painted across the `features` and `contact`
+// header and the page flow is refused, and Markup drawn across the `features` and `contact`
 // sections follows its first Content_Anchor after the sections swap places and the page reloads.
 //
-// Strokes are real mouse gestures over the Widget's PaintSurface (Playwright mouse input produces
+// Lassos are real mouse gestures over the Widget's PaintSurface (Playwright mouse input produces
 // pointer events with `pointerType: "mouse"`). The Widget renders into closed shadow roots;
 // `prepareDemo` opens them for this test only.
 //
@@ -66,15 +66,15 @@ async function startReviewWithAreaTool(page: Page): Promise<void> {
   await expect(launcher).toHaveText("Start review");
   await launcher.click();
   await expect(launcher).toHaveText("Stop review");
-  const paint = toolbar(page).getByRole("button", { name: "Paint area", exact: true });
-  await paint.click();
-  await expect(paint).toHaveAttribute("aria-pressed", "true");
+  const lasso = toolbar(page).getByRole("button", { name: "Lasso", exact: true });
+  await lasso.click();
+  await expect(lasso).toHaveAttribute("aria-pressed", "true");
 }
 
-/** One Stroke through `points` with the primary mouse button, in small steps. */
-async function paintStroke(page: Page, points: readonly Point[]): Promise<void> {
+/** One Lasso through `points` with the primary mouse button, in small steps. The Widget closes the path. */
+async function drawLasso(page: Page, points: readonly Point[]): Promise<void> {
   const [first, ...rest] = points;
-  if (first === undefined) throw new Error("A Stroke needs at least one point.");
+  if (first === undefined) throw new Error("A Lasso needs at least one point.");
   await page.mouse.move(first[0], first[1]);
   await page.mouse.down();
   for (const [x, y] of rest) await page.mouse.move(x, y, { steps: 12 });
@@ -112,7 +112,7 @@ function anchorSelector(anchor: unknown): string {
   return selector;
 }
 
-test("an area painted on the sticky header stays on the header when the page scrolls", async ({
+test("an area drawn on the sticky header stays on the header when the page scrolls", async ({
   page,
   owner,
   createDemoProject,
@@ -125,13 +125,17 @@ test("an area painted on the sticky header stays on the header when the page scr
   await page.goto(e2eUrls.demoUrl);
   await startReviewWithAreaTool(page);
 
-  // A horizontal Stroke in the empty part of the nav bar, well inside the header.
+  // A rectangle in the empty part of the nav bar, well inside the header.
   const header = page.locator(HEADER);
   const h = await boxOf(header);
   const y = h.y + h.height / 2;
-  await paintStroke(page, [
-    [h.x + h.width * 0.3, y],
-    [h.x + h.width * 0.55, y],
+  const left = h.x + h.width * 0.3;
+  const right = h.x + h.width * 0.55;
+  await drawLasso(page, [
+    [left, y - 10],
+    [right, y - 10],
+    [right, y + 10],
+    [left, y + 10],
   ]);
   await toolbar(page).getByRole("button", { name: "Done", exact: true }).click();
 
@@ -190,19 +194,23 @@ test("Markup that crosses the sticky header and the page flow is refused", async
     }
   });
 
-  // One vertical Stroke from the header down into the hero section.
+  // One rectangle from the header down into the hero section.
   const h = await boxOf(page.locator(HEADER));
   const hero = await boxOf(page.locator("section.hero"));
   const x = hero.x + hero.width * 0.6;
-  await paintStroke(page, [
-    [x, h.y + h.height / 2],
-    [x, hero.y + 60],
+  const top = h.y + h.height / 2;
+  const bottom = hero.y + 60;
+  await drawLasso(page, [
+    [x - 30, top],
+    [x + 30, top],
+    [x + 30, bottom],
+    [x - 30, bottom],
   ]);
   const undo = toolbar(page).getByRole("button", { name: "Undo", exact: true });
   await expect(undo).toBeEnabled();
   await toolbar(page).getByRole("button", { name: "Done", exact: true }).click();
 
-  // Req 18.3: the message is shown, the Stroke is kept and no Composer opens.
+  // Req 18.3: the message is shown, the Lasso is kept and no Composer opens.
   await expect(notice(page)).toHaveText(MIXED_LAYERS_MESSAGE);
   await expect(composerDialog(page)).toHaveCount(0);
   await expect(undo).toBeEnabled();
@@ -223,16 +231,20 @@ test("an area across two sections follows its first Content_Anchor after the sec
   await page.goto(e2eUrls.demoUrl);
   await startReviewWithAreaTool(page);
 
-  // One vertical Stroke from the middle of the first feature card into the contact section.
+  // One rectangle from the middle of the first feature card into the contact section.
   const card = await boxOf(page.locator("section.features article.feature").first());
   const contact = await boxOf(page.locator("section.contact"));
   const header = await boxOf(page.locator(HEADER));
   expect(card.y).toBeGreaterThan(header.y + header.height);
   expect(contact.y + 40).toBeLessThan(1000);
   const x = card.x + card.width / 2;
-  await paintStroke(page, [
-    [x, card.y + card.height / 2],
-    [x, contact.y + 40],
+  const top = card.y + card.height / 2;
+  const bottom = contact.y + 40;
+  await drawLasso(page, [
+    [x - 30, top],
+    [x + 30, top],
+    [x + 30, bottom],
+    [x - 30, bottom],
   ]);
   await toolbar(page).getByRole("button", { name: "Done", exact: true }).click();
 

@@ -6,10 +6,10 @@
 //   second reviewer's Markup after a reload (Req 20.13).
 // - Area and Arrow Markup created with the keyboard only, with axe scans of the tool bar, the
 //   Composer and the ConflictDialog (Req 1.5, 13.1, 13.2).
-// - Review_Mode off after painting leaves no PaintSurface, Paint_Layer or brush preview, no extra
+// - Review_Mode off after drawing a Lasso leaves no PaintSurface or Paint_Layer, no extra
 //   window or document listener, and host links, forms and pointer handlers working (Req 1.7,
 //   12.2).
-// - 50 Strokes painted under 4x CPU throttling cause no long task over 50 ms (Req 12.1). Chromium
+// - 50 Lassos drawn under 4x CPU throttling cause no long task over 50 ms (Req 12.1). Chromium
 //   only: throttling and listener reads use the DevTools protocol.
 //
 // Every test creates its own Project, so the Feedback it creates is the only Feedback on the
@@ -29,7 +29,7 @@ import {
   launcherButton,
   mapPoint,
   measureMarkup,
-  paintStroke,
+  drawLasso,
   parseArea,
   pinFor,
   pinpointRoot,
@@ -49,7 +49,6 @@ const KEYBOARD_RECT_CLASS = "pp-keyboard-rect";
 const KEYBOARD_POINT_CLASS = "pp-keyboard-point";
 const PAINT_SURFACE_CLASS = "pp-paint-surface";
 const PAINT_LAYER_CLASS = "pp-paint-layer";
-const BRUSH_PREVIEW_CLASS = "pp-brush-preview";
 const CONFLICT_GHOST_CLASS = "pp-conflict-ghost";
 /** `KEY_STEP_PX` in packages/annotation/src/paint/keyboard-markup.ts. */
 const KEY_STEP_PX = 8;
@@ -63,8 +62,8 @@ const SHAPE_TOLERANCE_PX = 6;
 const ARROW_TOLERANCE_PX = 10;
 /** Req 12.1: no main-thread task over 50 ms while painting. */
 const LONG_TASK_MS = 50;
-const STROKE_COUNT = 50;
-/** Painting runs; see the performance test. */
+const LASSO_COUNT = 50;
+/** Performance runs; see the performance test. */
 const PERF_ATTEMPTS = 2;
 
 const shortId = () => randomUUID().slice(0, 8);
@@ -84,8 +83,8 @@ async function startReview(page: Page): Promise<void> {
   await expect(annotationTools(page)).toBeVisible();
 }
 
-/** A closed zig-zag over the left part of the hero heading, as viewport points. */
-async function headingStroke(page: Page): Promise<Point[]> {
+/** A closed rectangle over the left part of the hero heading, as viewport points. */
+async function headingLasso(page: Page): Promise<Point[]> {
   const h1 = await rect(page.locator(HERO_HEADING));
   const y = h1.y + h1.height / 2;
   const left = h1.x + 20;
@@ -266,8 +265,8 @@ test("two reviewers edit the same Area_Feedback and the second keeps their Marku
   // Reviewer A creates Area_Feedback with a painted region and no Arrow.
   await a.goto(e2eUrls.demoUrl);
   await startReview(a);
-  await toolButton(a, "Paint area").click();
-  await paintStroke(a, await headingStroke(a));
+  await toolButton(a, "Lasso").click();
+  await drawLasso(a, await headingLasso(a));
   await toolButton(a, "Done").click();
   const title = `Conflict flow ${shortId()}`;
   const created = await submitComposer(a, project.id, title);
@@ -386,14 +385,14 @@ test("keyboard-only area and Arrow Markup, with axe scans of the tool bar and th
   await expect(annotationTools(page)).toBeVisible();
 
   // Req 1.5: tool buttons are reached with Tab, show the focus ring and work with Enter.
-  const paintArea = await tabTo(page, byLabel("Paint area"), '"Paint area"');
+  const paintArea = await tabTo(page, byLabel("Lasso"), '"Lasso"');
   expect(paintArea.outlineWidth).toBe(FOCUS_RING_WIDTH);
   expect(paintArea.outlineStyle).not.toBe("none");
   // Tab passed the page's links and form on the way, which scrolled the page; the tool bar is
   // fixed, so scrolling back keeps the focus. The Markup goes on the hero.
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.keyboard.press("Enter");
-  await expect(toolButton(page, "Paint area")).toHaveAttribute("aria-pressed", "true");
+  await expect(toolButton(page, "Lasso")).toHaveAttribute("aria-pressed", "true");
   await expect(toolButton(page, "Select element")).toHaveAttribute("aria-pressed", "false");
 
   // Req 13.1: the keyboard surface shows a rectangle; Shift+arrows resize it, arrows move it,
@@ -412,7 +411,7 @@ test("keyboard-only area and Arrow Markup, with axe scans of the tool bar and th
   expect(Math.abs(painted.y - (h1.y + 8))).toBeLessThanOrEqual(KEY_STEP_PX / 2);
   await scan(page, "Tool bar with keyboard Markup", testInfo);
   await page.keyboard.press("Enter");
-  await expect(liveText(page, /^Rectangle added, .* 1 stroke, 0 arrows\./)).toHaveCount(1);
+  await expect(liveText(page, /^Rectangle added, .* 1 lasso, 0 arrows\./)).toHaveCount(1);
 
   // Req 13.2: switch to the Arrow_Tool with the keyboard, place the start point, Enter, place
   // the end point on the CTA, Enter.
@@ -436,7 +435,7 @@ test("keyboard-only area and Arrow Markup, with axe scans of the tool bar and th
   expect(arrowEnd.x).toBeGreaterThanOrEqual(cta.x);
   expect(arrowEnd.x).toBeLessThanOrEqual(cta.x + cta.width);
   await page.keyboard.press("Enter");
-  await expect(liveText(page, /^Arrow 1 added\. 1 stroke, 1 arrow\./)).toHaveCount(1);
+  await expect(liveText(page, /^Arrow 1 added\. 1 lasso, 1 arrow\./)).toHaveCount(1);
   await expect(
     annotationTools(page).getByRole("button", { name: "Arrow 1", exact: true }),
   ).toBeVisible();
@@ -521,11 +520,11 @@ function paintingUi(page: Page): Promise<string[]> {
       if (!root) throw new Error("The Pinpoint_UI_Root is missing or closed.");
       return classes.flatMap((c) => [...root.querySelectorAll(`.${c}`)].map(() => c));
     },
-    [PAINT_SURFACE_CLASS, PAINT_LAYER_CLASS, BRUSH_PREVIEW_CLASS, KEYBOARD_MARKUP_CLASS],
+    [PAINT_SURFACE_CLASS, PAINT_LAYER_CLASS, KEYBOARD_MARKUP_CLASS],
   );
 }
 
-test("Review_Mode off after painting leaves host links, forms and handlers working", async ({
+test("Review_Mode off after drawing a Lasso leaves host links, forms and handlers working", async ({
   page,
   owner,
   createDemoProject,
@@ -545,10 +544,10 @@ test("Review_Mode off after painting leaves host links, forms and handlers worki
   expect(before.some((l) => l.includes("/widget.js"))).toBe(true);
   expect(await paintingUi(page)).toEqual([]);
 
-  // Paint a Stroke and draw an Arrow, so the PaintSurface, Paint_Layer and preview are in use.
+  // Draw a Lasso and an Arrow, so the PaintSurface and Paint_Layer are in use.
   await startReview(page);
-  await toolButton(page, "Paint area").click();
-  await paintStroke(page, await headingStroke(page));
+  await toolButton(page, "Lasso").click();
+  await drawLasso(page, await headingLasso(page));
   await toolButton(page, "Draw arrow").click();
   const cta = await rect(page.locator(CTA));
   await drawArrow(page, { x: cta.x + cta.width + 140, y: centerOf(cta).y }, centerOf(cta));
@@ -574,7 +573,7 @@ test("Review_Mode off after painting leaves host links, forms and handlers worki
       h1.addEventListener(type, () => w.__hostEvents.push(type));
     }
   }, HERO_HEADING);
-  await paintStroke(page, await headingStroke(page));
+  await drawLasso(page, await headingLasso(page));
   const events = await page.evaluate(
     () => (window as unknown as { __hostEvents: string[] }).__hostEvents,
   );
@@ -595,7 +594,7 @@ test("Review_Mode off after painting leaves host links, forms and handlers worki
   ).not.toBeNull();
 });
 
-test("50 Strokes under 4x CPU throttling cause no long task over 50 ms", async ({
+test("50 Lassos under 4x CPU throttling cause no long task over 50 ms", async ({
   page,
   owner,
   createDemoProject,
@@ -628,34 +627,34 @@ test("50 Strokes under 4x CPU throttling cause no long task over 50 ms", async (
 type LongTask = { start: number; duration: number };
 
 /**
- * Loads the Demo_Site, turns Review_Mode on with the Area_Tool, paints 50 Strokes under 4x CPU
+ * Loads the Demo_Site, turns Review_Mode on with the Area_Tool, paints 50 Lassos under 4x CPU
  * throttling and returns the long tasks over 50 ms seen while painting.
  */
 async function paintUnderThrottle(page: Page, cdp: CDPSession): Promise<LongTask[]> {
   await page.goto(e2eUrls.demoUrl);
   await startReview(page);
-  await toolButton(page, "Paint area").click();
-  await expect(toolButton(page, "Paint area")).toHaveAttribute("aria-pressed", "true");
+  await toolButton(page, "Lasso").click();
+  await expect(toolButton(page, "Lasso")).toHaveAttribute("aria-pressed", "true");
 
-  // Strokes go between the sticky header and the tool bar, in a 5 by 10 grid.
+  // Lassos go between the sticky header and the tool bar, in a 5 by 10 grid.
   const header = await rect(page.locator('[data-review-id="site-header"]'));
   const toolbar = await rect(annotationTools(page));
   const top = header.y + header.height + 30;
   const bottom = toolbar.y - 30;
   const rowHeight = (bottom - top) / 10;
-  const strokes: Point[][] = [];
+  const lassos: Point[][] = [];
   for (let row = 0; row < 10; row++) {
     for (let col = 0; col < 5; col++) {
       const x = 80 + col * 230;
       const y = top + row * rowHeight + rowHeight / 2;
-      strokes.push([
+      lassos.push([
         { x, y: y - 6 },
         { x: x + 90, y: y + 6 },
         { x: x + 180, y: y - 6 },
       ]);
     }
   }
-  expect(strokes).toHaveLength(STROKE_COUNT);
+  expect(lassos).toHaveLength(LASSO_COUNT);
 
   await page.evaluate(() => {
     const w = window as unknown as { __longTasks: { start: number; duration: number }[] };
@@ -668,7 +667,7 @@ async function paintUnderThrottle(page: Page, cdp: CDPSession): Promise<LongTask
   });
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   try {
-    for (const stroke of strokes) await paintStroke(page, stroke);
+    for (const lasso of lassos) await drawLasso(page, lasso);
     // Let the last frames and any deferred work run while still throttled.
     await page.evaluate(
       () =>
@@ -680,7 +679,7 @@ async function paintUnderThrottle(page: Page, cdp: CDPSession): Promise<LongTask
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   }
 
-  await expect(liveText(page, /\b50 strokes, 0 arrows\./)).toHaveCount(1);
+  await expect(liveText(page, /^Lasso added\. 50 lassos\./)).toHaveCount(1);
   const longTasks = await page.evaluate(
     () => (window as unknown as { __longTasks: LongTask[] }).__longTasks,
   );

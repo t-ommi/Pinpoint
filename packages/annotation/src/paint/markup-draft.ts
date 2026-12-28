@@ -10,6 +10,8 @@
 // nothing. In a Markup_Edit, the stored Markup is passed as the initial state, so the stack
 // starts empty and undo reverts only changes made in this edit (Req 17.3).
 
+import { classifyLasso, MAX_LASSO_POINTS } from "./lasso";
+
 /** Layer of a sampled point: a Fixed_Container element, or the page flow. */
 export const FLOW: unique symbol = Symbol("pinpoint.flow");
 export type LayerKey = Element | typeof FLOW;
@@ -18,23 +20,26 @@ export type LayerKey = Element | typeof FLOW;
 export type BoxLike = { readonly left: number; readonly top: number };
 export type RectOf = (el: Element) => BoxLike;
 
-export const MAX_STROKES = 50; // Req 2.8 (assumed)
+export const MAX_LASSOS = 50; // Req 2.4 (assumed)
+/** Former name of `MAX_LASSOS`, kept for callers not yet migrated. */
+export const MAX_STROKES = MAX_LASSOS;
 export const MAX_ARROWS = 10; // Req 15.4 (assumed)
 export const MIN_ARROW_LENGTH = 16; // Req 15.3 (assumed), CSS px
 export const TINY_STROKE_SIZE = 8; // Req 3.7 (assumed), CSS px
 
 /**
- * `path`: a brush polyline through `points`. `rect`: a filled rectangle from keyboard Markup,
+ * `lasso`: a freehand loop through `points`, closed by a straight line to its first point, with
+ * `brush` 0. `path`: a legacy brush polyline through `points`. `rect`: a filled rectangle from keyboard Markup,
  * with `points` holding two opposite corners `[x0, y0, x1, y1]`.
  */
-export type StrokeShape = "path" | "rect";
+export type StrokeShape = "path" | "rect" | "lasso";
 
 export type Stroke = {
   readonly host: Element;
   readonly shape: StrokeShape;
   /** Flat `dx, dy` pairs relative to the host box. */
   readonly points: readonly number[];
-  /** Brush diameter in CSS px. */
+  /** Brush diameter in CSS px. 0 for lasso and rect. */
   readonly brush: number;
   readonly layers: ReadonlySet<LayerKey>;
 };
@@ -70,13 +75,21 @@ type Action =
 
 export type BeginResult = "started" | "limit_reached";
 
-export type StrokeResult =
-  | { kind: "added"; stroke: Stroke }
-  /** A lone gesture under 8 by 8 px: not added; select the element at this viewport point. */
+export type LassoResult =
+  | { kind: "accepted"; stroke: Stroke }
+  /**
+   * A gesture under 8 by 8 px: not added. The caller selects the element at this viewport point
+   * when the draft is empty (Req 2.1) and otherwise ignores it (Req 2.2).
+   */
   | { kind: "tiny"; clientX: number; clientY: number }
+  /** Large enough but encloses no area, such as a collinear path: not added (Req 2.3). */
+  | { kind: "degenerate" }
   | { kind: "limit_reached" }
   /** No Stroke was in progress. */
   | { kind: "idle" };
+
+/** Former name of `LassoResult`. */
+export type StrokeResult = LassoResult;
 
 export type ArrowResult =
   | { kind: "added"; arrow: Arrow; index: number }
@@ -127,12 +140,11 @@ export interface MarkupDraft {
     host: Element,
     clientX: number,
     clientY: number,
-    brush: number,
     layer: LayerKey,
   ): BeginResult;
-  /** Adds a point to the active Stroke; `layer` is given for the 8 px layer samples. */
+  /** Adds a point to the active Stroke, up to 2000 points; `layer` is given for layer samples. */
   extendStroke(clientX: number, clientY: number, layer?: LayerKey): void;
-  endStroke(): StrokeResult;
+  endStroke(): LassoResult;
   cancelStroke(): void;
   beginArrow(host: Element, clientX: number, clientY: number, layer: LayerKey): BeginResult;
   moveArrow(clientX: number, clientY: number): void;
@@ -174,7 +186,7 @@ function toArrow(input: AddArrowInput): Arrow {
 
 type ActiveStroke = {
   host: Element;
-  shape: "path";
+  shape: "lasso";
   points: number[];
   brush: number;
   layers: Set<LayerKey>;
@@ -243,16 +255,16 @@ export function createMarkupDraft(rectOf: RectOf, init?: MarkupDraftInit): Marku
     isEmpty,
     canUndo: () => stack.length > 0,
 
-    beginStroke(host, clientX, clientY, brush, layer) {
+    beginStroke(host, clientX, clientY, layer) {
       stroke = null;
       if (strokes.length >= MAX_STROKES) return "limit_reached";
       const [dx, dy] = relative(host, clientX, clientY);
-      stroke = { host, shape: "path", points: [dx, dy], brush, layers: new Set([layer]) };
+      stroke = { host, shape: "lasso", points: [dx, dy], brush: 0, layers: new Set([layer]) };
       return "started";
     },
 
     extendStroke(clientX, clientY, layer) {
-      if (stroke === null) return;
+      if (stroke === null || stroke.points.length >= MAX_LASSO_POINTS * 2) return;
       const [dx, dy] = relative(stroke.host, clientX, clientY);
       stroke.points.push(dx, dy);
       if (layer !== undefined) stroke.layers.add(layer);
@@ -264,35 +276,23 @@ export function createMarkupDraft(rectOf: RectOf, init?: MarkupDraftInit): Marku
       if (done === null) return { kind: "idle" };
       if (strokes.length >= MAX_STROKES) return { kind: "limit_reached" };
 
-      // Gap 5: a gesture under 8 by 8 px is a click only when it would be the only Markup.
-      if (isEmpty()) {
-        let minX = Infinity;
-        let minY = Infinity;
-        let maxX = -Infinity;
-        let maxY = -Infinity;
-        for (let i = 0; i + 1 < done.points.length; i += 2) {
-          const x = done.points[i]!;
-          const y = done.points[i + 1]!;
-          minX = Math.min(minX, x);
-          maxX = Math.max(maxX, x);
-          minY = Math.min(minY, y);
-          maxY = Math.max(maxY, y);
-        }
-        if (maxX - minX < TINY_STROKE_SIZE && maxY - minY < TINY_STROKE_SIZE) {
-          const box = rectOf(done.host);
-          const n = done.points.length;
-          return {
-            kind: "tiny",
-            clientX: box.left + done.points[n - 2]!,
-            clientY: box.top + done.points[n - 1]!,
-          };
-        }
+      const kind = classifyLasso(done.points);
+      if (kind === "tiny") {
+        const box = rectOf(done.host);
+        const n = done.points.length;
+        return {
+          kind: "tiny",
+          clientX: box.left + done.points[n - 2]!,
+          clientY: box.top + done.points[n - 1]!,
+        };
       }
+      if (kind === "degenerate") return { kind: "degenerate" };
+
 
       const added: Stroke = done;
       strokes.push(added);
       stack.push({ kind: "stroke", stroke: added });
-      return { kind: "added", stroke: added };
+      return { kind: "accepted", stroke: added };
     },
 
     cancelStroke() {

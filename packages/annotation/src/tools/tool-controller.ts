@@ -332,7 +332,9 @@ export function createToolController(options: ToolControllerOptions): ToolContro
         draft.cancelStroke();
         layer?.redraw();
         render();
-        switcher.announce(`Lasso cancelled. ${countsText(draft.strokes().length, draft.arrows().length)}`);
+        switcher.announce(
+          `Lasso cancelled. ${countsText(draft.strokes().length, draft.arrows().length)}`,
+        );
         return;
       case "discardMarkup":
         discardDraft();
@@ -492,7 +494,10 @@ export function createToolController(options: ToolControllerOptions): ToolContro
           options.notify?.("Draw a closed loop around the area.", "error");
           return;
         case "limit_reached":
-          options.notify?.(`Limit of ${MAX_LASSOS} lassos reached. Undo a lasso to add more.`, "error");
+          options.notify?.(
+            `Limit of ${MAX_LASSOS} lassos reached. Undo a lasso to add more.`,
+            "error",
+          );
           return;
         default:
           return;

@@ -7,7 +7,8 @@ import { MIN_LASSO_EXTENT_PX, classifyLasso } from "../src/paint/lasso";
 const RUNS = { numRuns: 200 };
 
 const coord = fc.integer({ min: -600, max: 600 });
-const flat = (pts: ReadonlyArray<readonly [number, number]>): number[] => pts.flatMap(([x, y]) => [x, y]);
+const flat = (pts: ReadonlyArray<readonly [number, number]>): number[] =>
+  pts.flatMap(([x, y]) => [x, y]);
 const extents = (pts: readonly number[]) => {
   const xs = pts.filter((_, i) => i % 2 === 0);
   const ys = pts.filter((_, i) => i % 2 === 1);
@@ -16,9 +17,15 @@ const extents = (pts: readonly number[]) => {
 
 // Any point list, including empty, with fractional coordinates.
 const anyPoints = fc
-  .array(fc.tuple(fc.double({ min: -600, max: 600, noNaN: true }), fc.double({ min: -600, max: 600, noNaN: true })), {
-    maxLength: 60,
-  })
+  .array(
+    fc.tuple(
+      fc.double({ min: -600, max: 600, noNaN: true }),
+      fc.double({ min: -600, max: 600, noNaN: true }),
+    ),
+    {
+      maxLength: 60,
+    },
+  )
   .map(flat);
 
 // Points packed into a box strictly under 8 by 8 px.
@@ -27,7 +34,10 @@ const tinyPoints = fc
     coord,
     coord,
     fc.array(
-      fc.tuple(fc.double({ min: 0, max: 7.9, noNaN: true }), fc.double({ min: 0, max: 7.9, noNaN: true })),
+      fc.tuple(
+        fc.double({ min: 0, max: 7.9, noNaN: true }),
+        fc.double({ min: 0, max: 7.9, noNaN: true }),
+      ),
       { maxLength: 60 },
     ),
   )
@@ -53,11 +63,24 @@ const collinearPoints = fc
 const filledPoints = fc.oneof(
   fc
     .tuple(coord, coord, fc.integer({ min: 8, max: 400 }), fc.integer({ min: 1, max: 400 }))
-    .map(([x, y, w, h]) => flat([[x, y], [x + w, y], [x + w, y + h], [x, y + h]])),
+    .map(([x, y, w, h]) =>
+      flat([
+        [x, y],
+        [x + w, y],
+        [x + w, y + h],
+        [x, y + h],
+      ]),
+    ),
   fc
     .tuple(coord, coord, coord, coord, coord, coord)
     .filter(([ax, ay, bx, by, cx, cy]) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) !== 0)
-    .map(([ax, ay, bx, by, cx, cy]) => flat([[ax, ay], [bx, by], [cx, cy]]))
+    .map(([ax, ay, bx, by, cx, cy]) =>
+      flat([
+        [ax, ay],
+        [bx, by],
+        [cx, cy],
+      ]),
+    )
     .filter((pts) => {
       const { w, h } = extents(pts);
       return w >= MIN_LASSO_EXTENT_PX || h >= MIN_LASSO_EXTENT_PX;
@@ -69,7 +92,8 @@ describe("Feature: lasso-area-tool, Property 6: Lasso classification", () => {
     fc.assert(
       fc.property(anyPoints, (pts) => {
         const tiny =
-          pts.length === 0 || (extents(pts).w < MIN_LASSO_EXTENT_PX && extents(pts).h < MIN_LASSO_EXTENT_PX);
+          pts.length === 0 ||
+          (extents(pts).w < MIN_LASSO_EXTENT_PX && extents(pts).h < MIN_LASSO_EXTENT_PX);
         expect(classifyLasso(pts) === "tiny").toBe(tiny);
       }),
       RUNS,
@@ -77,15 +101,30 @@ describe("Feature: lasso-area-tool, Property 6: Lasso classification", () => {
   });
 
   it("classifies any point list inside a box under 8 by 8 px as tiny", () => {
-    fc.assert(fc.property(tinyPoints, (pts) => { expect(classifyLasso(pts)).toBe("tiny"); }), RUNS);
+    fc.assert(
+      fc.property(tinyPoints, (pts) => {
+        expect(classifyLasso(pts)).toBe("tiny");
+      }),
+      RUNS,
+    );
   });
 
   it("classifies collinear paths with a large bounding box as degenerate", () => {
-    fc.assert(fc.property(collinearPoints, (pts) => { expect(classifyLasso(pts)).toBe("degenerate"); }), RUNS);
+    fc.assert(
+      fc.property(collinearPoints, (pts) => {
+        expect(classifyLasso(pts)).toBe("degenerate");
+      }),
+      RUNS,
+    );
   });
 
   it("classifies filled shapes with a large bounding box as accepted", () => {
-    fc.assert(fc.property(filledPoints, (pts) => { expect(classifyLasso(pts)).toBe("accepted"); }), RUNS);
+    fc.assert(
+      fc.property(filledPoints, (pts) => {
+        expect(classifyLasso(pts)).toBe("accepted");
+      }),
+      RUNS,
+    );
   });
 
   it("returns tiny for an empty path and degenerate for a repeated far point pair", () => {

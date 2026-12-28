@@ -14,7 +14,11 @@ const coord = fc.integer({ min: 20, max: 600 });
 // A star-shaped polygon: distinct points sorted by angle around their centroid, with a real
 // extent in both axes.
 const polygon = fc
-  .uniqueArray(fc.tuple(coord, coord), { minLength: 3, maxLength: 12, selector: ([x, y]) => `${x},${y}` })
+  .uniqueArray(fc.tuple(coord, coord), {
+    minLength: 3,
+    maxLength: 12,
+    selector: ([x, y]) => `${x},${y}`,
+  })
   .map((pts) => {
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
     const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
@@ -40,10 +44,14 @@ function drawLasso(draft: MarkupDraft, pts: readonly number[]): boolean {
 }
 
 function rasterKey(draft: MarkupDraft): string {
-  const strokes = draft.strokes().map((s) => ({ points: [...s.points], brush: s.brush, shape: s.shape as "path" | "lasso" })); // pointer gestures never make rect Strokes
+  const strokes = draft
+    .strokes()
+    .map((s) => ({ points: [...s.points], brush: s.brush, shape: s.shape as "path" | "lasso" })); // pointer gestures never make rect Strokes
   const result = computeArea({ strokes, arrows: [] }, REF);
   const r: AreaRaster | null = result.ok ? result.value.raster : null;
-  return r === null ? "none" : JSON.stringify([r.left, r.top, r.cols, r.rows, r.cell, Array.from(r.mask)]);
+  return r === null
+    ? "none"
+    : JSON.stringify([r.left, r.top, r.cols, r.rows, r.cell, Array.from(r.mask)]);
 }
 
 function state(draft: MarkupDraft): string {

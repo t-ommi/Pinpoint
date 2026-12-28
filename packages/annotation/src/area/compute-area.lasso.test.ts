@@ -6,7 +6,16 @@ const ref = { left: 0, top: 0, width: 400, height: 400 };
 describe("computeArea lasso fill", () => {
   it("fills the interior of a lasso polygon", () => {
     const result = computeArea(
-      { strokes: [{ shape: "lasso", brush: 0, points: [50, 50, 250, 50, 250, 100, 100, 100, 100, 250, 50, 250] }], arrows: [] },
+      {
+        strokes: [
+          {
+            shape: "lasso",
+            brush: 0,
+            points: [50, 50, 250, 50, 250, 100, 100, 100, 100, 250, 50, 250],
+          },
+        ],
+        arrows: [],
+      },
       ref,
     );
     expect(result.ok).toBe(true);

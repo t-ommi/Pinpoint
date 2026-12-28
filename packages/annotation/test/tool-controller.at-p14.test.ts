@@ -114,7 +114,12 @@ describe("Property 14: Escape order (escapeStep model)", () => {
             expect(["cancelLasso", "discardMarkup", "cancelEdit"]).toContain(step);
           }
           if (step === "discardMarkup") {
-            expect(world.s.composerOpen || world.s.editOpen || world.s.arrowInProgress || world.s.lassoInProgress).toBe(false);
+            expect(
+              world.s.composerOpen ||
+                world.s.editOpen ||
+                world.s.arrowInProgress ||
+                world.s.lassoInProgress,
+            ).toBe(false);
           }
           // A Group is discarded only after its question was shown, and only after the Markup.
           if (step === "discardGroup") expect(world.s.groupDiscardAsked).toBe(true);

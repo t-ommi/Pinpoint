@@ -10,7 +10,8 @@ const REF: Rect = { left: 100, top: 50, width: 400, height: 300 };
 
 const px = fc.integer({ min: 20, max: 600 });
 const point = fc.tuple(px, px);
-const flat = (pts: ReadonlyArray<readonly [number, number]>): number[] => pts.flatMap(([x, y]) => [x, y]);
+const flat = (pts: ReadonlyArray<readonly [number, number]>): number[] =>
+  pts.flatMap(([x, y]) => [x, y]);
 
 // Lasso polygons: any 3 to 12 points, so self-intersecting and collinear paths are included.
 const lassoStroke: fc.Arbitrary<AreaStrokeInput> = fc
@@ -52,12 +53,18 @@ describe("Feature: lasso-area-tool, Property 4: Computed Area is always valid", 
 
   it("produces a valid Area for a plain lasso triangle", () => {
     const result = computeArea(
-      { strokes: [{ points: [100, 100, 300, 100, 200, 250], brush: 0, shape: "lasso" }], arrows: [] },
+      {
+        strokes: [{ points: [100, 100, 300, 100, 200, 250], brush: 0, shape: "lasso" }],
+        arrows: [],
+      },
       REF,
     );
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(parseArea(printArea(result.value.area))).toEqual({ ok: true, value: result.value.area });
+      expect(parseArea(printArea(result.value.area))).toEqual({
+        ok: true,
+        value: result.value.area,
+      });
     }
   });
 });

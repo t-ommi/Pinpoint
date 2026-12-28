@@ -39,11 +39,19 @@ function evenOddArea(points: readonly number[]): number {
   for (let i = 0; i < n; i++) ys.push(y(i));
   // Crossings between edges add slab boundaries.
   for (let i = 0; i < n; i++) {
-    const ax = x(i), ay = y(i), bx = x(i + 1), by = y(i + 1);
-    const dx1 = bx - ax, dy1 = by - ay;
+    const ax = x(i),
+      ay = y(i),
+      bx = x(i + 1),
+      by = y(i + 1);
+    const dx1 = bx - ax,
+      dy1 = by - ay;
     for (let j = i + 1; j < n; j++) {
-      const cx = x(j), cy = y(j), ex = x(j + 1), ey = y(j + 1);
-      const dx2 = ex - cx, dy2 = ey - cy;
+      const cx = x(j),
+        cy = y(j),
+        ex = x(j + 1),
+        ey = y(j + 1);
+      const dx2 = ex - cx,
+        dy2 = ey - cy;
       const denom = dx1 * dy2 - dy1 * dx2;
       if (denom === 0) continue;
       const t = ((cx - ax) * dy2 - (cy - ay) * dx2) / denom;
@@ -55,13 +63,15 @@ function evenOddArea(points: readonly number[]): number {
 
   let area = 0;
   for (let s = 0; s + 1 < ys.length; s++) {
-    const y0 = ys[s]!, y1 = ys[s + 1]!;
+    const y0 = ys[s]!,
+      y1 = ys[s + 1]!;
     const h = y1 - y0;
     if (h <= 0) continue;
     const mid = (y0 + y1) / 2;
     const xs: number[] = [];
     for (let i = 0; i < n; i++) {
-      const ay = y(i), by = y(i + 1);
+      const ay = y(i),
+        by = y(i + 1);
       if ((ay <= mid && by > mid) || (by <= mid && ay > mid)) {
         xs.push(x(i) + ((mid - ay) / (by - ay)) * (x(i + 1) - x(i)));
       }
@@ -80,15 +90,20 @@ function evenOddArea(points: readonly number[]): number {
 export function classifyLasso(points: readonly number[]): LassoClass {
   const n = Math.floor(points.length / 2);
   if (n === 0) return "tiny";
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
   for (let i = 0; i < n; i++) {
-    const px = points[2 * i]!, py = points[2 * i + 1]!;
+    const px = points[2 * i]!,
+      py = points[2 * i + 1]!;
     if (px < minX) minX = px;
     if (px > maxX) maxX = px;
     if (py < minY) minY = py;
     if (py > maxY) maxY = py;
   }
-  const w = maxX - minX, h = maxY - minY;
+  const w = maxX - minX,
+    h = maxY - minY;
   if (w < MIN_LASSO_EXTENT_PX && h < MIN_LASSO_EXTENT_PX) return "tiny";
   return evenOddArea(points) <= AREA_EPSILON * w * h ? "degenerate" : "accepted";
 }

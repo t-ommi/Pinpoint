@@ -4,7 +4,7 @@
 import { STATUSES } from "@pinpoint/shared";
 import type { Anchor } from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
-import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
+import { memoryFeedbackItemReader, memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import type { MembershipRow } from "../guard";
 import type { RouteDeps } from "../http";
 import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
@@ -73,6 +73,7 @@ async function setup(
     },
     readResource: async (pid, kind, id) =>
       kind === "feedback" && repo.feedback.some((f) => f.id === id && f.page.projectId === pid),
+    readItem: memoryFeedbackItemReader(repo),
     logError: () => undefined,
   };
   const feedback = await createFeedback(

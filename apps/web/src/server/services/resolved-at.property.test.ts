@@ -14,7 +14,7 @@
 import { STATUSES, type Anchor, type FeedbackDTO, type Status } from "@pinpoint/shared";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
+import { memoryFeedbackItemReader, memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import { toDbStatus } from "../enum-map";
 import type { RouteDeps } from "../http";
 import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
@@ -120,6 +120,7 @@ describe("Property 35: resolvedAt is set exactly when Resolved", () => {
           readResource: async (pid, kind, id) =>
             kind === "feedback" &&
             repo.feedback.some((f) => f.id === id && f.page.projectId === pid),
+          readItem: memoryFeedbackItemReader(repo),
           logError: () => undefined,
         };
         const created = await createFeedback(

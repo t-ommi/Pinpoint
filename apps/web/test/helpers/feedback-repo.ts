@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { fromDbCategory, fromDbPriority, fromDbStatus } from "@/server/enum-map";
 import type { DbStatus } from "@/server/enum-map";
+import type { ItemReader } from "@/server/guard";
 import { selectFeedbackPage } from "@/server/services/feedback";
 import type {
   FeedbackContentUpdate,
@@ -46,6 +47,21 @@ export type MemoryFeedbackRepo = FeedbackRepo & {
 /** True for a Deleted_Item; rows without `deletedAt` are visible. */
 const isDeleted = (row: FeedbackRow): boolean =>
   row.deletedAt !== undefined && row.deletedAt !== null;
+
+/**
+ * `RouteDeps.readItem` over the repo's stored Feedback, as `createPrismaItemReader` reads it:
+ * the Feedback of the path Project, deleted or not. Reply items are not stored here, so a Reply
+ * read returns null.
+ */
+export function memoryFeedbackItemReader(repo: MemoryFeedbackRepo): ItemReader {
+  return async (projectId, kind, ids) => {
+    if (kind !== "feedback") return null;
+    const row = repo.feedback.find(
+      (f) => f.id === ids.feedbackId && f.page.projectId === projectId,
+    );
+    return row === undefined ? null : { authorId: row.authorId, deletedAt: row.deletedAt ?? null };
+  };
+}
 
 export function memoryFeedbackRepo(
   projects: MemoryProject[],

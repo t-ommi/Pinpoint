@@ -10,7 +10,11 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { createPrismaAuthStore, resolveCurrentUser, startSession } from "@/server/auth-core";
 import type { AuthStore, AuthUser } from "@/server/auth-core";
 import { fixedDb } from "@/server/db-source";
-import { createPrismaMembershipReader, createPrismaResourceReader } from "@/server/guard";
+import {
+  createPrismaItemReader,
+  createPrismaMembershipReader,
+  createPrismaResourceReader,
+} from "@/server/guard";
 import type { RouteDeps, RouteHandler } from "@/server/http";
 import { createPrismaRateLimiter } from "@/server/rate-limit";
 import { createTestClient, truncateAll } from "../../../prisma/integration/test-database";
@@ -54,6 +58,7 @@ export function routeDeps(
       }),
     readMembership: createPrismaMembershipReader(db),
     readResource: createPrismaResourceReader(db),
+    readItem: createPrismaItemReader(db),
     sessionUserId: async (req) => (await currentUser(req, now(), store))?.id ?? null,
     rateLimit: createPrismaRateLimiter(db),
     logError: () => undefined,

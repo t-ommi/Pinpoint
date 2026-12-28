@@ -8,12 +8,20 @@ import {
   ProjectParams,
   isContentEdit,
 } from "@pinpoint/shared";
-import type { FeedbackDTO, ListResponse, Role } from "@pinpoint/shared";
+import type {
+  FeedbackDTO,
+  ItemOperation,
+  ListResponse,
+  Operation,
+  RevisionDTO,
+  Role,
+} from "@pinpoint/shared";
 import { defineRoute, json } from "../http";
 import type { RouteDeps, RouteHandler } from "../http";
 import {
   CreateFeedbackBody,
   createFeedback,
+  deleteFeedback,
   getFeedbackDetail,
   listPageFeedback,
   listProjectFeedback,
@@ -21,6 +29,11 @@ import {
   patchFeedback,
 } from "../services/feedback";
 import type { FeedbackRepo } from "../services/feedback";
+import { listFeedbackRevisions } from "../services/revisions";
+import type { RevisionRepo } from "../services/revisions";
+
+/** The validated path of a route on one Feedback. */
+type FeedbackPath = { projectId: string; feedbackId: string };
 
 export type FeedbackRouteOptions = {
   /** Secret for list cursors. Defaults to `AUTH_SECRET`; tests pass a fixed value. */
@@ -83,25 +96,49 @@ export function feedbackCollectionRoutes(
 }
 
 /**
- * `GET /api/projects/:projectId/feedback/:feedbackId`: author name and Reply count (Req 17.5).
+ * The item guard operation for a `PATCH feedback` body: `feedback.edit` for a Content_Edit
+ * (Item_Author only, Req 9.9), `feedback.status` when `status` is present (Member, Req 20.5),
+ * `feedback.reattach` for an Anchor (Reviewer, Req 28.5), otherwise `feedback.priority` (Owner,
+ * Member or the Item_Author, Req 6.1, 6.2). A Priority sent with an Anchor or Status is checked
+ * again against `feedback.priority` by `patchFeedback`.
+ */
+export function itemOperationForPatch(body: PatchFeedbackInput): ItemOperation | Operation {
+  if (isContentEdit(body)) return "feedback.edit";
+  const op = operationForPatch(body);
+  return op === "feedback.view" ? "feedback.priority" : op;
+}
+
+/**
+ * `GET /api/projects/:projectId/feedback/:feedbackId`: author name and Reply count (Req 17.5);
+ * an Owner also reads a Deleted_Item, with its deleted timestamp and deleting User (Req 15.6).
  * `PATCH`: a triage patch (Status, Priority, Anchor; Req 6, 20, 28.5, 28.8) or a Content_Edit
- * (Req 9.7 to 9.11). A body with `status` needs `feedback.status` (Member); an Anchor body needs
- * `feedback.reattach` (Reviewer); `priority` needs Owner, Member or the Item_Author; a
- * Content_Edit needs the Item_Author. Every write is rejected with 409 on an archived Project.
+ * (Req 9.7 to 9.11), with the operation from `itemOperationForPatch`.
+ * `DELETE`: soft delete by the Item_Author or an Owner, 204 (Req 13.3 to 13.5).
+ * Every write is rejected with 409 on an archived Project (Req 13.11), and a Deleted_Item is the
+ * Not_Found_Response for every write.
  */
 export function feedbackItemRoutes(
   repo: FeedbackRepo,
   deps: Partial<RouteDeps> = {},
-): { GET: RouteHandler; PATCH: RouteHandler } {
+): { GET: RouteHandler; PATCH: RouteHandler; DELETE: RouteHandler } {
   const GET = defineRoute(
     {
       widget: true,
-      op: "feedback.view",
       params: FeedbackParams,
-      // A missing Feedback, or one in another Project, is the Not_Found_Response (Req 6.7).
-      resource: (params) => ({ kind: "feedback", id: params.feedbackId }),
-      handler: async ({ params }) =>
-        json(await getFeedbackDetail(repo, params.projectId, params.feedbackId)),
+      // A missing Feedback, one in another Project, or a Deleted_Item for anyone but an Owner is
+      // the Not_Found_Response (Req 6.7, 13.6, 15.6).
+      item: ({ params }: { params: FeedbackPath }) => ({
+        kind: "feedback" as const,
+        ids: { feedbackId: params.feedbackId },
+        op: "feedback.view" as const,
+        ownerReadsDeleted: true,
+      }),
+      handler: async ({ params, item }) =>
+        json(
+          await getFeedbackDetail(repo, params.projectId, params.feedbackId, {
+            includeDeleted: item.role === "Owner",
+          }),
+        ),
     },
     deps,
   );
@@ -109,28 +146,83 @@ export function feedbackItemRoutes(
   const PATCH = defineRoute(
     {
       widget: true,
-      // Annotated, so `defineRoute` infers the selector type (Member for `status`, Reviewer for
-      // an Anchor only, Membership for a Content_Edit or a Priority only; Req 20.5, 28.5).
-      op: ({ body }: { body: PatchFeedbackInput }) =>
-        isContentEdit(body) ? "feedback.view" : operationForPatch(body),
       rateLimit: true,
       params: FeedbackParams,
       body: PatchFeedbackInput,
-      resource: (params) => ({ kind: "feedback", id: params.feedbackId }),
-      // The service checks the author-aware rules for a Content_Edit and a Priority change
-      // against the stored Feedback (Req 6.1, 6.2, 9.9, 13.11).
-      handler: async ({ params, body, now, principal, member }) =>
+      item: ({ params, body }: { params: FeedbackPath; body: PatchFeedbackInput }) => ({
+        kind: "feedback" as const,
+        ids: { feedbackId: params.feedbackId },
+        op: itemOperationForPatch(body),
+        write: true,
+      }),
+      // The service re-checks the author-aware rules against the stored Feedback, which covers a
+      // Priority sent together with a Status or Anchor (Req 6.1, 6.2, 9.9, 13.11).
+      handler: async ({ params, body, now, principal, item }) =>
         json(
           await patchFeedback(repo, params.projectId, params.feedbackId, body, now, {
             userId: principal.userId,
-            role: member.role,
-            archived: member.archived,
+            role: item.role,
+            archived: item.archived,
           }),
         ),
     },
     deps,
   );
-  return { GET, PATCH };
+
+  const DELETE = defineRoute(
+    {
+      widget: true,
+      rateLimit: true,
+      params: FeedbackParams,
+      item: ({ params }: { params: FeedbackPath }) => ({
+        kind: "feedback" as const,
+        ids: { feedbackId: params.feedbackId },
+        op: "feedback.delete" as const,
+        write: true,
+      }),
+      handler: async ({ params, now, principal, item }) => {
+        await deleteFeedback(
+          repo,
+          params.projectId,
+          params.feedbackId,
+          { userId: principal.userId, archived: item.archived },
+          now,
+        );
+        return new Response(null, { status: 204 });
+      },
+    },
+    deps,
+  );
+
+  return { GET, PATCH, DELETE };
+}
+
+/**
+ * `GET /api/projects/:projectId/feedback/:feedbackId/history`: the Revision_History, oldest
+ * first, for the Item_Author or an Owner (Req 12.3, 12.5, 12.12). An Owner also reads the history
+ * of a Deleted_Item (Req 12.6, 15.6).
+ */
+export function feedbackHistoryRoute(
+  repo: RevisionRepo,
+  deps: Partial<RouteDeps> = {},
+): RouteHandler {
+  return defineRoute(
+    {
+      widget: true,
+      params: FeedbackParams,
+      item: ({ params }: { params: FeedbackPath }) => ({
+        kind: "feedback" as const,
+        ids: { feedbackId: params.feedbackId },
+        op: "feedback.history" as const,
+        ownerReadsDeleted: true,
+      }),
+      handler: async ({ params }) => {
+        const items = await listFeedbackRevisions(repo, params.feedbackId);
+        return json({ items } satisfies ListResponse<RevisionDTO>);
+      },
+    },
+    deps,
+  );
 }
 
 /** `GET /api/projects/:projectId/me`: the caller's current Role, for control visibility. */

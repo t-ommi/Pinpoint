@@ -1,0 +1,220 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Add a Playwright test in `e2e/review-workspace.spec.ts` with 30 Feedback items on one Page": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470858371
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470863765
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470961442
+      }
+    ],
+    "2.1 Add jsdom tests in `review-workspace.behavior.test.tsx` for unchanged behavior": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470858489
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470975932
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471057749
+      }
+    ],
+    "2.2 Add a Playwright preservation check in `e2e/review-workspace.spec.ts`": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470858593
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471065225
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471105607
+      }
+    ],
+    "3.1 Make the iframe column sticky at the large breakpoint": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470858685
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471109498
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471134159
+      }
+    ],
+    "3.2 Put the sidebar list in a bounded, focusable scroll region": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470858763
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471138495
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471186695
+      }
+    ],
+    "3.3 Reveal the iframe when a thread is selected": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470858855
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471213355
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471402453
+      }
+    ],
+    "3.4 Re-run the exploration test from 1.1 and confirm it now passes": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470858937
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471409483
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471443152
+      }
+    ],
+    "3.5 Re-run the preservation tests from 2.1 and 2.2 and confirm they still pass": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470859022
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471444827
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471482888
+      }
+    ],
+    "4.1 Add jsdom tests in `review-workspace.test.tsx`": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470859106
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471487296
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471513814
+      }
+    ],
+    "4.2 Extend `review-workspace.a11y.test.tsx` with the list region present": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470859197
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471518984
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471569870
+      }
+    ],
+    "5. Checkpoint: run regression and integration tests": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470859277
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471578013
+      },
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471648194
+      }
+    ],
+    "1. Write the bug condition exploration test": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798470961543
+      }
+    ],
+    "2. Write preservation tests before the fix": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471105725
+      }
+    ],
+    "3. Fix the iframe visibility in the Review_Workspace": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471483009
+      }
+    ],
+    "4. Add unit and accessibility tests for the fix": [
+      {
+        "executionId": "c9e8b682-6db6-49c3-aaa1-30bddd2b52b4",
+        "chatSessionId": "sess_1792e8ce-eecc-46a8-b699-84d346f53040",
+        "timestamp": 1798471570179
+      }
+    ]
+  }
+}

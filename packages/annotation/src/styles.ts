@@ -64,6 +64,11 @@ export const PANEL_REPLIES_CLASS = "pp-panel-replies";
 export const PANEL_FIELD_CLASS = "pp-panel-field";
 export const PANEL_BUTTON_CLASS = "pp-panel-button";
 export const PANEL_PRIMARY_CLASS = "pp-panel-primary";
+/** Edit_Confirmation and Delete_Confirmation dialogs (Req 13.12, 13.13, 16.6). */
+export const CONFIRM_BACKDROP_CLASS = "pp-confirm-backdrop";
+export const CONFIRM_CLASS = "pp-confirm";
+export const CONFIRM_ACTIONS_CLASS = "pp-confirm-actions";
+export const CONFIRM_DESTRUCTIVE_CLASS = "pp-confirm-destructive";
 
 const BORDER = "var(--pp-border-width) solid";
 const FOCUS_RING = "var(--pp-focus-ring-width) solid var(--pp-color-focus)";
@@ -387,4 +392,61 @@ ${BADGE_RULES}
   border-radius: var(--pp-radius-sm);
   background: var(--pp-color-surface-muted);
 }
+.${CONFIRM_BACKDROP_CLASS} {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--pp-color-shadow);
+}
+.${CONFIRM_BACKDROP_CLASS}[hidden] { display: none; }
+.${CONFIRM_CLASS} {
+  width: 360px;
+  max-width: 100%;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-family: var(--pp-font-family-sans);
+  font-size: var(--pp-font-size-sm);
+  line-height: 1.4;
+  background: var(--pp-color-surface);
+  color: var(--pp-color-text);
+  border: ${BORDER} var(--pp-color-border);
+  border-radius: var(--pp-radius-md);
+  box-shadow: 0 8px 24px var(--pp-color-shadow);
+}
+.${CONFIRM_CLASS} h2 { margin: 0; font-size: var(--pp-font-size-base); font-weight: 600; }
+.${CONFIRM_CLASS} p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.${CONFIRM_CLASS}:focus-visible, .${CONFIRM_CLASS} :focus-visible {
+  outline: ${FOCUS_RING};
+  outline-offset: var(--pp-focus-ring-offset);
+}
+.${CONFIRM_ACTIONS_CLASS} { display: flex; justify-content: flex-end; gap: 8px; }
+.${CONFIRM_ACTIONS_CLASS} button {
+  font-family: inherit;
+  font-size: var(--pp-font-size-sm);
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: var(--pp-radius-sm);
+  border: ${BORDER} var(--pp-color-control-border);
+  background: var(--pp-color-surface);
+  color: var(--pp-color-text);
+  cursor: pointer;
+}
+.${CONFIRM_ACTIONS_CLASS} button[data-role="confirm"] {
+  background: var(--pp-color-accent);
+  border-color: var(--pp-color-accent);
+  color: var(--pp-color-accent-fg);
+}
+.${CONFIRM_ACTIONS_CLASS} button.${CONFIRM_DESTRUCTIVE_CLASS} {
+  background: var(--pp-color-danger);
+  border-color: var(--pp-color-danger);
+  color: var(--pp-color-danger-fg);
+}
+.${CONFIRM_ACTIONS_CLASS} button:disabled { opacity: 0.6; cursor: default; }
 `;

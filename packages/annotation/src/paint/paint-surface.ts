@@ -22,7 +22,7 @@ import { PAINT_SURFACE_CLASS } from "../styles";
 import type { SurfacePort } from "../tools/tool-controller";
 import type { PaintingTool } from "../tools/tool-model";
 import { isInsideUiRoot, type UiRoot } from "../ui-root";
-import type { ArrowResult, LayerKey, MarkupDraft, StrokeResult } from "./markup-draft";
+import type { ArrowResult, LassoResult, LayerKey, MarkupDraft } from "./markup-draft";
 
 /** Distance from the top or bottom viewport edge that starts auto-scroll (assumed), CSS px. */
 export const EDGE_ZONE_PX = 40;
@@ -42,24 +42,21 @@ export interface PaintSurfaceOptions {
   ui: UiRoot;
   /** The one MarkupDraft the ToolController owns. */
   draft: MarkupDraft;
-  /** The current Brush_Size, read at each Stroke start. */
-  brush: () => number;
   /** A gesture added a Stroke or Arrow. Pass `ToolController.markupChanged`. */
   onMarkupChanged?: () => void;
   /** The draft changed during a gesture, or a gesture ended without adding. PaintLayer redraw. */
   onDraw?: () => void;
-  /** Every Stroke result, including `tiny` (select the element there) and `limit_reached`. */
-  onStrokeEnd?: (result: StrokeResult) => void;
+  /** Every Lasso result, including `tiny`, `degenerate` and `limit_reached`. */
+  onStrokeEnd?: (result: LassoResult) => void;
   /**
-   * The Element_Tool selection for a `tiny` gesture: the host element under its last point and
-   * that point (Req 3.7). Pass the ClickInterceptor's `onSelect`. The click that follows the
+   * The Element_Tool selection for a `tiny` gesture made while the draft is empty: the host
+   * element under its last point and that point (Req 2.1). With Markup in the draft a `tiny`
+   * gesture is ignored (Req 2.2). Pass the ClickInterceptor's `onSelect`. The click that follows the
    * gesture is swallowed, so this is the only selection the gesture makes.
    */
   onSelect?: SelectHandler;
   /** Every Arrow result, including `too_short` and `limit_reached`. */
   onArrowEnd?: (result: ArrowResult) => void;
-  /** Every pointer position over the surface, for the brush preview. */
-  onPointerPosition?: (clientX: number, clientY: number) => void;
 
   // Environment. The defaults read the DOM; tests inject them where jsdom has no layout.
   /** Hit test inside the shadow root. Default: `ui.shadow.elementFromPoint`. */
@@ -83,6 +80,8 @@ export interface PaintSurface extends SurfacePort {
    * so the region stays fixed until the reviewer cancels (Req 3.3). Cancels a gesture.
    */
   setSuspended(suspended: boolean): void;
+  /** Drops the Lasso or Arrow in progress without adding it (Escape, Req 3.2). No-op when idle. */
+  cancelGesture(): void;
   /** ReviewModeHooks.onPointerEvent. Returns true when the event was the surface's and was stopped. */
   onPointerEvent(event: Event): boolean;
   /** ReviewModeHooks.onPointerMove. Returns true when the event was the surface's and was stopped. */
@@ -325,7 +324,7 @@ export function createPaintSurface(options: PaintSurfaceOptions): PaintSurface {
     const cache = new WeakMap<Element, Element | null>();
     const layer = layerOf(host, { cache });
     if (tool === "area") {
-      if (draft.beginStroke(host, x, y, options.brush(), layer) === "limit_reached") {
+      if (draft.beginStroke(host, x, y, layer) === "limit_reached") {
         options.onStrokeEnd?.({ kind: "limit_reached" });
         return;
       }
@@ -349,7 +348,6 @@ export function createPaintSurface(options: PaintSurfaceOptions): PaintSurface {
       g.y = event.clientY;
       draft.moveArrow(g.x, g.y);
     }
-    options.onPointerPosition?.(event.clientX, event.clientY);
     options.onDraw?.();
   }
 
@@ -369,10 +367,10 @@ export function createPaintSurface(options: PaintSurfaceOptions): PaintSurface {
     release(g.pointerId);
     if (g.tool === "area") {
       const result = draft.endStroke();
-      report(result.kind === "added");
+      report(result.kind === "accepted");
       options.onStrokeEnd?.(result);
-      if (result.kind === "tiny") {
-        // A lone gesture under 8 by 8 px is a click: no Area, the Element_Tool selection runs.
+      if (result.kind === "tiny" && draft.isEmpty()) {
+        // A gesture under 8 by 8 px is a click: with no Markup yet, the Element_Tool selection runs.
         const target = hostElementAt(result.clientX, result.clientY);
         if (target !== null) options.onSelect?.(target, result.clientX, result.clientY);
       }
@@ -447,7 +445,6 @@ export function createPaintSurface(options: PaintSurfaceOptions): PaintSurface {
     if (hitTest(pointer.clientX, pointer.clientY) !== element) return false;
     block(event);
     if (type === "pointerdown") begin(pointer);
-    else if (type === "pointermove") options.onPointerPosition?.(pointer.clientX, pointer.clientY);
     return true;
   }
 
@@ -494,6 +491,7 @@ export function createPaintSurface(options: PaintSurfaceOptions): PaintSurface {
 
     onPointerEvent: route,
     onPointerMove: route,
+    cancelGesture,
     hostElementAt,
 
     destroy() {

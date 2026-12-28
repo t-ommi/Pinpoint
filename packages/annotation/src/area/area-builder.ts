@@ -6,7 +6,7 @@
 // 1. Empty check: no Stroke, Arrow or base shape gives `empty`.
 // 2. Layer check: Strokes and Arrows over more than one layer give `mixed_layers`.
 // 3. Viewport geometry: every Stroke, Arrow and base shape in viewport px with the current host
-//    boxes, and the bounding box `B` (brush radius and Arrow endpoint margin included).
+//    boxes, and the bounding box `B` (brush radius, none for a lasso, and Arrow endpoint margin included).
 // 4. Reference element: `chooseReference`, skipping the Pinpoint_UI_Root.
 // 5. Area shape: `computeArea` (or `computeAreaSliced` with a scheduler); `too_complex` on refusal.
 // 6. Reference_Anchor: the Anchor_Generator at the center of `B`; `anchor_failed` on error.
@@ -120,7 +120,9 @@ function toViewport(draft: DraftSnapshot, rectOf: (el: Element) => Rect): Viewpo
     }
     strokes.push({
       points: p.map((v, k) => v + (k % 2 === 0 ? r.left : r.top)),
+      // A lasso carries brush 0 and is filled as a closed polygon; a legacy path stamps capsules.
       brush: stroke.brush,
+      shape: stroke.shape,
     });
   }
   const arrows: AreaArrowInput[] = draft.arrows.map((a) => {

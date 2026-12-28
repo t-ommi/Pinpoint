@@ -9,7 +9,8 @@
 // - a separate, fully opaque Arrow canvas: a 3 px accent line over a 5 px light halo, with a
 //   14 px arrowhead (Req 15.6);
 // - dashed, numbered outlines of the draft Group_Items (Req 16.3);
-// - the brush preview ring, the only cursor of the Area_Tool (Req 2.2).
+// - lasso Strokes: a filled closed polygon with a dashed outline. A Stroke in progress is closed
+//   by a segment back to its first point. The surface sets the crosshair cursor.
 //
 // Frames follow the PositionLoop pattern: `draw`, `redraw`, page scroll, viewport resize and
 // size changes of the observed hosts share one animation frame, so the layer draws at most once
@@ -18,14 +19,13 @@
 // each host's box once. During a Stroke it draws only the new segment; it redraws everything
 // after a scroll, a resize, a host move, an undo or any other `redraw` (Req 2.3, 2.7).
 //
-// Integration: PaintSurface `onDraw` is `draw`, `onPointerPosition` is `pointerAt`, and the
+// Integration: PaintSurface `onDraw` is `draw`, and the
 // ToolController's `layer` port is this object.
 import { tokens } from "@pinpoint/shared";
 import { el } from "../dom";
 import { createPositionLoop, type PositionLoop } from "../position-loop";
 import {
   ARROW_CANVAS_CLASS,
-  BRUSH_PREVIEW_CLASS,
   GROUP_OUTLINE_BADGE_CLASS,
   GROUP_OUTLINE_CLASS,
   PAINT_CANVAS_CLASS,
@@ -44,6 +44,11 @@ export const ARROW_HALO_PX = 5;
 export const ARROW_HEAD_PX = 14;
 /** Width of the dark ring under the Arrow selected in the MarkupPanel, CSS px. */
 export const ARROW_SELECTED_PX = 9;
+
+/** Width of the dashed lasso outline, CSS px. */
+export const LASSO_OUTLINE_PX = 2;
+/** Dash pattern of the lasso outline, CSS px. Static: it does not animate. */
+export const LASSO_DASH: readonly number[] = [6, 4];
 
 /** Canvas colors: canvases cannot read CSS variables, so they take the token values. */
 export const PAINT_COLORS = {
@@ -83,7 +88,8 @@ export type PaintContext = Pick<
   | "lineJoin"
   | "strokeStyle"
   | "fillStyle"
->;
+> &
+  Partial<Pick<CanvasRenderingContext2D, "setLineDash">>;
 
 /**
  * One draft Group_Item outline. The narrow input of the GroupDraft (task 9.1): an element whose
@@ -101,8 +107,6 @@ export interface PaintLayerOptions {
   ui: UiRoot;
   /** The one MarkupDraft the ToolController owns. */
   draft: MarkupDraft;
-  /** Brush preview diameter: the Brush_Size while the Area_Tool is active, otherwise null. */
-  previewBrush?: () => number | null;
   /** The Arrow selected in the MarkupPanel, drawn with an extra dark ring. */
   selectedArrow?: () => number | null;
 
@@ -115,20 +119,14 @@ export interface PaintLayerOptions {
 }
 
 export interface PaintLayer extends LayerPort {
-  /** The container of the canvases, outlines and brush preview. */
+  /** The container of the canvases, and outlines. */
   readonly element: HTMLDivElement;
   readonly strokeCanvas: HTMLCanvasElement;
   readonly arrowCanvas: HTMLCanvasElement;
-  readonly preview: HTMLDivElement;
   /** PaintSurface `onDraw`: draws the gesture in progress in the next frame, incrementally. */
   draw(): void;
   /** Draws everything again in the next frame (undo, clear, delete, Escape, tool changes). */
   redraw(): void;
-  /** PaintSurface `onPointerPosition`: moves the brush preview to a viewport point. */
-  pointerAt(clientX: number, clientY: number): void;
-  /** Re-reads `previewBrush`: resizes the preview, or hides it outside the Area_Tool. */
-  syncPreview(): void;
-  hidePreview(): void;
   /** Replaces the numbered outlines of the draft Group_Items. */
   setGroupItems(items: readonly GroupOutline[]): void;
   /** Removes everything drawn, the container and every listener (Review_Mode off; Req 12.2). */
@@ -184,7 +182,6 @@ export function createPaintLayer(options: PaintLayerOptions): PaintLayer {
     }));
   const pixelRatio = options.pixelRatio ?? (() => view?.devicePixelRatio || 1);
   const getContext = options.getContext ?? defaultGetContext;
-  const previewBrush = options.previewBrush ?? (() => null);
   const selectedArrow = options.selectedArrow ?? (() => null);
 
   const aria = { "aria-hidden": "true" };
@@ -197,12 +194,10 @@ export function createPaintLayer(options: PaintLayerOptions): PaintLayer {
     attrs: aria,
   });
   const outlines = el(doc, "div");
-  const preview = el(doc, "div", { className: BRUSH_PREVIEW_CLASS, attrs: { hidden: "" } });
   const element = el(doc, "div", { className: PAINT_LAYER_CLASS, attrs: aria }, [
     strokeCanvas,
     arrowCanvas,
     outlines,
-    preview,
   ]);
 
   const loop: PositionLoop = createPositionLoop(view, frame);
@@ -222,9 +217,6 @@ export function createPaintLayer(options: PaintLayerOptions): PaintLayer {
 
   let groupItems: readonly GroupOutline[] = [];
   const groupNodes: HTMLDivElement[] = [];
-
-  let pointer: { x: number; y: number } | null = null;
-  let previewSize: number | null = null;
 
   /** Keeps the container directly after the overlay, so a later-mounted surface sits above it. */
   function place(): void {
@@ -269,11 +261,40 @@ export function createPaintLayer(options: PaintLayerOptions): PaintLayer {
     ctx.fillStyle = PAINT_COLORS.ink;
   }
 
+  /**
+   * A lasso: the closed polygon filled opaque (the canvas opacity makes it translucent), then a
+   * static dashed outline. The outline closes back to the first point, so a Stroke in progress
+   * shows the closing segment. A lasso is always drawn whole, because its fill changes with
+   * every new point.
+   */
+  function drawLasso(ctx: PaintContext, s: Stroke, box: LayerRect): void {
+    const p = s.points;
+    const n = Math.floor(p.length / 2);
+    if (n < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(box.left + p[0]!, box.top + p[1]!);
+    for (let i = 1; i < n; i++) ctx.lineTo(box.left + p[i * 2]!, box.top + p[i * 2 + 1]!);
+    ctx.closePath();
+    ctx.fillStyle = PAINT_COLORS.ink;
+    ctx.fill();
+    ctx.lineWidth = LASSO_OUTLINE_PX;
+    ctx.lineCap = "butt";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = PAINT_COLORS.selected;
+    ctx.setLineDash?.([...LASSO_DASH]);
+    ctx.stroke();
+    ctx.setLineDash?.([]);
+  }
+
   /** Draws the points of `s` from point index `from`, offset by the host box. */
   function drawStroke(ctx: PaintContext, s: Stroke, box: LayerRect, from = 0): void {
     const p = s.points;
     const n = Math.floor(p.length / 2);
     if (n === 0) return;
+    if (s.shape === "lasso") {
+      drawLasso(ctx, s, box);
+      return;
+    }
     ink(ctx, s.brush);
     if (s.shape === "rect") {
       if (n < 2) return;
@@ -356,8 +377,7 @@ export function createPaintLayer(options: PaintLayerOptions): PaintLayer {
       !draft.isEmpty() ||
       draft.activeStroke() !== null ||
       draft.activeArrow() !== null ||
-      groupItems.length > 0 ||
-      !preview.hidden
+      groupItems.length > 0
     );
   }
 
@@ -456,6 +476,10 @@ export function createPaintLayer(options: PaintLayerOptions): PaintLayer {
     // The previous Stroke ended or was replaced. An added Stroke arrives with `redraw`; a
     // cancelled or tiny one must disappear.
     if (lastActive !== null && active !== lastActive) full = true;
+    // A lasso in progress redraws whole: its fill and closing segment change with each point.
+    if (active !== null && active.shape === "lasso" && active.points.length / 2 > drawnPoints) {
+      full = true;
+    }
 
     if (strokeCtx) {
       if (full) {
@@ -496,24 +520,6 @@ export function createPaintLayer(options: PaintLayerOptions): PaintLayer {
     full = false;
   }
 
-  function showPreviewAt(x: number, y: number): void {
-    const brush = previewBrush();
-    if (brush === null || !(brush > 0)) {
-      preview.hidden = true;
-      return;
-    }
-    if (previewSize !== brush) {
-      previewSize = brush;
-      preview.style.width = `${brush}px`;
-      preview.style.height = `${brush}px`;
-    }
-    preview.style.transform = `translate(${x - brush / 2}px, ${y - brush / 2}px)`;
-    if (preview.hidden) {
-      preview.hidden = false;
-      place();
-    }
-  }
-
   function buildOutlines(items: readonly GroupOutline[]): void {
     while (groupNodes.length > items.length) groupNodes.pop()!.remove();
     while (groupNodes.length < items.length) {
@@ -534,7 +540,6 @@ export function createPaintLayer(options: PaintLayerOptions): PaintLayer {
     element,
     strokeCanvas,
     arrowCanvas,
-    preview,
 
     draw() {
       if (!destroyed) loop.schedule();
@@ -543,25 +548,7 @@ export function createPaintLayer(options: PaintLayerOptions): PaintLayer {
     redraw() {
       if (destroyed) return;
       full = true;
-      layer.syncPreview();
       loop.schedule();
-    },
-
-    pointerAt(clientX, clientY) {
-      if (destroyed) return;
-      pointer = { x: clientX, y: clientY };
-      showPreviewAt(clientX, clientY);
-    },
-
-    syncPreview() {
-      if (destroyed) return;
-      if (pointer === null) preview.hidden = true;
-      else showPreviewAt(pointer.x, pointer.y);
-    },
-
-    hidePreview() {
-      pointer = null;
-      preview.hidden = true;
     },
 
     setGroupItems(items) {
@@ -573,7 +560,6 @@ export function createPaintLayer(options: PaintLayerOptions): PaintLayer {
 
     clear() {
       if (destroyed) return;
-      layer.hidePreview();
       groupItems = [];
       buildOutlines(groupItems);
       detach();

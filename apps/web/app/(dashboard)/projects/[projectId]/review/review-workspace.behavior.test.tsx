@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 // Bridge and workspace tests for the Review_Workspace page (task 14.14; Req 26.2, 26.3, 26.9,
 // 27.1, 27.2, 27.7). `fetch` is a stub server; Bridge messages are dispatched on `window` as if
 // posted by the iframe. Every `postMessage` on the iframe window and on the workspace window is
@@ -214,5 +214,139 @@ describe("ReviewWorkspace Bridge", () => {
     );
     expect(sentTypes(first.spy)).toEqual(["handshake.ack"]);
     w.expectTargetsOnly(SITE);
+  });
+});
+
+// Preservation tests (review-workspace-iframe-visibility, task 2.1; Req 3.2, 3.3, 3.4, 3.5).
+// They describe behavior outside the bug condition and pass on the code before the layout fix.
+describe("ReviewWorkspace selection and states (preserved)", () => {
+  const ID_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const ID_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const feedback = (id: string, title: string) => ({
+    id,
+    projectId: PID,
+    pageId: "33333333-3333-4333-8333-333333333333",
+    canonicalUrl: `${SITE}/`,
+    authorId: "44444444-4444-4444-8444-444444444444",
+    authorName: "Ada",
+    title,
+    body: "Body",
+    category: "Bug",
+    status: "Open",
+    anchor: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    resolvedAt: null,
+  });
+  const serve = (list: () => Response | Promise<Response>) =>
+    fetchMock.mockImplementation(async (input: string) => {
+      if (input.endsWith("/review-token")) return json(TOKEN_1);
+      if (input.includes("/feedback?pageUrl=")) return list();
+      return json({ items: [] });
+    });
+
+  let scrolled: MockInstance;
+  beforeEach(() => {
+    scrolled = vi.fn() as unknown as MockInstance;
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      writable: true,
+      value: scrolled,
+    });
+  });
+  afterEach(() => {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  const scrolledTargets = () => scrolled.mock.contexts as Element[];
+
+  async function connectWithTwoItems(locatedB = true) {
+    serve(() => json({ items: [feedback(ID_A, "First item"), feedback(ID_B, "Second item")] }));
+    const w = renderWorkspace();
+    await flush();
+    w.deliver(createBridgeMessage("handshake.request", { pageUrl: `${SITE}/` }));
+    await flush();
+    w.deliver(
+      createBridgeMessage("feedback.state", {
+        items: [
+          { id: ID_A, pinNumber: 1, located: true },
+          { id: ID_B, pinNumber: 2, located: locatedB },
+        ],
+      }),
+    );
+    await flush();
+    scrolled.mockClear();
+    return w;
+  }
+
+  it("selects the thread and scrolls its entry into view on pin.activated", async () => {
+    const w = await connectWithTwoItems();
+    w.deliver(createBridgeMessage("pin.activated", { feedbackId: ID_B }));
+    await flush();
+    const entry = w.container.querySelector(`li[data-feedback-id="${ID_B}"]`) as HTMLElement;
+    expect(entry.getAttribute("data-selected")).toBe("true");
+    expect(scrolledTargets()).toContain(entry);
+    expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
+  });
+
+  it("opens an Unlocated item without a Widget scroll or Pin activation", async () => {
+    const w = await connectWithTwoItems(false);
+    const before = w.current.spy.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: /^Pin 2/ }));
+    await flush();
+    const entry = w.container.querySelector(`li[data-feedback-id="${ID_B}"]`) as HTMLElement;
+    expect(entry.getAttribute("data-selected")).toBe("true");
+    expect(entry.textContent).toContain("Unlocated");
+    // Only the existing thread.select goes to the Widget: no extra message after it.
+    const sent = w.current.spy.mock.calls.slice(before).map(([m]) => (m as BridgeMessage).type);
+    expect(sent).toEqual(["thread.select"]);
+    // The workspace asks the browser to scroll the sidebar entry only, not the iframe element.
+    expect(scrolledTargets()).not.toContain(w.current.frame);
+    w.expectTargetsOnly(SITE);
+  });
+
+  it("closes the open thread when it is selected again", async () => {
+    const w = await connectWithTwoItems();
+    const button = screen.getByRole("button", { name: /^Pin 1/ });
+    fireEvent.click(button);
+    await flush();
+    const entry = w.container.querySelector(`li[data-feedback-id="${ID_A}"]`) as HTMLElement;
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(entry.getAttribute("data-selected")).toBe("true");
+    const sentAfterOpen = w.current.spy.mock.calls.length;
+    scrolled.mockClear();
+
+    fireEvent.click(button);
+    await flush();
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(entry.hasAttribute("data-selected")).toBe(false);
+    expect(w.current.spy.mock.calls.length).toBe(sentAfterOpen);
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
+  it("renders the empty state without a list region", async () => {
+    serve(() => json({ items: [] }));
+    const w = renderWorkspace();
+    await flush();
+    expect(screen.queryByText(/No Feedback/i) ?? screen.queryByText(/leave Feedback/)).toBeTruthy();
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(w.container.querySelector("ol")).toBeNull();
+  });
+
+  it("renders the loading state without a list region", async () => {
+    serve(() => new Promise<Response>(() => {}));
+    const w = renderWorkspace();
+    await flush();
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(w.container.querySelector("ol")).toBeNull();
+    expect(screen.getByText("Open count loading")).toBeTruthy();
+  });
+
+  it("renders the error state without a list region", async () => {
+    serve(() => json({ error: "x" }, 500));
+    const w = renderWorkspace();
+    await flush();
+    expect(screen.getByText(/The Feedback could not be loaded/)).toBeTruthy();
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(w.container.querySelector("ol")).toBeNull();
   });
 });

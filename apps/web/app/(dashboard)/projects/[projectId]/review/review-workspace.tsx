@@ -448,62 +448,71 @@ export function ReviewWorkspace({
               }
             />
           ) : (
-            <ol className="flex flex-col gap-2">
-              {entries.map((entry) => (
-                <SidebarItem
-                  key={entry.feedback.id}
-                  entry={entry}
-                  selected={entry.feedback.id === selectedId}
-                  onSelect={() => selectThread(entry.feedback.id)}
-                  onReattach={
-                    canReattach && entry.located === false
-                      ? () => startReattach(entry.feedback.id)
-                      : undefined
-                  }
-                  reattaching={entry.feedback.id === reattachingId}
-                  reattachRef={(node) => {
-                    if (node === null) reattachButtons.current.delete(entry.feedback.id);
-                    else reattachButtons.current.set(entry.feedback.id, node);
-                  }}
-                  itemRef={(node) => {
-                    if (node === null) entryRefs.current.delete(entry.feedback.id);
-                    else entryRefs.current.set(entry.feedback.id, node);
-                  }}
-                >
-                  {entry.feedback.id === selectedId ? (
-                    <SidebarThread
-                      // A Markup change remounts the thread with the refetched Feedback (Req 17.11).
-                      key={`${entry.feedback.id}:${entry.feedback.markupVersion ?? ""}:${entry.feedback.markupEditedAt ?? ""}`}
-                      projectId={projectId}
-                      role={role}
-                      feedback={entry.feedback}
-                      unlocated={entry.located === false}
-                      moved={entry.moved}
-                      pinNumber={entry.pinNumber}
-                      unlocatedItems={entry.unlocatedItems}
-                      // Per-item reattach sends `group`, so it needs `canEditMarkup` (Req 16.12, 17.9).
-                      onItemReattach={
-                        canReattach && markupReady && entry.feedback.canEditMarkup === true
-                          ? (itemIndex) => startItemReattach(entry.feedback.id, itemIndex)
-                          : undefined
-                      }
-                      itemReattachDisabled={reattachingId !== null}
-                      // Located Feedback only, while Review_Mode is on (Req 17.1, 17.12).
-                      onEditMarkup={
-                        markupReady &&
-                        reviewMode &&
-                        reattachingId === null &&
-                        entry.located === true &&
-                        entry.feedback.canEditMarkup === true
-                          ? () => startMarkupEdit(entry.feedback.id)
-                          : undefined
-                      }
-                      onChange={onThreadChanged}
-                    />
-                  ) : null}
-                </SidebarItem>
-              ))}
-            </ol>
+            // Bounded, focusable scroll region so a long list does not lengthen the page
+            // (axe scrollable-region-focusable, Req 29.4).
+            <div
+              role="region"
+              aria-label="Feedback list"
+              tabIndex={0}
+              className="max-h-[60vh] overflow-y-auto lg:max-h-[calc(100vh-10rem)]"
+            >
+              <ol className="flex flex-col gap-2">
+                {entries.map((entry) => (
+                  <SidebarItem
+                    key={entry.feedback.id}
+                    entry={entry}
+                    selected={entry.feedback.id === selectedId}
+                    onSelect={() => selectThread(entry.feedback.id)}
+                    onReattach={
+                      canReattach && entry.located === false
+                        ? () => startReattach(entry.feedback.id)
+                        : undefined
+                    }
+                    reattaching={entry.feedback.id === reattachingId}
+                    reattachRef={(node) => {
+                      if (node === null) reattachButtons.current.delete(entry.feedback.id);
+                      else reattachButtons.current.set(entry.feedback.id, node);
+                    }}
+                    itemRef={(node) => {
+                      if (node === null) entryRefs.current.delete(entry.feedback.id);
+                      else entryRefs.current.set(entry.feedback.id, node);
+                    }}
+                  >
+                    {entry.feedback.id === selectedId ? (
+                      <SidebarThread
+                        // A Markup change remounts the thread with the refetched Feedback (Req 17.11).
+                        key={`${entry.feedback.id}:${entry.feedback.markupVersion ?? ""}:${entry.feedback.markupEditedAt ?? ""}`}
+                        projectId={projectId}
+                        role={role}
+                        feedback={entry.feedback}
+                        unlocated={entry.located === false}
+                        moved={entry.moved}
+                        pinNumber={entry.pinNumber}
+                        unlocatedItems={entry.unlocatedItems}
+                        // Per-item reattach sends `group`, so it needs `canEditMarkup` (Req 16.12, 17.9).
+                        onItemReattach={
+                          canReattach && markupReady && entry.feedback.canEditMarkup === true
+                            ? (itemIndex) => startItemReattach(entry.feedback.id, itemIndex)
+                            : undefined
+                        }
+                        itemReattachDisabled={reattachingId !== null}
+                        // Located Feedback only, while Review_Mode is on (Req 17.1, 17.12).
+                        onEditMarkup={
+                          markupReady &&
+                          reviewMode &&
+                          reattachingId === null &&
+                          entry.located === true &&
+                          entry.feedback.canEditMarkup === true
+                            ? () => startMarkupEdit(entry.feedback.id)
+                            : undefined
+                        }
+                        onChange={onThreadChanged}
+                      />
+                    ) : null}
+                  </SidebarItem>
+                ))}
+              </ol>
+            </div>
           )}
         </aside>
       </div>

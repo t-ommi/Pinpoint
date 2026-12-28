@@ -15,7 +15,8 @@ The monorepo contains:
 | `e2e`             | Playwright Acceptance_Suite                                                |
 
 For hosting, environment variables in production and the release checklist, see
-[docs/deployment.md](docs/deployment.md).
+[docs/deployment.md](docs/deployment.md). For features planned after the MVP, see
+[docs/roadmap.md](docs/roadmap.md).
 
 ## Using Pinpoint
 

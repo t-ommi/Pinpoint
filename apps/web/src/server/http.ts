@@ -438,12 +438,14 @@ export const defaultRouteDeps: RouteDeps = {
 
 /** How a handler was built, recorded so the route inventory test can audit every route file. */
 export type PipelineRouteInfo =
-  | { kind: "preflight" }
+  | { kind: "preflight"; methods: readonly string[] }
   | {
       kind: "route";
       params: z.ZodType | undefined;
       query: z.ZodType | undefined;
       body: z.ZodType | undefined;
+      /** Whether the route counts toward the write rate limit (MVP Req 31.4). */
+      rateLimit: boolean;
     };
 
 const pipelineHandlers = new WeakMap<RouteHandler, PipelineRouteInfo>();
@@ -490,7 +492,7 @@ export function definePreflight(
     }
     return preflightResponse(decision, methods, { "x-request-id": requestId });
   };
-  pipelineHandlers.set(handler, { kind: "preflight" });
+  pipelineHandlers.set(handler, { kind: "preflight", methods: [...methods] });
   return handler;
 }
 
@@ -685,6 +687,7 @@ export function defineRoute<
     params: config.params,
     query: config.query,
     body: config.body,
+    rateLimit: config.rateLimit === true,
   });
   return handler;
 }

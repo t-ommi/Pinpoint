@@ -91,7 +91,8 @@ const scenario = fc
     ),
   );
 
-const deleted = <T extends { deletedAt: Date | null }>(row: T) => row.deletedAt !== null;
+/** `DeletedFeedbackRow.deletedAt` is optional in the type; the rows here always set it. */
+const deleted = <T extends { deletedAt?: Date | null }>(row: T) => row.deletedAt != null;
 
 describe("Property 19: Deleted_View grouping", () => {
   it("groups deleted Feedback and lone deleted Replies, newest first", () => {
@@ -104,7 +105,10 @@ describe("Property 19: Deleted_View grouping", () => {
         const topReplies = items.flatMap((i) => (i.type === "Reply" ? [i] : []));
 
         // Every deleted Feedback once, and nothing else of type Feedback.
-        const expectedFb = fbs.filter(deleted).map((f) => f.id).sort();
+        const expectedFb = fbs
+          .filter(deleted)
+          .map((f) => f.id)
+          .sort();
         expect(topFeedback.map((i) => i.feedback.id).sort()).toEqual(expectedFb);
 
         // Each deleted Feedback nests exactly its non-deleted Replies.

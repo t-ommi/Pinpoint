@@ -10,12 +10,7 @@ import { createComposer, type Composer } from "../src/composer";
 import { createReviewModeController, type ReviewModeController } from "../src/review-mode";
 import { createNotice, type Notice } from "../src/notice";
 import { MAX_LASSO_POINTS } from "../src/paint/lasso";
-import {
-  createMarkupDraft,
-  FLOW,
-  MAX_LASSOS,
-  type MarkupDraft,
-} from "../src/paint/markup-draft";
+import { createMarkupDraft, FLOW, MAX_LASSOS, type MarkupDraft } from "../src/paint/markup-draft";
 import { createPaintLayer, type PaintLayer } from "../src/paint/paint-layer";
 import { createPaintSurface, type PaintSurface } from "../src/paint/paint-surface";
 import { createAreaDoneFlow, DONE_MESSAGES, type AreaDoneFlow } from "../src/tools/area-done";
@@ -169,9 +164,30 @@ afterEach(() => {
 
 describe("collinear Lasso (Req 2.3)", () => {
   it.each([
-    ["horizontal", [[100, 200], [150, 200], [200, 200]] as [number, number][]],
-    ["diagonal", [[100, 200], [140, 240], [180, 280]] as [number, number][]],
-    ["out and back", [[100, 200], [200, 200], [100, 200]] as [number, number][]],
+    [
+      "horizontal",
+      [
+        [100, 200],
+        [150, 200],
+        [200, 200],
+      ] as [number, number][],
+    ],
+    [
+      "diagonal",
+      [
+        [100, 200],
+        [140, 240],
+        [180, 280],
+      ] as [number, number][],
+    ],
+    [
+      "out and back",
+      [
+        [100, 200],
+        [200, 200],
+        [100, 200],
+      ] as [number, number][],
+    ],
   ])("discards a %s path, adds nothing and asks for a closed loop", (_name, path) => {
     drag(path);
     expect(draft.strokes()).toHaveLength(0);

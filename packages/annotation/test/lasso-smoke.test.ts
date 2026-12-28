@@ -56,7 +56,7 @@ describe("lasso smoke: no brush controls (Req 5.1, 5.2, 1.6)", () => {
   });
 
   it("announces the tool as Lasso", () => {
-    const live = () => ui.shadow.querySelector('[aria-live]')?.textContent ?? "";
+    const live = () => ui.shadow.querySelector("[aria-live]")?.textContent ?? "";
     tools.setTool("area");
     expect(live()).toContain("Lasso");
     expect(live()).not.toMatch(/brush/i);

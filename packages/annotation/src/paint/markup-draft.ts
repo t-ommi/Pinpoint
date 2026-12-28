@@ -136,12 +136,7 @@ export interface MarkupDraft {
   canUndo(): boolean;
 
   // Pointer gestures, in viewport coordinates.
-  beginStroke(
-    host: Element,
-    clientX: number,
-    clientY: number,
-    layer: LayerKey,
-  ): BeginResult;
+  beginStroke(host: Element, clientX: number, clientY: number, layer: LayerKey): BeginResult;
   /** Adds a point to the active Stroke, up to 2000 points; `layer` is given for layer samples. */
   extendStroke(clientX: number, clientY: number, layer?: LayerKey): void;
   endStroke(): LassoResult;
@@ -287,7 +282,6 @@ export function createMarkupDraft(rectOf: RectOf, init?: MarkupDraftInit): Marku
         };
       }
       if (kind === "degenerate") return { kind: "degenerate" };
-
 
       const added: Stroke = done;
       strokes.push(added);

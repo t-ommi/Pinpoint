@@ -148,7 +148,10 @@ function maxError(lasso: readonly number[], area: AreaV1): { distance: number; w
     const inLasso = lassoMask[idx] === 1;
     const d = inLasso ? boundaryDistance(output, x, y) : boundaryDistance([lasso], x, y);
     if (d > worst.distance) {
-      worst = { distance: d, where: `${inLasso ? "lasso_not_covered" : "output_not_lasso"} (${x}, ${y})` };
+      worst = {
+        distance: d,
+        where: `${inLasso ? "lasso_not_covered" : "output_not_lasso"} (${x}, ${y})`,
+      };
     }
   }
   return worst;
@@ -159,7 +162,10 @@ describe("Property 1: Lasso fidelity", () => {
     let succeeded = 0;
     fc.assert(
       fc.property(polygonArb, (lasso) => {
-        const result = computeArea({ strokes: [{ shape: "lasso", brush: 0, points: lasso }], arrows: [] }, ref);
+        const result = computeArea(
+          { strokes: [{ shape: "lasso", brush: 0, points: lasso }], arrows: [] },
+          ref,
+        );
         if (!result.ok) {
           expect(result.error.reason).toBe("too_complex");
           return;

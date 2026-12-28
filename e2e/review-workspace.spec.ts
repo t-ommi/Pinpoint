@@ -291,7 +291,9 @@ test("the iframe stays in the viewport with 30 Feedback items on one Page", asyn
 
   // 800x900, below the large breakpoint, the sidebar is stacked under the iframe (Req 1.3).
   await open(800, 900);
-  const narrowPin25 = entries.filter({ has: page.getByRole("img", { name: "Pin 25", exact: true }) });
+  const narrowPin25 = entries.filter({
+    has: page.getByRole("img", { name: "Pin 25", exact: true }),
+  });
   await narrowPin25.scrollIntoViewIfNeeded();
   await narrowPin25.locator("button[aria-expanded]").click();
   await expect.soft(narrowPin25).toHaveAttribute("data-selected", "true");

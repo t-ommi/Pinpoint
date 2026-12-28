@@ -240,14 +240,9 @@ describe("PaintLayer frames", () => {
     flush();
     let log = strokeCtx.take();
     expect(log.some((l) => l.startsWith("clearRect"))).toBe(true);
-    expect(log.filter((l) => /^(moveTo|lineTo)/.test(l) || ["closePath", "fill", "stroke"].includes(l))).toEqual([
-      "moveTo(10,20)",
-      "lineTo(20,20)",
-      "lineTo(30,25)",
-      "closePath",
-      "fill",
-      "stroke",
-    ]);
+    expect(
+      log.filter((l) => /^(moveTo|lineTo)/.test(l) || ["closePath", "fill", "stroke"].includes(l)),
+    ).toEqual(["moveTo(10,20)", "lineTo(20,20)", "lineTo(30,25)", "closePath", "fill", "stroke"]);
 
     draft.extendStroke(40, 30);
     layer.draw();

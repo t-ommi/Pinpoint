@@ -13,7 +13,11 @@ const evenCoord = fc.integer({ min: 10, max: 300 }).map((v) => v * 2);
 
 // A star-shaped polygon: distinct even-integer points sorted by angle around their centroid.
 const polygon = fc
-  .uniqueArray(fc.tuple(evenCoord, evenCoord), { minLength: 3, maxLength: 12, selector: ([x, y]) => `${x},${y}` })
+  .uniqueArray(fc.tuple(evenCoord, evenCoord), {
+    minLength: 3,
+    maxLength: 12,
+    selector: ([x, y]) => `${x},${y}`,
+  })
   .map((pts) => {
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
     const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;

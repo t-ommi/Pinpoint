@@ -412,7 +412,9 @@ describe("Escape order", () => {
     expect(escapeStep(none)).toBeNull();
     expect(escapeStep({ ...none, arrowInProgress: true, hasMarkup: true })).toBe("cancelArrow");
     expect(escapeStep({ ...none, lassoInProgress: true, hasMarkup: true })).toBe("cancelLasso");
-    expect(escapeStep({ ...none, arrowInProgress: true, lassoInProgress: true })).toBe("cancelArrow");
+    expect(escapeStep({ ...none, arrowInProgress: true, lassoInProgress: true })).toBe(
+      "cancelArrow",
+    );
     expect(escapeStep({ ...none, hasMarkup: true, groupSize: 1 })).toBe("discardMarkup");
     expect(escapeStep({ ...none, hasMarkup: true, composerOpen: true })).toBeNull();
     expect(escapeStep({ ...none, groupSize: 1 })).toBe("askDiscardGroup");

@@ -4,8 +4,8 @@
 // only `anchor`, so each Feedback item must show exactly one element Pin: at the Reference_Anchor
 // for Area_Feedback, at the Primary_Item for Group_Feedback, and the other Feedback unchanged.
 //
-// Where the previous build comes from. CI builds the Widget from the merge-base with `main` and
-// copies it to `apps/demo/legacy/dist/widget.js` (gitignored); the Demo_Site dev server serves it
+// Where the previous build comes from. CI builds the Widget from LEGACY_WIDGET_REF in ci.yml (the
+// last `main` commit before annotation-tools merged) and copies it to `apps/demo/legacy/dist/widget.js` (gitignored); the Demo_Site dev server serves it
 // as `/legacy/widget.js`, and `?widgetSrc=/legacy/widget.js` puts it in the Widget_Snippet. The
 // dev server also proxies `/api` to the Pinpoint_App, because that build calls the origin of its
 // own `src`. Its sign-in popup (`/widget-auth`) is not proxied, so the Review_Token is stored in
@@ -15,7 +15,7 @@
 // instead, so a broken build step cannot hide the scenario. To build the file locally, run the
 // same steps as the CI job (bash):
 //
-//   base="$(git merge-base HEAD origin/main)"
+//   base=66f70ff6f70abaffe5357d3e2a699b86368ae5a6   # LEGACY_WIDGET_REF in ci.yml
 //   git worktree add --detach /tmp/legacy-widget "$base"
 //   (cd /tmp/legacy-widget && pnpm install --frozen-lockfile && pnpm --filter @pinpoint/widget build)
 //   mkdir -p apps/demo/legacy/dist
@@ -133,8 +133,8 @@ test("the previous Widget build shows Area and Group Feedback as one element Pin
   if (!process.env.CI) {
     test.skip(
       legacy.status() === 404,
-      `No previous Widget build at apps/demo/legacy/dist/widget.js. Build it from the ` +
-        `merge-base with main as described at the top of this file.`,
+      `No previous Widget build at apps/demo/legacy/dist/widget.js. Build it from ` +
+        `LEGACY_WIDGET_REF as described at the top of this file.`,
     );
   }
   expect(legacy.status(), `GET ${LEGACY_WIDGET_PATH}`).toBe(200);

@@ -85,10 +85,7 @@ describe("MarkupDraft tiny gestures (Property 12)", () => {
         const result = draft.endStroke();
 
         // Oracle: extent of the host-relative points the model recorded.
-        const rel = gesture.map((p, i) => [
-          client[i]![0] - p.box.left,
-          client[i]![1] - p.box.top,
-        ]);
+        const rel = gesture.map((p, i) => [client[i]![0] - p.box.left, client[i]![1] - p.box.top]);
         const xs = rel.map(([x]) => x!);
         const ys = rel.map(([, y]) => y!);
         const small =

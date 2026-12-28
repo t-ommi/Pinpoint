@@ -211,81 +211,81 @@ Implementation language is TypeScript throughout, as in the design. Property tes
     - Empty Done message; each error keeps the draft and Review_Mode on; `openFor` placement and payload; cancel keeps Strokes; success clears the PaintLayer; tiny gesture selects the element
     - _Requirements: 3.1, 3.2, 3.4, 3.5, 3.6, 3.7, 14.2_
 
-- [-] 7. Checkpoint - Ensure all tests pass
+- [x] 7. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
   - Then commit every change made since the previous checkpoint, including tasks.md, in one commit whose message names this checkpoint and the section it closes (for example `feat(annotation-tools): checkpoint 4 - storage and API`). Do not push.
 
-- [ ] 8. Render Area_Highlights and Pins
-  - [~] 8.1 Extend the FeedbackStore
+- [x] 8. Render Area_Highlights and Pins
+  - [x] 8.1 Extend the FeedbackStore
     - `feedback-store.ts`: entries carry parsed Markup, per-item Anchors and targets and resolved Content_Anchor targets; each part parsed separately so invalid parts are dropped; `located` uses the first resolved item; `reresolve` retries items and Content_Anchors; `applyMarkup(dto)` and `itemsFor(id)`
     - _Requirements: 8.1, 8.2, 11.4, 16.10, 16.11_
 
-  - [~] 8.2 Write property test for independent item resolution
+  - [x] 8.2 Write property test for independent item resolution
     - **Property 16: Group items resolve independently**
     - **Validates: Requirements 16.10, 16.11**
 
-  - [~] 8.3 Write property test for invalid stored Markup
+  - [x] 8.3 Write property test for invalid stored Markup
     - **Property 17: Invalid stored Markup degrades without data loss**
     - **Validates: Requirements 8.2, 16.13**
 
-  - [~] 8.4 Implement the MarkupResolver
+  - [x] 8.4 Implement the MarkupResolver
     - `render/markup-resolver.ts`: `placeArea(area, refRect, contentRects)` with the reference mapping, the affine map of the first resolved Content_Anchor, the Moved decision (none resolved, or more than 32 px disagreement) and null when the Area is outside the element's visible box
     - _Requirements: 7.3, 8.3, 8.4, 15.9, 19.4, 19.5, 19.6_
 
-  - [~] 8.5 Write property test for placement
+  - [x] 8.5 Write property test for placement
     - **Property 6: Placement follows the Reference element**
     - **Validates: Requirements 7.3, 8.4, 15.9**
 
-  - [~] 8.6 Write property test for Content_Anchor placement
+  - [x] 8.6 Write property test for Content_Anchor placement
     - **Property 10: Content_Anchor placement and the Moved decision**
     - **Validates: Requirements 19.4, 19.5, 19.6**
 
-  - [~] 8.7 Implement the AreaHighlightRenderer
+  - [x] 8.7 Implement the AreaHighlightRenderer
     - `render/area-highlight.ts`: one SVG layer with `pointer-events: none`; even-odd paths with fill, outline and halo; Arrow polygons; updates in the PositionLoop frame only for changed boxes; clip to the Fixed_Container box; full and low emphasis states with a non-color cue; "Hide areas" persisted through `Storage`; reduced-motion styles
     - _Requirements: 7.1, 7.3, 7.4, 7.6, 7.7, 7.8, 8.3, 13.4, 18.5, 18.6_
 
-  - [~] 8.8 Extend the PinRenderer
+  - [x] 8.8 Extend the PinRenderer
     - Pins keyed by Feedback and item index; Area Pins at the placed top-left of `box`, clamped into the viewport while any part is visible; `n.k` labels for Group_Feedback; "!" badge and "may have moved" in the `aria-label`; activating any Pin opens the thread and emphasizes every item
     - _Requirements: 7.2, 7.5, 15.8, 16.8, 16.9, 19.5_
 
-  - [~] 8.9 Write property test for Group Pin labels
+  - [x] 8.9 Write property test for Group Pin labels
     - **Property 15: Group Pin labels**
     - **Validates: Requirements 16.8**
 
-  - [~] 8.10 Write property test for Area Pin placement
+  - [x] 8.10 Write property test for Area Pin placement
     - **Property 24: Area Pin placement**
     - **Validates: Requirements 7.2, 15.8**
 
-  - [~] 8.11 Write unit tests for rendering
+  - [x] 8.11 Write unit tests for rendering
     - Highlight ignores pointer events; emphasis on hover, focus and `thread.select`; "Hide areas" persisted; reduced-motion styles; clip-path for fixed containers; unlocated Reference element; contrast of highlight and Arrow outline token pairs at 3:1 or more
     - _Requirements: 7.4, 7.6, 7.7, 8.1, 8.3, 13.4, 14.2, 15.6, 18.6_
 
-- [ ] 9. Add grouping, reattach and Markup editing
-  - [~] 9.1 Implement the GroupDraft and GroupList
+- [x] 9. Add grouping, reattach and Markup editing
+  - [x] 9.1 Implement the GroupDraft and GroupList
     - `group/group-draft.ts`: Group_Items from element clicks, Area Done and Arrow release while the toggle is on; numbered list with Remove and Clear; one Composer for the Group; single item sent without `group`; Page change confirmation; 413 message keeping the draft; per-item layer check
     - _Requirements: 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 18.8_
 
-  - [~] 9.2 Extend the reattach flow
+  - [x] 9.2 Extend the reattach flow
     - "Select element" sends `patchMarkup` with `area: null` and the version, or the mvp `reattach` without `patchMarkup`; "Repaint" shown only with `patchMarkup` and `canEditMarkup`; `startItem(id, index)` sends the full `anchor`, `area` and `group`; 409 opens the ConflictDialog; other failures keep the mvp behavior
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 16.12_
 
-  - [~] 9.3 Implement the MarkupEditFlow
+  - [x] 9.3 Implement the MarkupEditFlow
     - `markup-edit.ts`: entry shown only with `canEditMarkup`, a located item and `patchMarkup`; stored highlights and Pins hidden during the edit; stored Markup loaded as `base` and draft Arrows; matching tool activated; element replacement; Group item editing with Primary_Item promotion and `group: null` for one item; one `patchMarkup` on save; cancel sends nothing; failures keep the draft open
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.12, 19.8_
 
-  - [~] 9.4 Implement the ConflictDialog
+  - [x] 9.4 Implement the ConflictDialog
     - `conflict.ts`: `role="alertdialog"` with ghost drawing of `current`; "Use theirs" applies `current`; "Keep mine" resends with `current.markupVersion`; a second conflict shows the dialog again; no automatic retry; focus trap, Escape keeps the dialog and the live region announces the conflict
     - _Requirements: 20.9, 20.10, 20.11, 20.12_
 
-  - [~] 9.5 Wire the new components into `initAnnotation` and the In_Page_Panel
+  - [x] 9.5 Wire the new components into `initAnnotation` and the In_Page_Panel
     - Create the ToolController, layers, renderers and flows in `init.ts`; route selections through the Group toggle; destroy everything in `destroy()`; In_Page_Panel shows "Area", "Group · N items", "Markup edited", "May have moved", per-item "Unlocated" with Reattach, and "Edit markup"
     - _Requirements: 1.7, 9.1, 12.2, 12.3, 16.10, 17.1, 17.11, 19.5_
 
-  - [~] 9.6 Write unit tests for grouping, reattach, editing and conflicts
+  - [x] 9.6 Write unit tests for grouping, reattach, editing and conflicts
     - Single-item Group sends no `group`; Page change confirmation; Repaint visibility; element reattach payload; per-item reattach payload; edit entry visibility; hidden stored highlight; Primary_Item promotion; cancel sends nothing; both conflict choices; second conflict; listener cleanup after Review_Mode off and destroy
     - _Requirements: 10.1, 10.3, 12.2, 14.2, 16.4, 16.6, 16.12, 17.1, 17.2, 17.5, 17.7, 20.10, 20.11, 20.13_
 
-- [~] 10. Checkpoint - Ensure all tests pass
+- [-] 10. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
   - Then commit every change made since the previous checkpoint, including tasks.md, in one commit whose message names this checkpoint and the section it closes (for example `feat(annotation-tools): checkpoint 4 - storage and API`). Do not push.
 

@@ -128,6 +128,11 @@ export interface OpenForInput {
   readonly onCancel?: () => void;
   /** The API created Feedback from this input, after the global `onCreated` (Req 3.5). */
   readonly onCreated?: (feedback: FeedbackDTO) => void;
+  /**
+   * The create request for this input failed. The Composer stays open with its values. A
+   * returned non-empty string replaces the failure message shown in the Composer (Req 16.7).
+   */
+  readonly onFailed?: (error: Extract<ApiResult<FeedbackDTO>, { ok: false }>) => string | void;
 }
 
 export interface Composer {
@@ -368,7 +373,11 @@ export function createComposer(options: ComposerOptions): Composer {
     if (mine !== session) return;
     pending = false;
     submitButton.disabled = false;
-    status.textContent = failureMessage(result.kind, result.message);
+    const custom = sent !== null && markup === sent ? sent.onFailed?.(result) : undefined;
+    status.textContent =
+      typeof custom === "string" && custom !== ""
+        ? custom
+        : failureMessage(result.kind, result.message);
   }
 
   form.addEventListener("submit", (event) => {

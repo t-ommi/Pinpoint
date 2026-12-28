@@ -38,6 +38,8 @@ export type ApiResult<T> =
       kind: ApiErrorKind;
       message: string;
       fields?: string[];
+      /** The API error `code` when known, such as `payload_too_large` (annotation-tools 16.7). */
+      code?: string;
       /** Set on a `markup_conflict` 409: the current Feedback (annotation-tools Req 20.9). */
       current?: FeedbackDTO;
     };

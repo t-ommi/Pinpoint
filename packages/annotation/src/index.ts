@@ -18,7 +18,9 @@ export {
   assignPinNumbers,
   createFeedbackStore,
   type FeedbackLoadState,
+  type FeedbackMarkup,
   type FeedbackStore,
+  type FeedbackStoreGroupItem,
   type FeedbackStoreItem,
   type FeedbackStoreOptions,
 } from "./feedback-store";

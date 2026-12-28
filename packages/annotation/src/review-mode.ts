@@ -61,6 +61,11 @@ export interface ReviewModeController extends ReviewModeContext {
   startReattach(feedbackId: string): void;
   /** Enter `editMarkup(feedbackId)`; registers listeners only when coming from `off`. */
   startEdit(feedbackId: string): void;
+  /**
+   * From `reattach` or `editMarkup` back to `select`, keeping the listener set (annotation-tools
+   * design, MarkupEditFlow). No-op while off, in `select` or after destroy.
+   */
+  returnToSelect(): void;
   /** Back to `off`: aborts every listener and removes the outline. No-op while off. */
   disable(): void;
   /** Disable and refuse further transitions. Idempotent. */
@@ -171,6 +176,10 @@ export function createReviewModeController(options: ReviewModeOptions): ReviewMo
       if (state.kind === "editMarkup" && state.feedbackId === feedbackId) return;
       if (state.kind === "off") register();
       setState({ kind: "editMarkup", feedbackId });
+    },
+    returnToSelect() {
+      if (destroyed || state.kind === "off" || state.kind === "select") return;
+      setState(SELECT);
     },
     disable() {
       if (state.kind === "off") return;

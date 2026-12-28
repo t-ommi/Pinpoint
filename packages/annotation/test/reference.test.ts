@@ -192,9 +192,9 @@ describe("chooseReference", () => {
   it("falls back to documentElement when a host is the root", () => {
     const { p1, rectOf } = page();
     const bounds = box(-50, -50, 2000, 4000);
-    expect(
-      chooseReference([document.documentElement, p1], bounds, FLOW, { rectOf })?.element,
-    ).toBe(document.documentElement);
+    expect(chooseReference([document.documentElement, p1], bounds, FLOW, { rectOf })?.element).toBe(
+      document.documentElement,
+    );
   });
 
   it("chooses inside the Fixed_Container when the container contains the Markup", () => {

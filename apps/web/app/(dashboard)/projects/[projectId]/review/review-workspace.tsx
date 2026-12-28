@@ -394,7 +394,7 @@ export function ReviewWorkspace({
       )}
 
       <div className="flex min-w-0 flex-col gap-4 lg:flex-row">
-        <div className="min-w-0 flex-1 overflow-x-auto rounded-lg border">
+        <div className="min-w-0 flex-1 overflow-x-auto rounded-lg border lg:sticky lg:top-4 lg:self-start">
           <iframe
             key={frameKey}
             ref={frameRef}

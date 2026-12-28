@@ -12,6 +12,8 @@ export default defineConfig({
   test: {
     // Component tests opt in to jsdom with a `@vitest-environment jsdom` comment.
     environment: "node",
+    // Polyfills jsdom's missing <dialog> showModal()/close(); a no-op in the node environment.
+    setupFiles: ["./test/setup.ts"],
     include: [
       "src/**/*.test.ts",
       "src/**/*.test.tsx",

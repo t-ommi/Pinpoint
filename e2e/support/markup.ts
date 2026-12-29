@@ -34,7 +34,8 @@ export const toolButton = (page: Page, name: string) =>
 /** The Pin whose label is `pin` (such as `1` or `1.2`) for the Feedback titled `title`. */
 export const pinFor = (page: Page, pin: string, title: string) =>
   pinpointRoot(page).getByRole("button", {
-    name: new RegExp(`^Pin ${escapeRegExp(pin)}: ${escapeRegExp(title)}, Open$`),
+    // The Priority ends the label (feedback-improvements Req 6.9).
+    name: new RegExp(`^Pin ${escapeRegExp(pin)}: ${escapeRegExp(title)}, Open, Priority \\w+$`),
   });
 
 export async function rect(locator: Locator): Promise<Box> {

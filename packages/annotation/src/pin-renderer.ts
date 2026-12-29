@@ -3,7 +3,7 @@
 // so clicks elsewhere reach the host page. Geometry is read and written in the PositionLoop's
 // animation frame (Req 18.3). Re-rendering updates existing buttons in place, so a Status change
 // keeps the Pin number and position (Req 18.9).
-import type { Anchor, FeedbackDTO, Status } from "@pinpoint/shared";
+import type { Anchor, FeedbackDTO, Priority, Status } from "@pinpoint/shared";
 import { el } from "./dom";
 import type { FeedbackStoreItem } from "./feedback-store";
 import type { PanelHost } from "./hosts";
@@ -33,9 +33,14 @@ export function pinPosition(
   };
 }
 
-/** `aria-label` of a Pin: number, title and Status (Req 18.6). */
-export function pinLabel(pinNumber: number, title: string, status: Status): string {
-  return `Pin ${pinNumber}: ${title}, ${status}`;
+/** `aria-label` of a Pin: number, title, Status and Priority (MVP Req 18.6, Req 6.9). */
+export function pinLabel(
+  pinNumber: number,
+  title: string,
+  status: Status,
+  priority: Priority,
+): string {
+  return `Pin ${pinNumber}: ${title}, ${status}, Priority ${priority}`;
 }
 
 /** The check-mark glyph shown on Resolved Pins as a non-color indicator (Req 18.7). */
@@ -71,7 +76,7 @@ interface Pin {
 }
 
 function contentKey(pinNumber: number, feedback: FeedbackDTO): string {
-  return JSON.stringify([pinNumber, feedback.title, feedback.status]);
+  return JSON.stringify([pinNumber, feedback.title, feedback.status, feedback.priority]);
 }
 
 export function createPinRenderer(options: PinRendererOptions): PinRenderer {
@@ -136,7 +141,10 @@ export function createPinRenderer(options: PinRendererOptions): PinRenderer {
     pin.key = key;
     const resolved = feedback.status === "Resolved";
     pin.number.textContent = String(pinNumber);
-    pin.button.setAttribute("aria-label", pinLabel(pinNumber, feedback.title, feedback.status));
+    pin.button.setAttribute(
+      "aria-label",
+      pinLabel(pinNumber, feedback.title, feedback.status, feedback.priority),
+    );
     pin.button.setAttribute("data-status", feedback.status);
     pin.button.classList.toggle(PIN_RESOLVED_CLASS, resolved);
     if (resolved && pin.check === null) {

@@ -1,10 +1,10 @@
 // @vitest-environment node
 // Feature: pinpoint-mvp, Property 32: Pin numbering is stable
-// **Validates: Requirements 18.2, 18.8, 28.7**
+// **Validates: Requirements 18.8, 28.7, 13.8**
 import type { Anchor, FeedbackDTO } from "@pinpoint/shared";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { assignPinNumbers, createFeedbackStore } from "../src/feedback-store";
+import { createFeedbackStore } from "../src/feedback-store";
 import type { ApiClient } from "../src/hosts";
 
 const RUNS = { numRuns: 200 };
@@ -24,23 +24,19 @@ const idArb = fc.string({
   maxLength: 4,
 });
 
-type Key = { id: string; createdAt: string };
+type Key = { id: string; createdAt: string; pinNumber: number };
 
 /** Unique-id Feedback keys, each paired with whether its Anchor resolves (located). */
 const keysArb = fc.uniqueArray(
-  fc.record({ id: idArb, createdAt: createdAtArb, located: fc.boolean() }),
+  fc.record({
+    id: idArb,
+    createdAt: createdAtArb,
+    // Stored numbers, with gaps as left by deleted Feedback (Req 13.8).
+    pinNumber: fc.integer({ min: 1, max: 1000 }),
+    located: fc.boolean(),
+  }),
   { selector: (k) => k.id, maxLength: 25 },
 );
-
-/** Independent model of Req 18.2: 1 + the number of Feedback strictly before it in (createdAt, id). */
-function expectedNumber(key: Key, all: readonly Key[]): number {
-  const t = Date.parse(key.createdAt);
-  const before = all.filter((o) => {
-    const ot = Date.parse(o.createdAt);
-    return ot < t || (ot === t && o.id < key.id);
-  });
-  return before.length + 1;
-}
 
 /** Fisher-Yates shuffle driven by fast-check-generated swap indices. */
 function permute<T>(list: readonly T[], seeds: readonly number[]): T[] {
@@ -81,7 +77,7 @@ const toDto = (k: Key): FeedbackDTO => ({
   resolvedAt: null,
   priority: "None",
   environment: null,
-  pinNumber: 1,
+  pinNumber: k.pinNumber,
   contentVersion: 1,
   editedAt: null,
 });
@@ -110,30 +106,7 @@ async function loadStore(keys: readonly (Key & { located: boolean })[]) {
 }
 
 describe("Property 32: Pin numbering is stable", () => {
-  it("assignPinNumbers gives 1..n exactly once, in ascending (createdAt, id)", () => {
-    fc.assert(
-      fc.property(keysArb, (keys) => {
-        const numbers = assignPinNumbers(keys);
-        expect(numbers.size).toBe(keys.length);
-        const sorted = [...numbers.values()].sort((a, b) => a - b);
-        expect(sorted).toEqual(keys.map((_, i) => i + 1));
-        for (const k of keys) expect(numbers.get(k.id)).toBe(expectedNumber(k, keys));
-      }),
-      RUNS,
-    );
-  });
-
-  it("assignPinNumbers does not depend on input order", () => {
-    fc.assert(
-      fc.property(keysArb, fc.array(fc.nat(), { maxLength: 30 }), (keys, seeds) => {
-        const shuffled = permute(keys, seeds);
-        expect(assignPinNumbers(shuffled)).toEqual(assignPinNumbers(keys));
-      }),
-      RUNS,
-    );
-  });
-
-  it("FeedbackStore numbers depend only on (createdAt, id), not on located state or order", async () => {
+  it("FeedbackStore shows the stored pinNumber, whatever the located state or server order", async () => {
     await fc.assert(
       fc.asyncProperty(
         keysArb,
@@ -151,9 +124,10 @@ describe("Property 32: Pin numbering is stable", () => {
             const numbersA = new Map(a.items().map((it) => [it.feedback.id, it.pinNumber]));
             const numbersB = new Map(b.items().map((it) => [it.feedback.id, it.pinNumber]));
             expect(numbersA).toEqual(numbersB);
-            for (const k of keys) expect(numbersA.get(k.id)).toBe(expectedNumber(k, keys));
-            // Unlocated Feedback keep their number (Req 18.8) and items() lists 1..n in order.
-            expect(a.items().map((it) => it.pinNumber)).toEqual(keys.map((_, i) => i + 1));
+            for (const k of keys) expect(numbersA.get(k.id)).toBe(k.pinNumber);
+            // Unlocated Feedback keep their number (Req 18.8) and items() is in ascending order.
+            const listed = a.items().map((it) => it.pinNumber);
+            expect(listed).toEqual([...listed].sort((x, y) => x - y));
             for (const it of a.items()) {
               expect(it.target !== null).toBe(keys.find((k) => k.id === it.feedback.id)!.located);
             }

@@ -17,7 +17,6 @@ export type {
   VersionConflictResult,
 } from "./hosts";
 export {
-  assignPinNumbers,
   createFeedbackStore,
   type FeedbackLoadState,
   type FeedbackStore,

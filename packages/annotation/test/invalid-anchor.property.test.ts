@@ -119,7 +119,13 @@ const createdAtArb = fc
   .integer({ min: Date.UTC(2025, 0, 1), max: Date.UTC(2027, 0, 1) })
   .map((ms) => new Date(ms).toISOString());
 
-function feedback(id: string, createdAt: string, anchor: unknown, title: string): FeedbackDTO {
+function feedback(
+  id: string,
+  createdAt: string,
+  anchor: unknown,
+  title: string,
+  pinNumber: number,
+): FeedbackDTO {
   return {
     id,
     projectId: "project",
@@ -136,7 +142,7 @@ function feedback(id: string, createdAt: string, anchor: unknown, title: string)
     resolvedAt: null,
     priority: "None",
     environment: null,
-    pinNumber: 1,
+    pinNumber,
     contentVersion: 1,
     editedAt: null,
   };
@@ -154,7 +160,7 @@ describe("Property 26: invalid stored Anchors become unlocated without data loss
         async (rows) => {
           const cases = rows.map(([c]) => c);
           const list = rows.map(([c, createdAt, title], i) =>
-            feedback(`f${i}`, createdAt, c.anchor, title),
+            feedback(`f${i}`, createdAt, c.anchor, title, i + 1),
           );
           const snapshot = structuredClone(list);
           const api: Pick<ApiClient, "listPageFeedback"> = {

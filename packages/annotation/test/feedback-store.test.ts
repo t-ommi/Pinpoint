@@ -3,7 +3,7 @@
 // these tests need no DOM.
 import type { Anchor, FeedbackDTO } from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
-import { assignPinNumbers, createFeedbackStore } from "../src/feedback-store";
+import { createFeedbackStore } from "../src/feedback-store";
 import type { ApiClient, ApiResult } from "../src/hosts";
 
 type Target = { anchorId: string };
@@ -38,7 +38,8 @@ function feedback(id: string, createdAt: string, anchor: unknown = validAnchor(i
     resolvedAt: null,
     priority: "None",
     environment: null,
-    pinNumber: 1,
+    // Day of the month of `createdAt`, so tests that list by creation order get 1, 2, 3, ...
+    pinNumber: Number(createdAt.slice(8, 10)),
     contentVersion: 1,
     editedAt: null,
   };
@@ -66,35 +67,32 @@ const resolveExcept =
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-describe("assignPinNumbers", () => {
-  it("numbers by ascending createdAt, then id, from 1", () => {
-    const numbers = assignPinNumbers([
-      { id: "c", createdAt: "2026-01-02T00:00:00.000Z" },
-      { id: "b", createdAt: "2026-01-01T00:00:00.000Z" },
-      { id: "a", createdAt: "2026-01-02T00:00:00.000Z" },
-    ]);
-    expect([...numbers]).toEqual([
-      ["b", 1],
+describe("stored Pin numbers (Req 13.8)", () => {
+  it("shows FeedbackDTO.pinNumber, keeps gaps left by deletions and orders by it", async () => {
+    const url = "https://example.test/";
+    const { api } = recordingApi({
+      [url]: {
+        ok: true,
+        data: [
+          { ...feedback("c", "2026-01-01T00:00:00.000Z"), pinNumber: 9 },
+          { ...feedback("a", "2026-01-03T00:00:00.000Z"), pinNumber: 2 },
+          { ...feedback("b", "2026-01-02T00:00:00.000Z"), pinNumber: 5 },
+        ],
+      },
+    });
+    const store = createFeedbackStore({ api, resolve: resolveExcept("b") });
+    store.setPageUrl(url);
+    await flush();
+    expect(store.items().map((i) => [i.feedback.id, i.pinNumber])).toEqual([
       ["a", 2],
-      ["c", 3],
+      ["b", 5],
+      ["c", 9],
     ]);
-  });
-
-  it("does not depend on input order and leaves the input untouched", () => {
-    const list = [
-      { id: "x", createdAt: "2026-03-01T00:00:00.000Z" },
-      { id: "y", createdAt: "2026-02-01T00:00:00.000Z" },
-    ];
-    const copy = structuredClone(list);
-    expect(assignPinNumbers(list)).toEqual(assignPinNumbers([...list].reverse()));
-    expect(list).toEqual(copy);
-  });
-
-  it("returns an empty map for no Feedback", () => {
-    expect(assignPinNumbers([]).size).toBe(0);
+    store.add({ ...feedback("d", "2026-01-04T00:00:00.000Z"), pinNumber: 10 });
+    expect(store.items().map((i) => i.pinNumber)).toEqual([2, 5, 9, 10]);
+    store.destroy();
   });
 });
-
 describe("createFeedbackStore", () => {
   it("fetches the Canonical_URL once and resolves stored Anchors", async () => {
     const url = "https://example.test/a";

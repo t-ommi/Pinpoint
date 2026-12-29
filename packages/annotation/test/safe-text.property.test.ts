@@ -212,7 +212,9 @@ describe("Property 47: User strings render as literal text", () => {
             const pins = ui!.shadow.querySelectorAll<HTMLButtonElement>(`.${PIN_CLASS}`);
             expect(pins).toHaveLength(1);
             const pin = pins[0]!;
-            expect(pin.getAttribute("aria-label")).toBe(`Pin ${pinNumber}: ${title}, ${status}`);
+            expect(pin.getAttribute("aria-label")).toBe(
+              `Pin ${pinNumber}: ${title}, ${status}, Priority None`,
+            );
             // The visible text is only the number and, for Resolved, the check glyph.
             const spans = [...pin.children];
             expect(spans.every((c) => c.tagName === "SPAN" && c.children.length === 0)).toBe(true);

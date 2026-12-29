@@ -43,7 +43,8 @@ function feedback(id: string, createdAt: string, anchor: unknown = anchorFor(id)
     resolvedAt: null,
     priority: "None",
     environment: null,
-    pinNumber: 1,
+    // Day of the month of `createdAt`: 1, 2, 3, ... in creation order.
+    pinNumber: Number(createdAt.slice(8, 10)),
     contentVersion: 1,
     editedAt: null,
   };

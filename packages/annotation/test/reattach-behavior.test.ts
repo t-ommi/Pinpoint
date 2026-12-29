@@ -87,7 +87,7 @@ function setup(reattachImpl: ReattachImpl) {
   // "a" is located (Pin 1); "b" is Unlocated_Feedback (Pin 2); "c" is where "b" gets reattached.
   const items = [
     feedback("a"),
-    feedback("b", { title: HTML_TITLE, createdAt: "2026-01-02T10:00:00.000Z" }),
+    feedback("b", { title: HTML_TITLE, createdAt: "2026-01-02T10:00:00.000Z", pinNumber: 2 }),
   ];
   const api = {
     listPageFeedback: vi.fn(() => Promise.resolve({ ok: true as const, data: items })),
@@ -236,7 +236,12 @@ describe("confirmed reattach (Req 28.7)", () => {
     const t = setup((id, anchor) =>
       Promise.resolve({
         ok: true,
-        data: feedback(id, { title: HTML_TITLE, createdAt: "2026-01-02T10:00:00.000Z", anchor }),
+        data: feedback(id, {
+          title: HTML_TITLE,
+          createdAt: "2026-01-02T10:00:00.000Z",
+          pinNumber: 2,
+          anchor,
+        }),
       }),
     );
     await startReattach();

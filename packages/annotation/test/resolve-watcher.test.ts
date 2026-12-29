@@ -120,15 +120,18 @@ describe("ResolveWatcher through initAnnotation", () => {
       button.id = "late";
       document.body.appendChild(button);
       await vi.waitFor(() => expect(pin()).not.toBeNull());
-      expect(pin()!.getAttribute("aria-label")).toBe("Pin 1: Late, Open");
+      expect(pin()!.getAttribute("aria-label")).toBe("Pin 1: Late, Open, Priority None");
 
       button.remove();
       await vi.waitFor(() => expect(pin()).toBeNull(), { timeout: 1000 });
 
       document.body.appendChild(button);
-      await vi.waitFor(() => expect(pin()!.getAttribute("aria-label")).toBe("Pin 1: Late, Open"), {
-        timeout: 1000,
-      });
+      await vi.waitFor(
+        () => expect(pin()!.getAttribute("aria-label")).toBe("Pin 1: Late, Open, Priority None"),
+        {
+          timeout: 1000,
+        },
+      );
     } finally {
       handle.destroy();
     }

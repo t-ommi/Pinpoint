@@ -74,9 +74,9 @@ describe("deleteFeedback", () => {
   it("gives the Not_Found_Response for an already deleted Feedback (Req 13.5)", async () => {
     const repo = setup();
     await deleteFeedback(repo, projectId, ids.a, active(author), t0);
-    await expect(
-      deleteFeedback(repo, projectId, ids.a, active(owner), t1),
-    ).rejects.toMatchObject({ status: 404 });
+    await expect(deleteFeedback(repo, projectId, ids.a, active(owner), t1)).rejects.toMatchObject({
+      status: 404,
+    });
     // The first deletion is kept.
     expect(repo.feedback.find((f) => f.id === ids.a)).toMatchObject({
       deletedAt: t0,

@@ -57,27 +57,25 @@ const stringFields = [
 
 const envArb: fc.Arbitrary<EnvironmentSnapshot> = fc
   .tuple(valueArb, valueArb, valueArb, valueArb, valueArb, valueArb, valueArb)
-  .map(
-    (v): EnvironmentSnapshot => ({
-      version: 1,
-      browserName: v[0],
-      browserVersion: v[1],
-      osName: v[2],
-      osVersion: v[3],
-      userAgent: v[4],
-      language: v[5],
-      timeZone: v[6],
-      viewportWidth: 1280,
-      viewportHeight: 720,
-      screenWidth: 1920,
-      screenHeight: 1080,
-      devicePixelRatio: 2,
-      scrollX: 0,
-      scrollY: 10,
-      colorScheme: "dark",
-      touchSupport: true,
-    }),
-  );
+  .map((v): EnvironmentSnapshot => ({
+    version: 1,
+    browserName: v[0],
+    browserVersion: v[1],
+    osName: v[2],
+    osVersion: v[3],
+    userAgent: v[4],
+    language: v[5],
+    timeZone: v[6],
+    viewportWidth: 1280,
+    viewportHeight: 720,
+    screenWidth: 1920,
+    screenHeight: 1080,
+    devicePixelRatio: 2,
+    scrollX: 0,
+    scrollY: 10,
+    colorScheme: "dark",
+    touchSupport: true,
+  }));
 
 function renderSection(environment: EnvironmentSnapshot) {
   return render(

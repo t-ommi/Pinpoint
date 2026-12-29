@@ -65,7 +65,7 @@ const urgentSection = () => screen.getByRole("region", { name: /Urgent unresolve
 const item = (n: number) => ({
   id: n === 0 ? FEEDBACK_ID : `id-${n}`,
   title: `Checkout button broken ${n}`,
-  status: "In progress" as const,
+  status: STATUSES[1],
   category: "Bug" as const,
   pageUrl: "https://site.test/checkout",
   authorName: "Grace",
@@ -105,7 +105,7 @@ describe("ProjectOverviewPage", () => {
     expect(li.getByRole("link", { name: "Checkout button broken 0" }).getAttribute("href")).toBe(
       `/projects/${PROJECT_ID}/feedback/${FEEDBACK_ID}`,
     );
-    expect(li.getByText("In progress")).toBeTruthy();
+    expect(li.getByText(STATUSES[1])).toBeTruthy();
     expect(li.getByText("Bug")).toBeTruthy();
     expect(li.getByText("https://site.test/checkout")).toBeTruthy();
     expect(li.getByText("Grace")).toBeTruthy();

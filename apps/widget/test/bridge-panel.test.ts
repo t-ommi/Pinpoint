@@ -84,7 +84,11 @@ describe("connectBridge", () => {
 
   it("forwards a valid scroll.to and sends scroll.applied (Req 4.6, 4.16)", async () => {
     const { widgetWin, sent, deliver } = framedWidget();
-    const pending = connectBridge({ window: widgetWin, appOrigin: APP, pageUrl: "https://s.test/" });
+    const pending = connectBridge({
+      window: widgetWin,
+      appOrigin: APP,
+      pageUrl: "https://s.test/",
+    });
     deliver(createBridgeMessage("handshake.ack", TOKEN));
     const panel = (await pending)!.panel;
     const scroll = vi.fn();

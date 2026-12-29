@@ -201,7 +201,8 @@ function createBridgePanel(options: ConnectBridgeOptions): BridgePanelHost {
       if (!open) return;
       open = false;
       win.removeEventListener("message", onMessage);
-      for (const set of [threadSelected, reattach, reviewMode, tokens, refresh, scroll]) set.clear();
+      for (const set of [threadSelected, reattach, reviewMode, tokens, refresh, scroll])
+        set.clear();
     },
   };
 }

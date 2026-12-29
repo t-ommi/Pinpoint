@@ -236,7 +236,7 @@ describe("Property 47: User strings render as literal text", () => {
           expect(structure(container)).toEqual(expected);
           const item = container.querySelector("ul > li")!;
           expect(item.querySelector("a > span")!.textContent).toBe(s.title);
-          const author = item.querySelector("[data-status]")!.nextElementSibling!;
+          const author = item.querySelector("[data-priority]")!.nextElementSibling!;
           expect(author.textContent).toBe(s.author);
           expectNoScriptRan();
         } finally {

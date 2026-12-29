@@ -86,8 +86,7 @@ function memoryDeletedRepo(rows: { feedback: DeletedFeedbackRow[]; replies: Dele
           })
           .map((r) => ({ kind: "Reply" as const, id: r.id, deletedAt: r.deletedAt as Date })),
       ];
-      const key = (r: { deletedAt: Date; id: string }) =>
-        `${r.deletedAt.toISOString()}|${r.id}`;
+      const key = (r: { deletedAt: Date; id: string }) => `${r.deletedAt.toISOString()}|${r.id}`;
       refs.sort((a, b) => (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0));
       const afterKey = after === null ? null : key({ deletedAt: after.createdAt, id: after.id });
       return refs.filter((r) => afterKey === null || key(r) < afterKey).slice(0, limit);
@@ -191,9 +190,7 @@ describe("GET /projects/:projectId/deleted", () => {
     const second = (await res.json()) as ListResponse<DeletedItemDTO>;
     expect(second.nextCursor).toBeUndefined();
     const ids = [...first.items, ...second.items].map(entryId);
-    expect(ids).toEqual(
-      Array.from({ length: total }, (_, i) => uuid("f", total - i)),
-    );
+    expect(ids).toEqual(Array.from({ length: total }, (_, i) => uuid("f", total - i)));
   });
 
   it("rejects a bad cursor or an unknown query field with 400", async () => {

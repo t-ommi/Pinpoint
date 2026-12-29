@@ -79,7 +79,10 @@ function bridgeLikePanel() {
 function setup() {
   // "a" exists in the page; "b" is Unlocated_Feedback.
   const items = [feedback("a", 1), feedback("b", 2)];
-  const api = { ...testApi(), listPageFeedback: () => Promise.resolve({ ok: true as const, data: items }) };
+  const api = {
+    ...testApi(),
+    listPageFeedback: () => Promise.resolve({ ok: true as const, data: items }),
+  };
   const bridge = bridgeLikePanel();
   handle = initAnnotation({
     projectId: PROJECT_ID,

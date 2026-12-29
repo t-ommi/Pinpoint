@@ -816,19 +816,19 @@ function prismaWriter(tx: Prisma.TransactionClient): FeedbackWriter {
         select: { id: true },
       });
     },
-    // One statement: lock the Page row, then read the highest Pin number on it. A concurrent
-    // create on the same Page waits here until this transaction commits.
+    // Two statements: lock the Page row, then read the highest Pin number on it. A concurrent
+    // create on the same Page waits at the lock until the other transaction commits. The read
+    // must be a separate statement: under READ COMMITTED a subquery in the locking statement
+    // keeps the snapshot taken before the wait and misses the other transaction's Feedback.
     nextPinNumber: async (pageId) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT p.id FROM "Page" p WHERE p.id = ${pageId}::uuid FOR UPDATE`;
+      if (locked.length === 0) throw new Error("Page not found for Pin number");
       const rows = await tx.$queryRaw<{ next: number }[]>`
-        SELECT COALESCE(
-          (SELECT MAX(f."pinNumber") FROM "Feedback" f WHERE f."pageId" = p.id), 0
-        ) + 1 AS next
-        FROM "Page" p
-        WHERE p.id = ${pageId}::uuid
-        FOR UPDATE OF p`;
-      const next = rows[0]?.next;
-      if (next === undefined) throw new Error("Page not found for Pin number");
-      return Number(next);
+        SELECT COALESCE(MAX(f."pinNumber"), 0) + 1 AS next
+        FROM "Feedback" f
+        WHERE f."pageId" = ${pageId}::uuid`;
+      return Number(rows[0]?.next ?? 1);
     },
     createFeedback: ({ environment, ...record }) =>
       tx.feedback.create({

@@ -105,7 +105,7 @@ describe("Review_Token and current Membership (Req 8.5)", () => {
   }
 
   it("gives 403 with the same token after the Role is downgraded below the minimum", async () => {
-    expect(await (await me()).json()).toEqual({ role: "Member" });
+    expect(await (await me()).json()).toEqual({ role: "Member", userId: memberId });
 
     await prisma.membership.update({
       where: { projectId_userId: { projectId, userId: memberId } },
@@ -119,7 +119,7 @@ describe("Review_Token and current Membership (Req 8.5)", () => {
     // Operations the new Role still allows keep working.
     const meRes = await me();
     expect(meRes.status).toBe(200);
-    expect(await meRes.json()).toEqual({ role: "Reviewer" });
+    expect(await meRes.json()).toEqual({ role: "Reviewer", userId: memberId });
   });
 
   it("allows the Member operation before the downgrade", async () => {

@@ -86,8 +86,13 @@ export type WriteRateLimiter = <T>(
   write: () => Promise<T>,
 ) => Promise<T>;
 
-/** Interactive transaction limits for a rate-limited write and its handler. */
-const TRANSACTION_OPTIONS = { maxWait: 5_000, timeout: 15_000 } as const;
+/**
+ * Interactive transaction limits for a rate-limited write and its handler. One User's writes
+ * hold pool connections while they queue on the advisory lock, so a burst waits for a
+ * connection for roughly (burst - pool size) transactions; `maxWait` covers a burst of 35
+ * against a remote database.
+ */
+const TRANSACTION_OPTIONS = { maxWait: 20_000, timeout: 15_000 } as const;
 
 /** The Prisma limiter on the client from `db`; database tests pass a test client. */
 export function createPrismaRateLimiter(db: DbSource): WriteRateLimiter {

@@ -223,6 +223,10 @@ describe("write limit on the database (Req 31.4, 31.5)", () => {
       Array.from({ length: 35 }, (_, i) => postFeedback(ownerClaims, `/page-${i % 3}`)),
     );
     const statuses = results.map((res) => res.status);
+    const unexpected = await Promise.all(
+      results.filter((r) => r.status !== 201 && r.status !== 429).map((r) => r.text()),
+    );
+    expect(unexpected, "responses other than 201 and 429").toEqual([]);
     expect(statuses.filter((s) => s === 201)).toHaveLength(WRITE_LIMIT);
     expect(statuses.filter((s) => s === 429)).toHaveLength(35 - WRITE_LIMIT);
     for (const res of results.filter((r) => r.status === 429)) {

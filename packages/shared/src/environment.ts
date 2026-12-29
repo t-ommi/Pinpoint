@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 /** Current Environment_Snapshot format version (Req 2.1). */
 export const ENVIRONMENT_VERSION = 1;

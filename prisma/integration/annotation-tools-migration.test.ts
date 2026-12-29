@@ -59,10 +59,19 @@ function mvpMigrations(): string[] {
 type Tx = Prisma.TransactionClient;
 type Row = Record<string, unknown>;
 
-/** Every row of every application table as JSON, ordered by id. */
+/**
+ * Every row of every application table as JSON, ordered by id. Tables that a later migration
+ * creates (such as feedback_improvements' `Revision`) do not exist in the scratch schema yet and
+ * are skipped.
+ */
 async function snapshotRows(tx: Tx): Promise<Record<string, Row[]>> {
   const snapshot: Record<string, Row[]> = {};
   for (const table of TABLES) {
+    const [found] = await tx.$queryRawUnsafe<{ exists: boolean }[]>(
+      `SELECT to_regclass($1) IS NOT NULL AS "exists"`,
+      `"${table}"`,
+    );
+    if (found?.exists !== true) continue;
     const rows = await tx.$queryRawUnsafe<{ row: Row }[]>(
       `SELECT to_jsonb(t) AS "row" FROM "${table}" t ORDER BY t."id"`,
     );

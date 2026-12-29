@@ -1,7 +1,8 @@
 // Zod schemas for API request bodies, path and query parameters, and the response DTO types
 // (Req 31.1). Every object schema is strict, so unknown keys fail validation (Req 31.2).
-import { z } from "zod";
+import * as z from "zod";
 import { type Anchor, parseAnchorValue } from "./anchor";
+import { AreaFieldSchema } from "./area";
 import { EmailSchema } from "./email";
 import {
   type Category,
@@ -14,6 +15,7 @@ import {
   StatusSchema,
 } from "./enums";
 import { EnvironmentSchema } from "./environment";
+import { GroupFieldSchema } from "./group";
 import { MAX_PAGE_URL_LENGTH, normalizeOrigin, originOf } from "./url";
 
 // ---------------------------------------------------------------------------------------------
@@ -132,7 +134,8 @@ export type UpdateProjectInput = z.infer<typeof UpdateProjectInput>;
 
 /**
  * `pageUrl` is the raw host page URL; the API normalizes it afterwards (Req 17.1). The output
- * never contains `authorId` or `author`.
+ * never contains `authorId` or `author`. `area` and `group` are optional, so a body without them
+ * parses exactly as before (annotation-tools Req 6.1, 6.2, 16.14).
  */
 export const CreateFeedbackInput = z
   .strictObject({
@@ -145,27 +148,72 @@ export const CreateFeedbackInput = z
     priority: SelectablePrioritySchema,
     /** Optional; without it the Feedback has no Environment_Snapshot (Req 2.3 to 2.5). */
     environment: EnvironmentFieldSchema.optional(),
+    area: AreaFieldSchema.optional(),
+    group: GroupFieldSchema.optional(),
     ...ignoredAuthorKeys,
   })
   .transform(omitAuthor);
 export type CreateFeedbackInput = z.output<typeof CreateFeedbackInput>;
 
 const TRIAGE_KEYS = ["status", "priority", "anchor"] as const;
+const MARKUP_KEYS = ["area", "group", "expectedMarkupVersion"] as const;
 const CONTENT_KEYS = ["title", "body", "category", "expectedVersion"] as const;
 
-/** Triage patch: any non-empty subset of `status`, `priority` and `anchor` (Req 6.1, 20.1, 28.5). */
-export const TriagePatchInput = z
-  .strictObject({
-    status: StatusSchema.optional(),
-    priority: SelectablePrioritySchema.optional(),
-    anchor: AnchorFieldSchema.optional(),
-  })
-  .superRefine((value, ctx) => {
-    if (TRIAGE_KEYS.some((key) => value[key] !== undefined)) return;
+/**
+ * Fields of a triage patch: `status`, `priority`, `anchor` and the Markup fields. `area` and
+ * `group` (each may be `null`) are accepted only together with `anchor` and
+ * `expectedMarkupVersion` (annotation-tools Req 6.3, 20.5). The cross-field rules are in
+ * `refinePatchFeedback`.
+ */
+export const PatchFeedbackFieldsSchema = z.strictObject({
+  status: StatusSchema.optional(),
+  priority: SelectablePrioritySchema.optional(),
+  anchor: AnchorFieldSchema.optional(),
+  area: AreaFieldSchema.nullable().optional(),
+  group: GroupFieldSchema.nullable().optional(),
+  expectedMarkupVersion: z.number().int().min(1).optional(),
+});
+
+/**
+ * The cross-field rules of a triage patch: at least one of `status`, `priority` and `anchor`
+ * (Req 6.1, 20.1, 28.5), and `area` or `group` only with `anchor` and `expectedMarkupVersion`.
+ * A present key counts, so `area: null` without `anchor` is rejected too. Exported so the API
+ * can apply the same rules to a body schema that leaves `area` and `group` unvalidated and
+ * reports them as `invalid_area` and `invalid_group` (annotation-tools design, "API errors added").
+ */
+export function refinePatchFeedback(
+  value: {
+    status?: unknown;
+    priority?: unknown;
+    anchor?: unknown;
+    area?: unknown;
+    group?: unknown;
+    expectedMarkupVersion?: unknown;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if (TRIAGE_KEYS.every((key) => value[key] === undefined)) {
     for (const key of TRIAGE_KEYS) {
       ctx.addIssue({ code: "custom", message: "Provide status, priority or anchor", path: [key] });
     }
-  });
+  }
+  const markupKeys = (["area", "group"] as const).filter((key) => value[key] !== undefined);
+  if (value.anchor === undefined) {
+    for (const key of markupKeys) {
+      ctx.addIssue({ code: "custom", message: `Provide anchor with ${key}`, path: [key] });
+    }
+  }
+  if (markupKeys.length > 0 && value.expectedMarkupVersion === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      message: `Provide expectedMarkupVersion with ${markupKeys.join(" and ")}`,
+      path: ["expectedMarkupVersion"],
+    });
+  }
+}
+
+/** Triage patch: `status`, `priority`, `anchor` and Markup fields (Req 6.1, 20.1, 28.5). */
+export const TriagePatchInput = PatchFeedbackFieldsSchema.superRefine(refinePatchFeedback);
 export type TriagePatchInput = z.output<typeof TriagePatchInput>;
 
 /** Content_Edit of a Feedback: every field is required (Req 9.5, 9.11). */
@@ -182,44 +230,52 @@ function hasOwn(value: object, key: string): boolean {
 }
 
 /**
- * A triage patch or a Content_Edit. A body with any of `title`, `body`, `category` or
- * `expectedVersion` is a Content_Edit; any other body is a triage patch. Both shapes are strict,
- * so `environment` fails as an unrecognized key (Req 2.7). A body that mixes content fields with
- * triage fields fails with every mixed field named, in addition to any other invalid field.
- * Use `isContentEdit` to tell the two outputs apart.
+ * Builds the `PATCH feedback` body schema around a triage schema. A body with any of `title`,
+ * `body`, `category` or `expectedVersion` is a Content_Edit; any other body is a triage patch.
+ * Both shapes are strict, so `environment` fails as an unrecognized key (Req 2.7). A body that
+ * mixes content fields with triage or Markup fields fails with every mixed field named, in
+ * addition to any other invalid field. The API passes a triage schema that leaves `area` and
+ * `group` to their own parsers. Use `isContentEdit` to tell the two outputs apart.
  */
-export const PatchFeedbackInput = z
-  .unknown()
-  .transform((value, ctx): TriagePatchInput | ContentEditInput => {
+export function makePatchFeedbackInput<T extends z.ZodType>(triage: T) {
+  return z.unknown().transform((value, ctx): z.output<T> | ContentEditInput => {
     const isObject = typeof value === "object" && value !== null && !Array.isArray(value);
     const content = isObject ? CONTENT_KEYS.filter((key) => hasOwn(value, key)) : [];
-    const triage = isObject ? TRIAGE_KEYS.filter((key) => hasOwn(value, key)) : [];
+    const mixed = isObject
+      ? [...TRIAGE_KEYS, ...MARKUP_KEYS].filter((key) => hasOwn(value, key))
+      : [];
 
     let input = value;
-    if (content.length > 0 && triage.length > 0) {
-      for (const key of [...triage, ...content]) {
+    if (content.length > 0 && mixed.length > 0) {
+      for (const key of [...mixed, ...content]) {
         ctx.addIssue({
           code: "custom",
-          message: "A content edit cannot be combined with status, priority or anchor",
+          message: "A content edit cannot be combined with status, priority, anchor or Markup",
           path: [key],
         });
       }
       // Validate the content part on its own, so missing and invalid content fields are named too.
       const rest: Record<string, unknown> = { ...(value as Record<string, unknown>) };
-      for (const key of triage) delete rest[key];
+      for (const key of mixed) delete rest[key];
       input = rest;
     }
 
-    const result = (content.length > 0 ? ContentEditInput : TriagePatchInput).safeParse(input);
-    if (result.success && content.length > 0 && triage.length > 0) return z.NEVER;
-    if (result.success) return result.data;
+    const result = (content.length > 0 ? ContentEditInput : triage).safeParse(input);
+    if (result.success && content.length > 0 && mixed.length > 0) return z.NEVER;
+    if (result.success) return result.data as z.output<T> | ContentEditInput;
     for (const issue of result.error.issues) ctx.addIssue({ ...issue });
     return z.NEVER;
   });
+}
+
+/** A triage patch or a Content_Edit (see `makePatchFeedbackInput`). */
+export const PatchFeedbackInput = makePatchFeedbackInput(TriagePatchInput);
 export type PatchFeedbackInput = z.output<typeof PatchFeedbackInput>;
 
 /** True when a parsed PATCH body is a Content_Edit rather than a triage patch. */
-export function isContentEdit(input: PatchFeedbackInput): input is ContentEditInput {
+export function isContentEdit<T extends object>(
+  input: T | ContentEditInput,
+): input is ContentEditInput {
   return "expectedVersion" in input;
 }
 
@@ -378,6 +434,19 @@ export type FeedbackDTO = {
   deletedAt?: string;
   /** Present only in Owner reads of a Deleted_Item (Req 15.6). */
   deletedByName?: string;
+  // The Markup fields below are optional so existing implementers of this type still compile.
+  // The API always sends all five; a client that gets none of them treats every Feedback as
+  // element Feedback (annotation-tools Req 11.4).
+  /** Area of the Primary_Item or `null`; parsed client-side with `parseAreaValue` (Req 6.5). */
+  area?: unknown | null;
+  /** Group_Items 2..n or `null`; parsed client-side with `parseGroupValue` (Req 16.13). */
+  group?: unknown | null;
+  /** Markup_Version, sent back as `expectedMarkupVersion` on a Markup `PATCH` (Req 20.2). */
+  markupVersion?: number;
+  /** ISO time of the last Markup_Edit, or `null` (Req 17.10, 17.11). */
+  markupEditedAt?: string | null;
+  /** `canEditMarkup` computed for the requesting principal (Req 17.1, 17.9). */
+  canEditMarkup?: boolean;
 };
 
 export type ReplyDTO = {
@@ -431,4 +500,12 @@ export type DeletedItemDTO =
 
 export type ListResponse<T> = { items: T[]; nextCursor?: string };
 
-export type ErrorResponse = { error: { code: string; message: string; fields?: string[] } };
+export type ErrorResponse = {
+  error: {
+    code: string;
+    message: string;
+    fields?: string[];
+    /** The current Feedback, sent only with `markup_conflict` (annotation-tools Req 20.7). */
+    current?: FeedbackDTO;
+  };
+};

@@ -117,7 +117,7 @@ async function apply(w: World, op: RevisionOp, now: Date) {
       const isNoop =
         op.title === row.title &&
         op.body === row.body &&
-        op.category === toFeedbackDTO(row).category;
+        op.category === toFeedbackDTO(row, actor).category;
       if (isNoop) {
         unchanged();
         return;
@@ -136,7 +136,7 @@ async function apply(w: World, op: RevisionOp, now: Date) {
       const input = ContentEditInput.parse({
         title: row.title,
         body: row.body,
-        category: toFeedbackDTO(row).category,
+        category: toFeedbackDTO(row, actor).category,
         expectedVersion: row.contentVersion,
       });
       await patchFeedback(w.fb, projectId, w.feedbackId, input, now, actor);
@@ -224,7 +224,7 @@ describe("Property 17: Revision_History invariant over operation sequences", () 
         );
         const created = await createFeedback(
           fb,
-          { userId: authorId, projectId },
+          { userId: authorId, role: "Member", projectId },
           {
             pageUrl: `${site}/`,
             title: "a",

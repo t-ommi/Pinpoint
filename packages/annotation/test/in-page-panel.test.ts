@@ -17,6 +17,7 @@ import { createInPagePanel, initAnnotation, UNLOCATED_LABEL, type AnnotationHand
 import type { ApiClient, ApiResult, ThreadDTO } from "../src/hosts";
 import { mountInPagePanel, PANEL_TEXT, POLL_INTERVAL_MS } from "../src/in-page-panel";
 import {
+  CONFIRM_CLASS,
   INTERACTIVE_CLASS,
   PANEL_ITEM_CLASS,
   PANEL_TOGGLE_CLASS,
@@ -467,9 +468,12 @@ describe("polling (Req 19.7)", () => {
 
 const ME = "me";
 const ROLES: Role[] = ["Owner", "Member", "Reviewer"];
-const confirmButton = () => q<HTMLButtonElement>('[role="alertdialog"] [data-role="confirm"]');
-const cancelDialogButton = () => q<HTMLButtonElement>('[role="alertdialog"] [data-role="cancel"]');
-const dialog = () => q('[role="alertdialog"]');
+// Scoped to the Edit_Confirmation and Delete_Confirmation dialogs: initAnnotation also mounts the
+// annotation-tools ConflictDialog, which is an alertdialog too.
+const CONFIRM_DIALOG = `.${CONFIRM_CLASS}[role="alertdialog"]`;
+const confirmButton = () => q<HTMLButtonElement>(`${CONFIRM_DIALOG} [data-role="confirm"]`);
+const cancelDialogButton = () => q<HTMLButtonElement>(`${CONFIRM_DIALOG} [data-role="cancel"]`);
+const dialog = () => q(CONFIRM_DIALOG);
 const submit = (form: HTMLFormElement) =>
   form.dispatchEvent(new Event("submit", { cancelable: true }));
 const has = (sel: string) => q(sel) !== null;

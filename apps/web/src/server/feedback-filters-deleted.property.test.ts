@@ -20,6 +20,8 @@ import { memoryFeedbackRepo } from "../../test/helpers/feedback-repo";
 import { toDbCategory, toDbPriority, toDbStatus } from "./enum-map";
 import { FEEDBACK_PAGE_SIZE, listPageFeedback, listProjectFeedback } from "./services/feedback";
 import type { FeedbackFilter, FeedbackRow } from "./services/feedback";
+/** The reader of DTOs; it only decides `canEditMarkup` (annotation-tools Req 17.9). */
+const VIEWER = { userId: "viewer", role: "Owner" } as const;
 
 const secret = "feedback-improvements-property-12-secret";
 const projectId = "55555555-5555-4555-8555-555555555555";
@@ -119,6 +121,10 @@ function toRow(s: Spec, pid: string): FeedbackRow {
     editedAt: null,
     createdAt,
     resolvedAt: null,
+    area: null,
+    groupItems: null,
+    markupVersion: 1,
+    markupEditedAt: null,
     deletedAt: s.deleted ? new Date(createdAt.getTime() + 1_000) : null,
     deletedById: s.deleted ? DELETER : null,
     page: { projectId: pid, canonicalUrl: pageUrl(s.pageId) },
@@ -138,6 +144,7 @@ async function collect(
       repo,
       projectId,
       cursor === undefined ? { ...filter } : { ...filter, cursor },
+      VIEWER,
       { secret },
     );
     out.push(...page.items);
@@ -221,7 +228,7 @@ describe("Property 12: Filtered lists match the reference model and exclude Dele
         fc.constantFrom(...PAGES),
         async (mine, foreign, pageId) => {
           const repo = seed(mine, foreign);
-          const items = await listPageFeedback(repo, projectId, pageUrl(pageId));
+          const items = await listPageFeedback(repo, projectId, pageUrl(pageId), VIEWER);
           const expected = mine
             .filter((s) => s.pageId === pageId && !s.deleted)
             .sort(oldestFirst)

@@ -7,17 +7,26 @@
 import {
   CreateFeedbackInput,
   PERMISSIONS,
+  canEditMarkup,
   canOnItem,
+  isContentEdit,
+  makePatchFeedbackInput,
+  PatchFeedbackFieldsSchema,
+  refinePatchFeedback,
   isOriginAllowed,
   normalizePageUrl,
   originOf,
   parseAnchorValue,
+  parseAreaValue,
+  parseGroupValue,
 } from "@pinpoint/shared";
 import type {
   Anchor,
+  AreaV1,
   Category,
   ContentEditInput,
   EnvironmentSnapshot,
+  GroupV1,
   FeedbackDTO,
   ListResponse,
   Operation,
@@ -28,7 +37,7 @@ import type {
   TriagePatchInput,
 } from "@pinpoint/shared";
 import { z } from "zod";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { decodeCursor, encodeCursor } from "../cursor";
 import type { CursorOptions, CursorPosition } from "../cursor";
 import { appDb } from "../db-source";
@@ -45,7 +54,10 @@ import type { DbCategory, DbPriority, DbStatus } from "../enum-map";
 import {
   Forbidden,
   InvalidAnchorError,
+  InvalidAreaError,
+  InvalidGroupError,
   InvalidPageUrlError,
+  MarkupConflict,
   NotFound,
   PageOriginNotAllowed,
   ProjectArchived,
@@ -58,14 +70,30 @@ import {
 export const MAX_PAGE_FEEDBACK = 500;
 
 /**
- * Body schema for `POST /feedback`: `CreateFeedbackInput` with `anchor` left unvalidated, so the
- * service checks the page URL, its origin and then the Anchor in the design order and reports an
- * invalid Anchor as `invalid_anchor` (Req 14.8). Unknown keys still fail; author keys are dropped.
+ * Body schema for `POST /feedback`: `CreateFeedbackInput` with `anchor`, `area` and `group` left
+ * unvalidated, so the service checks the page URL, its origin, the Anchor, the Area and the Group
+ * in the design order and reports each as `invalid_anchor`, `invalid_area` or `invalid_group`
+ * (Req 14.8; annotation-tools Req 6.4, 16.14). Unknown keys still fail; author keys are dropped.
  */
 export const CreateFeedbackBody = CreateFeedbackInput.in
-  .extend({ anchor: z.unknown() })
+  .extend({ anchor: z.unknown(), area: z.unknown().optional(), group: z.unknown().optional() })
   .transform(({ authorId: _authorId, author: _author, ...rest }) => rest);
 export type CreateFeedbackBody = z.output<typeof CreateFeedbackBody>;
+
+/**
+ * Body schema for `PATCH /feedback/:id`: `PatchFeedbackInput` (a triage patch or a Content_Edit)
+ * with `area` and `group` left unvalidated, so `patchFeedback` reports them as `invalid_area` and
+ * `invalid_group` like the create route (annotation-tools design, "API errors added"). The shared
+ * refinements still report `area` or `group` without `anchor` and a missing
+ * `expectedMarkupVersion` as `validation_failed` (Req 6.3, 20.5). Unknown keys still fail.
+ */
+export const PatchFeedbackBody = makePatchFeedbackInput(
+  PatchFeedbackFieldsSchema.extend({
+    area: z.unknown().optional(),
+    group: z.unknown().optional(),
+  }).superRefine(refinePatchFeedback),
+);
+export type PatchFeedbackBody = z.output<typeof PatchFeedbackBody>;
 
 // ---------------------------------------------------------------------------------------------
 // Repository interface
@@ -95,6 +123,14 @@ export type FeedbackRow = {
   deletedAt?: Date | null;
   /** The deleting User; set exactly when `deletedAt` is (Req 13.3). */
   deletedById?: string | null;
+  /** AreaV1 of the Primary_Item, or null for element Feedback (annotation-tools Req 5, 6.5). */
+  area: unknown;
+  /** GroupV1 with Group_Items 2..n, or null (annotation-tools Req 16.13). */
+  groupItems: unknown;
+  /** Markup_Version; 1 for a new or migrated row (annotation-tools Req 20.1). */
+  markupVersion: number;
+  /** Time of the last Markup_Edit, or null (annotation-tools Req 17.10). */
+  markupEditedAt: Date | null;
   page: { projectId: string; canonicalUrl: string };
   author: { name: string };
 };
@@ -113,6 +149,10 @@ export type NewFeedbackRecord = {
   /** Null stores no Environment_Snapshot (Req 2.5). */
   environment: EnvironmentSnapshot | null;
   pinNumber: number;
+  /** Present only when the request had `area`, so an mvp request builds the mvp record (Req 6.2). */
+  area?: AreaV1;
+  /** The whole GroupV1, present only when the request had `group` (Req 16.13, 16.14). */
+  groupItems?: GroupV1;
 };
 
 /** Revision 1 of a new Feedback: its original content, edited by its author (Req 12.1). */
@@ -198,8 +238,10 @@ export interface FeedbackRepo {
   ): Promise<FeedbackDetailRow | null>;
   /**
    * Writes `update` in one statement and returns the updated Feedback. When `expectedStatus` is
-   * not null the write applies only while the stored Status still equals it. Returns null when
-   * no row matched: missing, deleted, in another Project, or (with `expectedStatus`) changed
+   * not null the write applies only while the stored Status still equals it; when
+   * `expectedMarkupVersion` is given and not null, only while the stored Markup_Version still
+   * equals it (annotation-tools Req 20.6). Both conditions are in the `WHERE` of the same
+   * `UPDATE`. Returns null when no row matched: missing, deleted, in another Project, or changed
    * concurrently.
    */
   updateFeedback(
@@ -207,6 +249,7 @@ export interface FeedbackRepo {
     feedbackId: string,
     expectedStatus: DbStatus | null,
     update: FeedbackUpdate,
+    expectedMarkupVersion?: number | null,
   ): Promise<FeedbackRow | null>;
   /**
    * `UPDATE ... SET deletedAt = at, deletedById WHERE id = ? AND deletedAt IS NULL` on a
@@ -227,13 +270,30 @@ export type FindFeedbackOptions = {
   includeDeleted?: boolean;
 };
 
-/** Fields a `PATCH feedback` writes. Status and resolved timestamp are always written together. */
+/**
+ * Fields a `PATCH feedback` writes. Status and resolved timestamp are always written together.
+ *
+ * `anchor` replaces the Primary_Item, so a write with `anchor` also writes `area`: the given
+ * value, or null when `area` is absent (annotation-tools Req 10.5). A write with any of
+ * `anchor`, `area` or `groupItems` increases `markupVersion` by one in the same statement
+ * (Req 20.3). An absent `groupItems` keeps the stored Group_Items.
+ */
 export type FeedbackUpdate = {
   status?: { status: DbStatus; resolvedAt: Date | null };
   /** A Priority change leaves Content_Version, editedAt and Revisions alone (Req 6.4). */
   priority?: DbPriority;
   anchor?: Anchor;
+  area?: AreaV1 | null;
+  groupItems?: GroupV1 | null;
+  markupEditedAt?: Date;
 };
+
+/** True when `update` writes Markup, so `markupVersion` increases (annotation-tools Req 20.3). */
+export function writesMarkup(update: FeedbackUpdate): boolean {
+  return (
+    update.anchor !== undefined || update.area !== undefined || update.groupItems !== undefined
+  );
+}
 
 /**
  * A stored Feedback with the number of its Visible_Replies. `deletedBy` is the deleting User of
@@ -244,8 +304,14 @@ export type FeedbackDetailRow = FeedbackRow & {
   deletedBy?: { name: string } | null;
 };
 
-/** The authorized caller: the principal's User ID and the path Project. */
-export type FeedbackActor = { userId: string; projectId: string };
+/**
+ * Who a DTO is built for: the principal's User ID and current Role in the Project. It decides
+ * `canEditMarkup` (annotation-tools Req 17.1, 17.9).
+ */
+export type FeedbackViewer = { userId: string; role: Role };
+
+/** The authorized caller: the principal's User ID, Role and the path Project. */
+export type FeedbackActor = FeedbackViewer & { projectId: string };
 
 /** What the service reads from a create request. Any other key, such as `authorId`, is unused. */
 export type CreateFeedbackRequest = {
@@ -257,12 +323,20 @@ export type CreateFeedbackRequest = {
   anchor?: unknown;
   /** Already accepted by the Environment_Schema; absent stores none (Req 2.3, 2.5). */
   environment?: EnvironmentSnapshot | undefined;
+  area?: unknown;
+  group?: unknown;
 };
 
 // ---------------------------------------------------------------------------------------------
 // Service functions
 
-export function toFeedbackDTO(row: FeedbackRow): FeedbackDTO {
+/**
+ * The DTO of `row` for `viewer`. Every mvp field is unchanged (annotation-tools Req 6.7); the
+ * Markup fields are always present, null when unset (Req 6.5, 20.2), and `canEditMarkup` uses
+ * the shared rule the `PATCH` check uses, so the two cannot disagree (Req 17.9). A null
+ * `viewer` builds a read-only DTO, as for a Deleted_Item, which nobody can edit (Req 13.6).
+ */
+export function toFeedbackDTO(row: FeedbackRow, viewer: FeedbackViewer | null): FeedbackDTO {
   return {
     id: row.id,
     projectId: row.page.projectId,
@@ -282,6 +356,11 @@ export function toFeedbackDTO(row: FeedbackRow): FeedbackDTO {
     editedAt: row.editedAt === null ? null : row.editedAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
     resolvedAt: row.resolvedAt === null ? null : row.resolvedAt.toISOString(),
+    area: row.area ?? null,
+    group: row.groupItems ?? null,
+    markupVersion: row.markupVersion,
+    markupEditedAt: row.markupEditedAt === null ? null : row.markupEditedAt.toISOString(),
+    canEditMarkup: viewer !== null && canEditMarkup(viewer.role, row.authorId === viewer.userId),
   };
 }
 
@@ -293,8 +372,9 @@ export function isUniqueViolation(err: unknown): boolean {
 /**
  * Creates Feedback with Status Open for the principal (Req 6.9, 17.1). Checks run in this order
  * and each failure writes nothing: invalid page URL (Req 7.10), page origin not allowed
- * (Req 7.9), invalid Anchor (Req 14.7, 14.8). The Page upsert, the Pin number, the Feedback with
- * its Priority and Environment_Snapshot (Req 2.3, 5.6) and its Revision 1 (Req 12.1) share one
+ * (Req 7.9), invalid Anchor (Req 14.7, 14.8), invalid Area, invalid Group (annotation-tools
+ * Req 6.1, 6.4, 16.14). The Page upsert, the Pin number, the Feedback with its Priority,
+ * Environment_Snapshot (Req 2.3, 5.6) and Markup, and its Revision 1 (Req 12.1) share one
  * transaction. The Pin number is read under a Page row lock, so concurrent creates on one Page
  * serialize; a unique violation, on `(pageId, pinNumber)` or from a repository whose
  * `upsertPage` can race, retries the whole transaction once.
@@ -316,7 +396,21 @@ export async function createFeedback(
   const anchor = parseAnchorValue(input.anchor);
   if (!anchor.ok) throw new InvalidAnchorError();
 
-  // Built field by field, so no request key other than these reaches the repository.
+  let area: AreaV1 | undefined;
+  if (input.area !== undefined) {
+    const parsed = parseAreaValue(input.area);
+    if (!parsed.ok) throw new InvalidAreaError();
+    area = parsed.value;
+  }
+  let group: GroupV1 | undefined;
+  if (input.group !== undefined) {
+    const parsed = parseGroupValue(input.group);
+    if (!parsed.ok) throw new InvalidGroupError();
+    group = parsed.value;
+  }
+
+  // Built field by field, so no request key other than these reaches the repository. `area` and
+  // `groupItems` are added only when given, so a request without them builds the mvp record.
   const category = toDbCategory(input.category);
   const record = (pageId: string, pinNumber: number): NewFeedbackRecord => ({
     pageId,
@@ -330,6 +424,8 @@ export async function createFeedback(
     anchor: anchor.value,
     environment: input.environment ?? null,
     pinNumber,
+    ...(area !== undefined ? { area } : {}),
+    ...(group !== undefined ? { groupItems: group } : {}),
   });
   const run = () =>
     repo.transaction(async (tx) => {
@@ -354,7 +450,7 @@ export async function createFeedback(
     if (!isUniqueViolation(err)) throw err;
     row = await run();
   }
-  return toFeedbackDTO(row);
+  return toFeedbackDTO(row, actor);
 }
 
 /**
@@ -366,11 +462,12 @@ export async function listPageFeedback(
   repo: FeedbackRepo,
   projectId: string,
   pageUrl: string,
+  viewer: FeedbackViewer,
 ): Promise<FeedbackDTO[]> {
   const canonical = normalizePageUrl(pageUrl);
   if (!canonical.ok) throw new ValidationFailed(["pageUrl"]);
   const rows = await repo.listPageFeedback(projectId, canonical.value, MAX_PAGE_FEEDBACK);
-  return rows.map(toFeedbackDTO);
+  return rows.map((row) => toFeedbackDTO(row, viewer));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -458,6 +555,7 @@ export async function listProjectFeedback(
   repo: FeedbackRepo,
   projectId: string,
   request: FeedbackListRequest,
+  viewer: FeedbackViewer,
   options: CursorOptions = {},
 ): Promise<ListResponse<FeedbackDTO>> {
   let after: CursorPosition | null = null;
@@ -480,7 +578,7 @@ export async function listProjectFeedback(
   // One extra row tells whether another page exists.
   const rows = await repo.listFeedback(projectId, filter, after, FEEDBACK_PAGE_SIZE + 1);
   const pageRows = rows.slice(0, FEEDBACK_PAGE_SIZE);
-  const items = pageRows.map(toFeedbackDTO);
+  const items = pageRows.map((row) => toFeedbackDTO(row, viewer));
   const last = pageRows[pageRows.length - 1];
   if (rows.length <= FEEDBACK_PAGE_SIZE || last === undefined) return { items };
   return {
@@ -499,6 +597,7 @@ export async function getFeedbackDetail(
   repo: FeedbackRepo,
   projectId: string,
   feedbackId: string,
+  viewer: FeedbackViewer,
   options: FindFeedbackOptions = {},
 ): Promise<FeedbackDTO> {
   const row = await repo.findFeedback(
@@ -507,7 +606,7 @@ export async function getFeedbackDetail(
     options.includeDeleted === true ? { includeDeleted: true } : undefined,
   );
   if (row === null) throw new NotFound();
-  const dto: FeedbackDTO = { ...toFeedbackDTO(row), replyCount: row.replyCount };
+  const dto: FeedbackDTO = { ...toFeedbackDTO(row, viewer), replyCount: row.replyCount };
   if (row.deletedAt !== undefined && row.deletedAt !== null) {
     dto.deletedAt = row.deletedAt.toISOString();
     dto.deletedByName = row.deletedBy?.name ?? "Unknown";
@@ -566,6 +665,8 @@ export type PatchFeedbackFields = {
   status?: Status | undefined;
   priority?: SelectablePriority | undefined;
   anchor?: unknown;
+  area?: unknown;
+  group?: unknown;
   expectedVersion?: number | undefined;
 };
 
@@ -575,6 +676,10 @@ export type PatchFeedbackFields = {
  * Anchor, optionally with a Priority, is present (Req 28.5). A Content_Edit or a Priority-only
  * body needs only Membership here (`feedback.view`); `patchFeedback` then applies the
  * author-aware item rules `feedback.edit` and `feedback.priority` (Req 6.1, 6.2, 9.9).
+ *
+ * `area` and `group` are only accepted with `anchor`, so such a body without `status` is a
+ * reattach and its route minimum is Reviewer; `patchFeedback` applies `canEditMarkup` after
+ * loading the Feedback, which keeps 404 before 403 (annotation-tools Req 10.2, 17.9).
  */
 export function operationForPatch(body: PatchFeedbackFields): Operation {
   if (body.expectedVersion !== undefined) return "feedback.view";
@@ -659,21 +764,64 @@ export function applyContentEdit<T extends FeedbackContent & { editedAt: Date | 
   };
 }
 
-/** The caller of `patchFeedback`: User ID, current Role and whether the Project is archived. */
-export type PatchActor = { userId: string; role: Role; archived: boolean };
-
-/** A validated `PATCH feedback` body: a triage patch or a Content_Edit. */
-export type PatchFeedbackRequest = TriagePatchInput | ContentEditInput;
+/**
+ * The caller of `patchFeedback`: User ID, current Role and whether the Project is archived. The
+ * User ID and Role also decide `canEditMarkup` in the returned DTO (annotation-tools Req 17.9).
+ */
+export type PatchActor = FeedbackViewer & { archived: boolean };
 
 /**
- * Applies a validated `PATCH feedback` body (design "services/feedback.ts").
+ * A triage patch as `PatchFeedbackBody` outputs it. `area` and `group` may still be unvalidated:
+ * `patchFeedback` checks them with their parsers.
+ */
+export type TriagePatchRequest = Omit<TriagePatchInput, "area" | "group"> & {
+  /** `null` turns the Feedback into element Feedback (annotation-tools Req 10.3). */
+  area?: unknown;
+  /** `null` removes the Group_Items after the Primary_Item; absent keeps them. */
+  group?: unknown;
+};
+
+/** A validated `PATCH feedback` body: a triage patch or a Content_Edit. */
+export type PatchFeedbackRequest = TriagePatchRequest | ContentEditInput;
+
+/** `null` stays null; any other value must pass `parse`, or `fail` is thrown. */
+function parseNullable<T>(
+  value: unknown,
+  parse: (value: unknown) => { ok: true; value: T } | { ok: false },
+  fail: () => Error,
+): T | null {
+  if (value === null) return null;
+  const parsed = parse(value);
+  if (!parsed.ok) throw fail();
+  return parsed.value;
+}
+
+/** The Markup of a triage patch after its parsers ran; `undefined` when the key was absent. */
+type ParsedMarkup = { area: AreaV1 | null | undefined; group: GroupV1 | null | undefined };
+
+/**
+ * Applies a validated `PATCH feedback` body (design "services/feedback.ts"; annotation-tools
+ * design "`PATCH` feedback").
  *
  * The route guard has already checked Membership and, for `status` and `anchor`, the Role
- * (`operationForPatch`). Here the item rules that depend on authorship run against the stored
- * Feedback, in the guard order Not_Found_Response, 403, 409:
- * - a Content_Edit needs `feedback.edit`, so only the Item_Author, never another Owner (Req 9.9);
- * - a `priority` needs `feedback.priority`: Owner, Member or the Item_Author (Req 6.1, 6.2);
- * - either write on an archived Project is 409 `project_archived` (Req 13.11).
+ * (`operationForPatch`). The Anchor and the cross-field rules were already checked by the body
+ * schema (Req 28.8; annotation-tools Req 6.3, 20.5). Steps, in the guard order
+ * Not_Found_Response, 403, 409:
+ *
+ * 0. Check a non-null `area` with the Area_Parser and a non-null `group` with the Group_Parser,
+ *    failing with `invalid_area` or `invalid_group` and writing nothing (annotation-tools Req 6.4,
+ *    16.13, 17.10).
+ * 1. Load the Feedback, or 404.
+ * 2. The item rules that depend on authorship run against the stored Feedback:
+ *    - a Content_Edit needs `feedback.edit`, so only the Item_Author, never another Owner
+ *      (Req 9.9);
+ *    - a `priority` needs `feedback.priority`: Owner, Member or the Item_Author (Req 6.1, 6.2);
+ *    - a non-null `area` or any `group` key needs `canEditMarkup` (annotation-tools Req 10.1,
+ *      16.12, 17.9). `anchor` with `area: null` stays open to every Role;
+ *    - a Content_Edit or Priority write on an archived Project is 409 `project_archived`
+ *      (Req 13.11).
+ * 3. Write the Content_Edit (`saveContentEdit`) or the triage patch (`saveTriagePatch`).
+ *
  * No write happens before every check passes.
  */
 export async function patchFeedback(
@@ -684,22 +832,40 @@ export async function patchFeedback(
   now: Date,
   actor: PatchActor,
 ): Promise<FeedbackDTO> {
+  const triage = isContentEdit(input) ? null : input;
+  const markup: ParsedMarkup = {
+    area:
+      triage?.area !== undefined
+        ? parseNullable(triage.area, parseAreaValue, () => new InvalidAreaError())
+        : undefined,
+    group:
+      triage?.group !== undefined
+        ? parseNullable(triage.group, parseGroupValue, () => new InvalidGroupError())
+        : undefined,
+  };
+
   const current = await repo.findFeedback(projectId, feedbackId);
   if (current === null) throw new NotFound();
   const { replyCount: _replyCount, ...row } = current;
   const isAuthor = row.authorId === actor.userId;
 
-  if ("expectedVersion" in input) {
+  if (triage === null) {
     if (!canOnItem(actor.role, "feedback.edit", isAuthor)) throw new Forbidden();
     if (actor.archived) throw new ProjectArchived();
-    return saveContentEdit(repo, projectId, row, input, now);
+    return saveContentEdit(repo, projectId, row, input as ContentEditInput, now, actor);
   }
 
-  if (input.priority !== undefined) {
+  if (
+    ((markup.area !== undefined && markup.area !== null) || markup.group !== undefined) &&
+    !canEditMarkup(actor.role, isAuthor)
+  ) {
+    throw new Forbidden();
+  }
+  if (triage.priority !== undefined) {
     if (!canOnItem(actor.role, "feedback.priority", isAuthor)) throw new Forbidden();
     if (actor.archived) throw new ProjectArchived();
   }
-  return saveTriagePatch(repo, projectId, row, input, now);
+  return saveTriagePatch(repo, projectId, row, triage, markup, now, actor);
 }
 
 /**
@@ -713,9 +879,10 @@ async function saveContentEdit(
   row: FeedbackRow,
   edit: ContentEdit,
   now: Date,
+  viewer: FeedbackViewer,
 ): Promise<FeedbackDTO> {
   const result = applyContentEdit(row, edit, now);
-  if (result.kind === "noop") return toFeedbackDTO(row);
+  if (result.kind === "noop") return toFeedbackDTO(row, viewer);
   if (result.kind === "update") {
     const next = result.row;
     const updated = await repo.transaction(async (tx) => {
@@ -731,28 +898,38 @@ async function saveContentEdit(
       await tx.createRevision({ feedbackId: row.id, editorId: row.authorId, ...result.revision });
       return saved;
     });
-    if (updated !== null) return toFeedbackDTO(updated);
+    if (updated !== null) return toFeedbackDTO(updated, viewer);
   }
   // Stale `expectedVersion`, or another edit won the conditional write.
   const latest = await repo.findFeedback(projectId, row.id);
   if (latest === null) throw new NotFound();
   const { replyCount: _replyCount, ...latestRow } = latest;
-  throw new VersionConflict(toFeedbackDTO(latestRow));
+  throw new VersionConflict(toFeedbackDTO(latestRow, viewer));
 }
 
 /**
- * Writes the Status, Priority and Anchor of a triage patch. The Anchor was already accepted by
- * the Anchor_Parser in `PatchFeedbackInput` (Req 28.8). A Status change is written with the
- * expected current Status in the `where`, so a concurrent change gives 409 and writes nothing. A
- * request that changes nothing returns the Feedback as stored (Req 20.8). Content, Content_Version
- * and editedAt are never written here (Req 6.4).
+ * Writes the Status, Priority, Anchor and Markup of a triage patch as one update. Content,
+ * Content_Version and editedAt are never written here (Req 6.4).
+ *
+ * - Status as in mvp; a Status change is written with the expected current Status in the
+ *   `where`, so a concurrent change gives 409 and writes nothing.
+ * - `anchor` with `area` (null when absent, annotation-tools Req 10.5); `groupItems` when the
+ *   `group` key is present; `markupEditedAt` when an `area` or `group` key is present
+ *   (Req 17.10). The repository increases `markupVersion` for any Markup write (Req 20.3).
+ * - The expected Markup_Version, when given, is in the `WHERE` of the same statement (Req 20.6).
+ *   When no row matched, the Feedback is re-read and `MarkupConflict` thrown with it (409,
+ *   Req 20.7); otherwise the mvp mapping applies.
+ *
+ * A request that changes nothing returns the Feedback as stored (Req 20.8).
  */
 async function saveTriagePatch(
   repo: FeedbackRepo,
   projectId: string,
   row: FeedbackRow,
-  input: TriagePatchInput,
+  input: TriagePatchRequest,
+  markup: ParsedMarkup,
   now: Date,
+  viewer: FeedbackViewer,
 ): Promise<FeedbackDTO> {
   const feedbackId = row.id;
   const update: FeedbackUpdate = {};
@@ -768,14 +945,37 @@ async function saveTriagePatch(
     if (priority !== row.priority) update.priority = priority;
   }
   if (input.anchor !== undefined) update.anchor = applyReattach(row, input.anchor).anchor;
-  if (update.status === undefined && update.priority === undefined && update.anchor === undefined) {
-    return toFeedbackDTO(row);
+  // `area` without `anchor` is rejected by `PatchFeedbackInput`; an anchor-only body leaves
+  // `area` absent, and the repository writes null with the Anchor (annotation-tools Req 10.5).
+  if (markup.area !== undefined) update.area = markup.area;
+  if (markup.group !== undefined) update.groupItems = markup.group;
+  if (markup.area !== undefined || markup.group !== undefined) update.markupEditedAt = now;
+  if (update.status === undefined && update.priority === undefined && !writesMarkup(update)) {
+    return toFeedbackDTO(row, viewer);
   }
 
   const expectedStatus = update.status !== undefined ? row.status : null;
-  const updated = await repo.updateFeedback(projectId, feedbackId, expectedStatus, update);
-  if (updated === null) throw expectedStatus !== null ? new StatusConflict() : new NotFound();
-  return toFeedbackDTO(updated);
+  const expectedMarkupVersion = input.expectedMarkupVersion ?? null;
+  const updated = await repo.updateFeedback(
+    projectId,
+    feedbackId,
+    expectedStatus,
+    update,
+    expectedMarkupVersion,
+  );
+  if (updated !== null) return toFeedbackDTO(updated, viewer);
+
+  if (expectedMarkupVersion !== null) {
+    const latest = await repo.findFeedback(projectId, feedbackId);
+    if (latest === null) throw new NotFound();
+    const { replyCount: _count, ...latestRow } = latest;
+    // The version still matches, so the Status condition failed: the mvp Status conflict.
+    if (latestRow.markupVersion === expectedMarkupVersion && expectedStatus !== null) {
+      throw new StatusConflict();
+    }
+    throw new MarkupConflict(toFeedbackDTO(latestRow, viewer));
+  }
+  throw expectedStatus !== null ? new StatusConflict() : new NotFound();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -799,9 +999,20 @@ const feedbackSelect = {
   resolvedAt: true,
   deletedAt: true,
   deletedById: true,
+  area: true,
+  groupItems: true,
+  markupVersion: true,
+  markupEditedAt: true,
   page: { select: { projectId: true, canonicalUrl: true } },
   author: { select: { name: true } },
 } as const satisfies Prisma.FeedbackSelect;
+
+/** A JSON column value: the object, or SQL NULL for `null` (Prisma rejects a plain `null`). */
+function jsonOrDbNull(
+  value: AreaV1 | GroupV1 | null,
+): Prisma.InputJsonObject | typeof Prisma.DbNull {
+  return value === null ? Prisma.DbNull : (value as unknown as Prisma.InputJsonObject);
+}
 
 function prismaWriter(tx: Prisma.TransactionClient): FeedbackWriter {
   return {
@@ -830,14 +1041,19 @@ function prismaWriter(tx: Prisma.TransactionClient): FeedbackWriter {
         WHERE f."pageId" = ${pageId}::uuid`;
       return Number(rows[0]?.next ?? 1);
     },
-    createFeedback: ({ environment, ...record }) =>
+    createFeedback: ({ environment, area, groupItems, ...record }) =>
       tx.feedback.create({
         data: {
           ...record,
           anchor: record.anchor as Prisma.InputJsonObject,
-          // An absent `environment` leaves the column NULL (Req 2.5).
+          // An absent `environment` leaves the column NULL (Req 2.5); absent Markup keys leave
+          // the columns at their null default.
           ...(environment !== null
             ? { environment: environment as unknown as Prisma.InputJsonObject }
+            : {}),
+          ...(area !== undefined ? { area: area as unknown as Prisma.InputJsonObject } : {}),
+          ...(groupItems !== undefined
+            ? { groupItems: groupItems as unknown as Prisma.InputJsonObject }
             : {}),
         },
         select: feedbackSelect,
@@ -928,7 +1144,7 @@ export function createPrismaFeedbackRepo(db: DbSource): FeedbackRepo {
       });
       return count === 1;
     },
-    async updateFeedback(projectId, feedbackId, expectedStatus, update) {
+    async updateFeedback(projectId, feedbackId, expectedStatus, update, expectedMarkupVersion) {
       const prisma = await db();
       const where: Prisma.FeedbackWhereInput = {
         id: feedbackId,
@@ -936,6 +1152,11 @@ export function createPrismaFeedbackRepo(db: DbSource): FeedbackRepo {
         deletedAt: null,
       };
       if (expectedStatus !== null) where.status = expectedStatus;
+      // In the `WHERE` of the same `UPDATE`, so two writers with the same version cannot both
+      // succeed (annotation-tools Req 20.6; checked by the task 3.2 database test).
+      if (expectedMarkupVersion !== undefined && expectedMarkupVersion !== null) {
+        where.markupVersion = expectedMarkupVersion;
+      }
       const data: Prisma.FeedbackUpdateManyMutationInput = {};
       if (update.status !== undefined) {
         data.status = update.status.status;
@@ -943,6 +1164,13 @@ export function createPrismaFeedbackRepo(db: DbSource): FeedbackRepo {
       }
       if (update.priority !== undefined) data.priority = update.priority;
       if (update.anchor !== undefined) data.anchor = update.anchor as Prisma.InputJsonObject;
+      // Writing the Anchor replaces the Primary_Item, so its Area goes with it (Req 10.5).
+      if (update.anchor !== undefined || update.area !== undefined) {
+        data.area = jsonOrDbNull(update.area ?? null);
+      }
+      if (update.groupItems !== undefined) data.groupItems = jsonOrDbNull(update.groupItems);
+      if (update.markupEditedAt !== undefined) data.markupEditedAt = update.markupEditedAt;
+      if (writesMarkup(update)) data.markupVersion = { increment: 1 };
       return prisma.$transaction(async (tx) => {
         const { count } = await tx.feedback.updateMany({ where, data });
         if (count === 0) return null;

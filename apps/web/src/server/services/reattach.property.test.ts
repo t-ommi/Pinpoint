@@ -65,6 +65,10 @@ const feedbackRowArb: fc.Arbitrary<FeedbackRow> = fc
     editedAt: null,
     createdAt: f.createdAt,
     resolvedAt: f.status === "Resolved" ? f.resolvedAt : null,
+    area: null,
+    groupItems: null,
+    markupVersion: 1,
+    markupEditedAt: null,
     page: { projectId, canonicalUrl: `${site}/pricing` },
     author: { name: f.authorName },
   }));
@@ -106,7 +110,11 @@ describe("Property 37: Reattach changes only the Anchor", () => {
         ]);
         repo.pages.push({ id: pageId, projectId, canonicalUrl: row.page.canonicalUrl });
         repo.feedback.push(row);
-        const beforeDto = toFeedbackDTO(structuredClone(row));
+        const viewer = { userId: reviewerId, role: "Reviewer" } as const;
+        const beforeDto = toFeedbackDTO(structuredClone(row), viewer);
+        // Every mvp field is unchanged; writing the Anchor increases the Markup_Version
+        // (annotation-tools Req 10.5, 20.3).
+        const expectedDto = { ...beforeDto, markupVersion: row.markupVersion + 1 };
 
         const deps: Partial<RouteDeps> = {
           rateLimit: unlimitedRateLimiter,
@@ -150,8 +158,8 @@ describe("Property 37: Reattach changes only the Anchor", () => {
         expect(repo.feedback).toHaveLength(1);
         const stored = repo.feedback[0];
         expect(stored?.anchor).toEqual(parsed.value);
-        expect(withoutAnchor(toFeedbackDTO(stored as FeedbackRow))).toEqual(
-          withoutAnchor(beforeDto),
+        expect(withoutAnchor(toFeedbackDTO(stored as FeedbackRow, viewer))).toEqual(
+          withoutAnchor(expectedDto),
         );
         // The write carried only the Anchor and no Status precondition.
         expect(repo.updates).toEqual([
@@ -161,7 +169,7 @@ describe("Property 37: Reattach changes only the Anchor", () => {
         // The response DTO matches: same fields, new Anchor.
         const dto = (await res.json()) as FeedbackDTO;
         expect(dto.anchor).toEqual(parsed.value);
-        expect(withoutAnchor(dto)).toEqual(withoutAnchor(beforeDto));
+        expect(withoutAnchor(dto)).toEqual(withoutAnchor(expectedDto));
       }),
       { numRuns: 100 },
     );

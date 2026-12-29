@@ -1,8 +1,11 @@
 // fast-check generators for valid Bridge messages of every type (Property 45).
 import * as fc from "fast-check";
 import {
+  MARKUP_BRIDGE_MESSAGE_TYPES,
+  MARKUP_CAPABILITY_VERSION,
   createBridgeMessage,
   MAX_BRIDGE_SCROLL_OFFSET,
+  isMarkupBridgeMessageType,
   type BridgeMessage,
   type BridgeMessageType,
   type BridgePayload,
@@ -88,6 +91,35 @@ const payloadArbs: { [T in BridgeMessageType]: fc.Arbitrary<BridgePayload<T>> } 
     scrollY: scrollOffsetArb,
   }),
   "scroll.applied": feedbackIdPayloadArb,
+  // annotation-tools
+  capabilities: fc.record({
+    markup: fc.oneof(
+      { weight: 4, arbitrary: fc.constant(MARKUP_CAPABILITY_VERSION) },
+      { weight: 1, arbitrary: fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER }) },
+    ),
+  }),
+  "feedback.markupState": fc.record({
+    items: fc.array(
+      fc.record(
+        {
+          id: feedbackIdArb,
+          moved: fc.boolean(),
+          groupItems: fc.array(fc.record({ located: fc.boolean() }), { maxLength: 8 }),
+        },
+        { requiredKeys: ["id", "moved"] },
+      ),
+      { maxLength: 8 },
+    ),
+  }),
+  "feedback.markupEdited": feedbackIdPayloadArb,
+  "markup.edit.start": feedbackIdPayloadArb,
+  "reattach.item.start": fc.record({
+    feedbackId: feedbackIdArb,
+    itemIndex: fc.oneof(
+      fc.integer({ min: 1, max: 32 }),
+      fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER }),
+    ),
+  }),
 };
 
 /** A valid Bridge message of the given type. */
@@ -96,7 +128,19 @@ export const bridgeMessageOfTypeArb = <T extends BridgeMessageType>(
 ): fc.Arbitrary<BridgeMessage> =>
   payloadArbs[type].map((payload) => createBridgeMessage(type, payload) as BridgeMessage);
 
+const allTypes = Object.keys(payloadArbs) as BridgeMessageType[];
+
 /** A valid Bridge message of any type, each type equally likely. */
 export const bridgeMessageArb: fc.Arbitrary<BridgeMessage> = fc.oneof(
-  ...(Object.keys(payloadArbs) as BridgeMessageType[]).map(bridgeMessageOfTypeArb),
+  ...allTypes.map(bridgeMessageOfTypeArb),
+);
+
+/** A valid Bridge message of an mvp type, which an mvp peer understands. */
+export const legacyBridgeMessageArb: fc.Arbitrary<BridgeMessage> = fc.oneof(
+  ...allTypes.filter((t) => !isMarkupBridgeMessageType(t)).map(bridgeMessageOfTypeArb),
+);
+
+/** A valid Bridge message of one of the annotation-tools types. */
+export const markupBridgeMessageArb: fc.Arbitrary<BridgeMessage> = fc.oneof(
+  ...MARKUP_BRIDGE_MESSAGE_TYPES.map(bridgeMessageOfTypeArb),
 );

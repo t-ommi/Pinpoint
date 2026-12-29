@@ -64,6 +64,10 @@ export const feedbackRowArb: fc.Arbitrary<FeedbackRowWithDeletion> = fc
     editedAt: fc.option(date, { nil: null }),
     createdAt: date,
     resolvedAt: date,
+    area: fc.constant(null),
+    groupItems: fc.constant(null),
+    markupVersion: fc.integer({ min: 1, max: 1_000 }),
+    markupEditedAt: fc.option(date, { nil: null }),
     page: fc.record({
       projectId: fc.uuid(),
       canonicalUrl: fc.webUrl(),

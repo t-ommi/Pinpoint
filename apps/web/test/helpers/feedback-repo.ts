@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { fromDbCategory, fromDbPriority, fromDbStatus } from "@/server/enum-map";
 import type { DbStatus } from "@/server/enum-map";
 import type { ItemReader } from "@/server/guard";
-import { selectFeedbackPage } from "@/server/services/feedback";
+import { selectFeedbackPage, writesMarkup } from "@/server/services/feedback";
 import type {
   FeedbackContentUpdate,
   FeedbackRepo,
@@ -39,7 +39,13 @@ export type MemoryFeedbackRepo = FeedbackRepo & {
   /** Reply count per Feedback ID, read by `findFeedback`; missing IDs count 0. */
   replyCounts: Record<string, number>;
   /** Every `updateFeedback` call, including ones that matched no row. */
-  updates: { feedbackId: string; expectedStatus: DbStatus | null; update: FeedbackUpdate }[];
+  updates: {
+    feedbackId: string;
+    expectedStatus: DbStatus | null;
+    update: FeedbackUpdate;
+    /** Present only when the call had a non-null expected Markup_Version. */
+    expectedMarkupVersion?: number;
+  }[];
   /** Every `softDeleteFeedback` call, including ones that matched no row. */
   deletions: { feedbackId: string; deletedById: string; at: Date }[];
 };
@@ -132,6 +138,11 @@ export function memoryFeedbackRepo(
             editedAt: null,
             createdAt: clock(),
             resolvedAt: record.resolvedAt,
+            // The given Markup, or the column defaults of the annotation-tools migration.
+            area: record.area ?? null,
+            groupItems: record.groupItems ?? null,
+            markupVersion: 1,
+            markupEditedAt: null,
             page: { projectId: page.projectId, canonicalUrl: page.canonicalUrl },
             author: { name: users[record.authorId] ?? "Unknown" },
           };
@@ -245,14 +256,23 @@ export function memoryFeedbackRepo(
       return true;
     },
 
-    async updateFeedback(projectId, feedbackId, expectedStatus, update) {
-      repo.updates.push({ feedbackId, expectedStatus, update });
+    async updateFeedback(projectId, feedbackId, expectedStatus, update, expectedMarkupVersion) {
+      const version = expectedMarkupVersion ?? null;
+      // `expectedMarkupVersion` is recorded only when given, so mvp call records keep their shape.
+      repo.updates.push({
+        feedbackId,
+        expectedStatus,
+        update,
+        ...(version !== null ? { expectedMarkupVersion: version } : {}),
+      });
+      // The same conditions as the `WHERE` of the Prisma `updateMany`.
       const index = repo.feedback.findIndex(
         (f) =>
           f.id === feedbackId &&
           f.page.projectId === projectId &&
           !isDeleted(f) &&
-          (expectedStatus === null || f.status === expectedStatus),
+          (expectedStatus === null || f.status === expectedStatus) &&
+          (version === null || f.markupVersion === version),
       );
       const row = repo.feedback[index];
       if (row === undefined) return null;
@@ -263,6 +283,12 @@ export function memoryFeedbackRepo(
       }
       if (update.priority !== undefined) next.priority = update.priority;
       if (update.anchor !== undefined) next.anchor = update.anchor;
+      // The Prisma repository's Markup rules: the Anchor carries its Area (null when absent),
+      // and any Markup write increases the Markup_Version.
+      if (update.anchor !== undefined || update.area !== undefined) next.area = update.area ?? null;
+      if (update.groupItems !== undefined) next.groupItems = update.groupItems;
+      if (update.markupEditedAt !== undefined) next.markupEditedAt = update.markupEditedAt;
+      if (writesMarkup(update)) next.markupVersion = row.markupVersion + 1;
       // The database CHECK constraint: resolved timestamp set exactly when Resolved (Req 20.4).
       if ((next.status === "RESOLVED") !== (next.resolvedAt !== null)) {
         throw new Error("check constraint: resolved_at");

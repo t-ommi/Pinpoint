@@ -1,6 +1,7 @@
 // Typed API errors (design "API error model"). Route code throws these; `toErrorResponse` in
 // http.ts turns them into `{ error: { code, message, fields? } }` responses. Messages are fixed
 // strings, so no input, SQL, token or environment value can reach a response body (Req 31.7).
+import type { FeedbackDTO } from "@pinpoint/shared";
 
 /** Every `error.code` an API response can carry; `internal` is the generic 500. */
 export const API_ERROR_CODES = [
@@ -11,11 +12,14 @@ export const API_ERROR_CODES = [
   "invalid_page_url",
   "page_origin_not_allowed",
   "invalid_anchor",
+  "invalid_area",
+  "invalid_group",
   "not_found",
   "forbidden",
   "project_archived",
   "status_conflict",
   "version_conflict",
+  "markup_conflict",
   "registration_failed",
   "project_not_created",
   "invite_invalid",
@@ -92,6 +96,20 @@ export class InvalidAnchorError extends ApiError {
   }
 }
 
+/** An Area the Area_Parser rejects (annotation-tools Req 6.4, 12.4). */
+export class InvalidAreaError extends ApiError {
+  constructor() {
+    super(400, "invalid_area", "The area is invalid.", ["area"]);
+  }
+}
+
+/** A Group the Group parser rejects (annotation-tools Req 16.13). */
+export class InvalidGroupError extends ApiError {
+  constructor() {
+    super(400, "invalid_group", "The group is invalid.", ["group"]);
+  }
+}
+
 /** Not a member, missing Project or missing resource; one identical body for all (Req 6.5). */
 export class NotFound extends ApiError {
   constructor() {
@@ -131,6 +149,18 @@ export class StatusConflict extends ApiError {
 export class VersionConflict extends ApiError {
   constructor(readonly current: unknown) {
     super(409, "version_conflict", "This item was changed elsewhere. Review it and try again.");
+  }
+}
+
+/**
+ * A Markup `PATCH` whose `expectedMarkupVersion` differs from the stored Markup_Version, so
+ * nothing was saved (annotation-tools Req 20.7). `current` is the stored Feedback as a DTO for
+ * the same principal, so it holds nothing the principal could not already read; `toErrorResponse`
+ * sends it as `error.current`.
+ */
+export class MarkupConflict extends ApiError {
+  constructor(readonly current: FeedbackDTO) {
+    super(409, "markup_conflict", "Someone else changed this markup.");
   }
 }
 

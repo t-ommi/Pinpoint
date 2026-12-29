@@ -147,6 +147,18 @@ export const PANEL_TEXT = {
   edited: "Edited",
 } as const;
 
+/** Markup indicators and controls (annotation-tools Req 9.1, 16.10, 17.1, 17.11, 19.5). */
+export const PANEL_MARKUP_TEXT = {
+  area: "Area",
+  group: (count: number) => `Group · ${count} items`,
+  markupEdited: "Markup edited",
+  moved: "May have moved",
+  editMarkup: "Edit markup",
+  items: "Items",
+  item: (n: number) => `Item ${n}`,
+  reattachItem: (n: number) => `Reattach item ${n}`,
+} as const;
+
 /** Reason text for a failed request (Req 29.3). */
 export function requestErrorText(kind: ApiErrorKind, detail: string): string {
   switch (kind) {
@@ -232,6 +244,29 @@ export interface InPagePanelMount {
   refreshList(): void;
   /** The panel saw newer data for a Feedback, such as a Status change (Req 19.7). */
   onFeedbackUpdated(feedback: FeedbackDTO): void;
+  // annotation-tools: optional, so a mount without them shows the mvp panel.
+  /** The Markup state of a Feedback on this Page, or null for element Feedback without state. */
+  markupState?(feedbackId: string): PanelMarkupState | null;
+  /** Called whenever any `markupState` result may have changed. */
+  onMarkupChange?(cb: () => void): Unsubscribe;
+  /** Starts a Markup_Edit (Req 17.1). */
+  editMarkup?(feedbackId: string): void;
+  /** Starts reattaching one Group_Item; 0 is the Primary_Item (Req 16.12). */
+  reattachItem?(feedbackId: string, itemIndex: number): void;
+}
+
+/** What the In_Page_Panel shows about a Feedback's Markup (annotation-tools). */
+export interface PanelMarkupState {
+  /** True when any item has an Area (Req 9.1). */
+  readonly area: boolean;
+  /** Located flag per item, Primary_Item first; its length is the item count (Req 16.10). */
+  readonly located: readonly boolean[];
+  /** True when the Area was placed without its Content_Anchors agreeing (Req 19.5). */
+  readonly moved: boolean;
+  /** Whether "Edit markup" is offered (Req 17.1, 17.12). */
+  readonly canEdit: boolean;
+  /** Whether Reattach is offered for each item (Req 16.10, 16.12). */
+  readonly reattachable: readonly boolean[];
 }
 
 type Mounter = (mount: InPagePanelMount) => Unsubscribe;
@@ -511,12 +546,29 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     return b;
   };
 
-  const badgesFor = (feedback: FeedbackDTO, located: boolean) =>
+  const markupOf = (id: string): PanelMarkupState | null => mount.markupState?.(id) ?? null;
+
+  /** Text badges, never color alone (annotation-tools Req 9.1, 17.11, 19.5). */
+  const markupBadges = (feedback: FeedbackDTO, withEdited: boolean): HTMLElement[] => {
+    const markup = markupOf(feedback.id);
+    const out: HTMLElement[] = [];
+    if (markup?.area === true) out.push(badge(PANEL_MARKUP_TEXT.area, { "data-markup": "area" }));
+    if (markup !== null && markup.located.length > 1)
+      out.push(badge(PANEL_MARKUP_TEXT.group(markup.located.length), { "data-markup": "group" }));
+    if (withEdited && typeof feedback.markupEditedAt === "string")
+      out.push(badge(PANEL_MARKUP_TEXT.markupEdited, { "data-markup": "edited" }));
+    if (markup?.moved === true)
+      out.push(badge(PANEL_MARKUP_TEXT.moved, { "data-markup": "moved" }, PANEL_UNLOCATED_CLASS));
+    return out;
+  };
+
+  const badgesFor = (feedback: FeedbackDTO, located: boolean, withEdited = true) =>
     el(doc, "span", { className: PANEL_BADGES_CLASS }, [
       badge(feedback.category, { "data-category": feedback.category }),
       badge(feedback.status, { "data-status": feedback.status }),
       priorityBadge(feedback.priority),
       ...(located ? [] : [badge(UNLOCATED_LABEL, {}, PANEL_UNLOCATED_CLASS)]),
+      ...markupBadges(feedback, withEdited),
     ]);
 
   const isEdited = (item: { contentVersion: number }) => item.contentVersion > 1;
@@ -607,7 +659,8 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     const all = visibleItems();
     const active =
       filters.status !== null || filters.category !== null || (filters.priority ?? null) !== null;
-    const key = JSON.stringify([state, filters, role, all]);
+    const markup = all.map((i) => markupOf(i.feedback.id));
+    const key = JSON.stringify([state, filters, role, all, markup]);
     if (key === listKey) return;
     listKey = key;
     const focusedId = (ui.shadow.activeElement as HTMLElement | null)?.dataset?.feedbackId;
@@ -748,7 +801,8 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     const located = itemFor(thread.id)?.located ?? true;
     const reattachable =
       !located && role !== null && can(role, "feedback.reattach") && shared.canReattach();
-    const key = JSON.stringify([feedback, located, reattachable, role, userId, editRev]);
+    const markup = markupOf(thread.id);
+    const key = JSON.stringify([feedback, located, reattachable, role, userId, editRev, markup]);
     if (key === detailsKey) return;
     detailsKey = key;
     if (feedback === null) {
@@ -767,7 +821,49 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
       }),
       ...(isEdited(feedback) ? [doc.createTextNode(" · "), editedMarker(feedback)] : []),
     ]);
-    const children: Node[] = [heading, meta, badgesFor(feedback, located)];
+    const children: Node[] = [heading, meta, badgesFor(feedback, located, false)];
+    if (typeof feedback.markupEditedAt === "string") {
+      // "Markup edited" with its time (annotation-tools Req 17.11).
+      children.push(
+        el(doc, "p", { className: PANEL_META_CLASS, attrs: { "data-markup": "edited" } }, [
+          doc.createTextNode(`${PANEL_MARKUP_TEXT.markupEdited} · `),
+          el(doc, "time", {
+            text: formatTime(feedback.markupEditedAt),
+            attrs: { datetime: feedback.markupEditedAt },
+          }),
+        ]),
+      );
+    }
+    if (markup !== null && markup.located.length > 1) {
+      // Each Group_Item resolves on its own; unresolved ones say so (annotation-tools Req 16.10).
+      children.push(
+        el(doc, "h3", { text: PANEL_MARKUP_TEXT.items }),
+        el(
+          doc,
+          "ol",
+          { className: PANEL_LIST_CLASS },
+          markup.located.map((itemLocated, i) => {
+            const parts: HTMLElement[] = [el(doc, "span", { text: PANEL_MARKUP_TEXT.item(i + 1) })];
+            if (!itemLocated) {
+              parts.push(badge(UNLOCATED_LABEL, {}, PANEL_UNLOCATED_CLASS));
+              if (markup.reattachable[i] === true && mount.reattachItem !== undefined) {
+                const id = feedback.id;
+                const b = button(PANEL_MARKUP_TEXT.reattachItem(i + 1));
+                on(b, "click", () => mount.reattachItem?.(id, i));
+                parts.push(b);
+              }
+            }
+            return el(doc, "li", { attrs: { "data-item-index": String(i) } }, parts);
+          }),
+        ),
+      );
+    }
+    if (located && markup?.canEdit === true && mount.editMarkup !== undefined) {
+      const id = feedback.id;
+      const b = button(PANEL_MARKUP_TEXT.editMarkup);
+      on(b, "click", () => mount.editMarkup?.(id));
+      children.push(b);
+    }
     if (!located) {
       // Req 25.9, 28.1: the element is not on this Page; the thread itself is complete (28.2).
       const note = el(doc, "p", { className: PANEL_META_CLASS, text: PANEL_TEXT.unlocatedNote });
@@ -1699,6 +1795,8 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
   }
 
   ui.shadow.appendChild(root);
+  // Moved, per-item and edit state changes with the page, not with the list (annotation-tools).
+  const unsubscribeMarkup = mount.onMarkupChange?.(() => renderList());
 
   return {
     renderList,
@@ -1712,6 +1810,7 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
       destroyed = true;
       activeDialog?.settle();
       closeHistory?.();
+      unsubscribeMarkup?.();
       stopPolling();
       listeners.abort();
       thread = null;

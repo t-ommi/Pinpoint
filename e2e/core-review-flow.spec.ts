@@ -24,9 +24,9 @@ const launcherButton = (page: Page) => page.locator("pinpoint-launcher").getByRo
 const composerDialog = (page: Page) =>
   page.locator("pinpoint-root").getByRole("dialog", { name: "New feedback" });
 const pinFor = (page: Page, title: string) =>
-  page
-    .locator("pinpoint-root")
-    .getByRole("button", { name: new RegExp(`^Pin \\d+: ${escapeRegExp(title)}, Open, Priority \\w+$`) });
+  page.locator("pinpoint-root").getByRole("button", {
+    name: new RegExp(`^Pin \\d+: ${escapeRegExp(title)}, Open, Priority \\w+$`),
+  });
 
 async function rect(locator: Locator) {
   const box = await locator.boundingBox();

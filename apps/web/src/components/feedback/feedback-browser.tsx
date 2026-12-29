@@ -31,6 +31,7 @@ import {
   type FeedbackFilters,
   type FilterKey,
 } from "@/lib/feedback-query";
+import { AnnotationBadges } from "./annotation-badges";
 
 export type FilterOption = { id: string; label: string };
 
@@ -177,6 +178,7 @@ export function FeedbackBrowser({
                     <CategoryBadge category={item.category} />
                     <StatusBadge status={item.status} />
                     <PriorityBadge priority={item.priority} />
+                    <AnnotationBadges feedback={item} />
                     <Text value={item.authorName} />
                     <time dateTime={item.createdAt}>{formatTimestamp(item.createdAt)}</time>
                     <EditedMarker contentVersion={item.contentVersion} editedAt={item.editedAt} />

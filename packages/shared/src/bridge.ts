@@ -1,7 +1,7 @@
 // postMessage Bridge between the Review_Workspace and the Widget (Req 26). Every message is an
 // envelope `{ ns: "pinpoint", v, type, payload }`; envelopes and payloads are strict, so unknown
 // keys fail validation.
-import { z } from "zod";
+import * as z from "zod";
 import type { Result } from "./result";
 import { MAX_PAGE_URL_LENGTH } from "./url";
 import { MAX_REVIEW_TOKEN_LENGTH } from "./widget-auth";
@@ -83,6 +83,46 @@ export const ScrollToMessage = message(
   }),
 );
 
+// Annotation tools (annotation-tools Req 9.3, 16.16, 19.7). New data travels only in these new
+// types, so the mvp types and payloads above stay unchanged. Each side sends `capabilities` after
+// the handshake and sends the other new types only after the peer's `capabilities` arrived (see
+// `createCapabilityGate`).
+
+/** Markup capability level announced in `capabilities`. */
+export const MARKUP_CAPABILITY_VERSION = 1;
+
+// Both directions
+export const CapabilitiesMessage = message(
+  "capabilities",
+  z.strictObject({ markup: z.number().int().min(1) }),
+);
+
+// Widget to workspace
+export const FeedbackMarkupStateMessage = message(
+  "feedback.markupState",
+  z.strictObject({
+    items: z.array(
+      z.strictObject({
+        id: FeedbackIdSchema,
+        moved: z.boolean(),
+        groupItems: z.array(z.strictObject({ located: z.boolean() })).optional(),
+      }),
+    ),
+  }),
+);
+export const FeedbackMarkupEditedMessage = message(
+  "feedback.markupEdited",
+  FeedbackIdPayloadSchema,
+);
+
+// Workspace to widget
+export const MarkupEditStartMessage = message("markup.edit.start", FeedbackIdPayloadSchema);
+/** Reattach one Group_Item; index 0 (the Primary_Item) uses `reattach.start`. */
+export const ReattachItemStartMessage = message(
+  "reattach.item.start",
+  z.strictObject({ feedbackId: FeedbackIdSchema, itemIndex: z.number().int().min(1) }),
+);
+
 /** Every Bridge message, discriminated on `type` (Req 26.1). */
 export const BridgeMessageSchema = z.discriminatedUnion("type", [
   HandshakeRequestMessage,
@@ -101,6 +141,11 @@ export const BridgeMessageSchema = z.discriminatedUnion("type", [
   TokenUpdateMessage,
   ScrollToMessage,
   ScrollAppliedMessage,
+  CapabilitiesMessage,
+  FeedbackMarkupStateMessage,
+  FeedbackMarkupEditedMessage,
+  MarkupEditStartMessage,
+  ReattachItemStartMessage,
 ]);
 
 export type BridgeMessage = z.infer<typeof BridgeMessageSchema>;
@@ -112,6 +157,22 @@ export type BridgePayload<T extends BridgeMessageType> = BridgeMessageOf<T>["pay
 export const BRIDGE_MESSAGE_TYPES = BridgeMessageSchema.options.map(
   (option) => option.shape.type.value,
 ) as readonly BridgeMessageType[];
+
+/** Bridge message types added by annotation-tools. An mvp peer knows none of them. */
+export const MARKUP_BRIDGE_MESSAGE_TYPES = [
+  "capabilities",
+  "feedback.markupState",
+  "feedback.markupEdited",
+  "markup.edit.start",
+  "reattach.item.start",
+] as const satisfies readonly BridgeMessageType[];
+
+export type MarkupBridgeMessageType = (typeof MARKUP_BRIDGE_MESSAGE_TYPES)[number];
+
+/** Whether `type` is one of the annotation-tools message types. */
+export function isMarkupBridgeMessageType(type: string): type is MarkupBridgeMessageType {
+  return (MARKUP_BRIDGE_MESSAGE_TYPES as readonly string[]).includes(type);
+}
 
 export type BridgeErrorReason = "invalid_message" | "unsupported_version";
 

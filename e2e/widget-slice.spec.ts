@@ -87,9 +87,9 @@ test("Feedback on the hero CTA is saved and its Pin is inside the CTA after relo
   ).toBe(true);
 
   await page.reload();
-  const pin = page
-    .locator("pinpoint-root")
-    .getByRole("button", { name: new RegExp(`^Pin \\d+: ${escapeRegExp(title)}, Open, Priority Low$`) });
+  const pin = page.locator("pinpoint-root").getByRole("button", {
+    name: new RegExp(`^Pin \\d+: ${escapeRegExp(title)}, Open, Priority Low$`),
+  });
   await expect(pin).toBeVisible();
 
   await expect

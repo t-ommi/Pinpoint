@@ -67,7 +67,7 @@ describe("createFeedback on the database", () => {
   it("stores Priority and the Environment_Snapshot and writes Revision 1 in the same transaction", async () => {
     const dto = await createFeedback(
       repo,
-      { userId: author.id, projectId },
+      { userId: author.id, role: "Member", projectId },
       { ...input("Clipped"), environment },
     );
     expect(dto).toMatchObject({
@@ -94,14 +94,18 @@ describe("createFeedback on the database", () => {
   });
 
   it("stores no Environment_Snapshot when the field is absent", async () => {
-    const dto = await createFeedback(repo, { userId: author.id, projectId }, input("Plain"));
+    const dto = await createFeedback(
+      repo,
+      { userId: author.id, role: "Member", projectId },
+      input("Plain"),
+    );
     expect(dto.environment).toBeNull();
     const stored = await prisma.feedback.findUniqueOrThrow({ where: { id: dto.id } });
     expect(stored.environment).toBeNull();
   });
 
   it("gives concurrent creates on one Page the Pin numbers 1 to N, numbered per Page", async () => {
-    const actor = { userId: author.id, projectId };
+    const actor = { userId: author.id, role: "Member" as const, projectId };
     // The first create makes the Page; the rest race for the Page row lock.
     await createFeedback(repo, actor, input("first"));
     const raced = await Promise.all(

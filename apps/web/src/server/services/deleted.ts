@@ -104,7 +104,8 @@ export function groupDeletedItems(
         deletedAt,
         deletedByName: name,
         canonicalUrl: row.page.canonicalUrl,
-        feedback: { ...toFeedbackDTO(row), deletedAt, deletedByName: name },
+        // A Deleted_Item is read-only, so its DTO has no viewer (canEditMarkup false).
+        feedback: { ...toFeedbackDTO(row, null), deletedAt, deletedByName: name },
         replies: orderThread(liveByFeedback.get(row.id) ?? []).map(toReplyDTO),
       },
     });
@@ -204,6 +205,10 @@ const feedbackSelect = {
   resolvedAt: true,
   deletedAt: true,
   deletedById: true,
+  area: true,
+  groupItems: true,
+  markupVersion: true,
+  markupEditedAt: true,
   page: { select: { projectId: true, canonicalUrl: true } },
   author: { select: { name: true } },
   deletedBy: { select: { name: true } },

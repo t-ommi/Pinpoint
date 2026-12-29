@@ -25,7 +25,7 @@ export function createTestClient(): PrismaClient {
 }
 
 /** Every application table, in no particular order. `_prisma_migrations` is kept. */
-const TABLES = [
+export const TABLES = [
   "User",
   "Project",
   "Membership",

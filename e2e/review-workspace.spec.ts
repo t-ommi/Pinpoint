@@ -235,6 +235,124 @@ test("the Review_Workspace connects to the framed Widget and syncs threads, Pins
   await expect(sidebar.locator("li[data-selected]")).toHaveCount(0);
 });
 
+// Bug condition (review-workspace-iframe-visibility, Req 1.1 to 1.3 / 2.1 to 2.3): with a long
+// Feedback list the iframe must stay in the viewport while the reviewer scrolls the sidebar or
+// selects an entry. Soft assertions, so one run reports every failing case.
+test("the iframe stays in the viewport with 30 Feedback items on one Page", async ({
+  owner,
+  createDemoProject,
+  signedInContext,
+}) => {
+  test.setTimeout(240_000);
+  const project = await createDemoProject(owner);
+  // The API allows 30 rate-limited writes per 60 s per User and the Project creation is one of
+  // them, so wait out the window once if a write is refused.
+  for (let n = 1; n <= 30; n += 1) {
+    const create = () => createFeedback(owner, project.id, homeUrl, CTA_ANCHOR);
+    try {
+      await create();
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 61_000));
+      await create();
+    }
+  }
+
+  const context = await signedInContext(owner);
+  await openShadowRoots(context);
+  await useDemoProject(context, project.id);
+  const page = await context.newPage();
+  const sidebar = page.getByRole("complementary", { name: "Feedback on this page" });
+  const entries = sidebar.locator("li[data-feedback-id]");
+
+  const open = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/projects/${project.id}/review`);
+    await expect(entries).toHaveCount(30, { timeout: 10_000 });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await expect(frameElement(page)).toBeInViewport();
+  };
+
+  // 1280x720, scroll to the last sidebar entry (Req 1.1).
+  await open(1280, 720);
+  await entries.last().scrollIntoViewIfNeeded();
+  await expect.soft(entries.last()).toBeInViewport();
+  await expect
+    .soft(frameElement(page), "iframe in viewport after scrolling to the last entry (1280x720)")
+    .toBeInViewport();
+
+  // 1280x720, select Pin 25 (Req 1.2).
+  await open(1280, 720);
+  const pin25 = entries.filter({ has: page.getByRole("img", { name: "Pin 25", exact: true }) });
+  await pin25.locator("button[aria-expanded]").click();
+  await expect.soft(pin25).toHaveAttribute("data-selected", "true");
+  await expect
+    .soft(frameElement(page), "iframe in viewport after selecting Pin 25 (1280x720)")
+    .toBeInViewport();
+
+  // 800x900, below the large breakpoint, the sidebar is stacked under the iframe (Req 1.3).
+  await open(800, 900);
+  const narrowPin25 = entries.filter({
+    has: page.getByRole("img", { name: "Pin 25", exact: true }),
+  });
+  await narrowPin25.scrollIntoViewIfNeeded();
+  await narrowPin25.locator("button[aria-expanded]").click();
+  await expect.soft(narrowPin25).toHaveAttribute("data-selected", "true");
+  await expect
+    .soft(frameElement(page), "iframe in viewport after selecting Pin 25 (800x900)")
+    .toBeInViewport();
+});
+
+// Preservation (review-workspace-iframe-visibility, Req 3.1, 3.6): a short Feedback list keeps the
+// side-by-side layout and the preset width at the large breakpoint, and the page does not scroll
+// horizontally at 360 px.
+test("with 2 Feedback items the iframe and sidebar sit side by side and 360 px has no horizontal scroll", async ({
+  owner,
+  createDemoProject,
+  signedInContext,
+}) => {
+  const project = await createDemoProject(owner);
+  await createFeedback(owner, project.id, homeUrl, CTA_ANCHOR);
+  await createFeedback(owner, project.id, homeUrl, CTA_ANCHOR);
+
+  const context = await signedInContext(owner);
+  await openShadowRoots(context);
+  await useDemoProject(context, project.id);
+  const page = await context.newPage();
+  const sidebar = page.getByRole("complementary", { name: "Feedback on this page" });
+  const entries = sidebar.locator("li[data-feedback-id]");
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`/projects/${project.id}/review`);
+  await expect(entries).toHaveCount(2, { timeout: 10_000 });
+
+  // Req 3.1: side by side, and the iframe uses the width of the selected preset.
+  const [frameBox, sidebarBox] = await Promise.all([rect(frameElement(page)), rect(sidebar)]);
+  expect(frameBox.x + frameBox.width).toBeLessThanOrEqual(sidebarBox.x + 1);
+  expect(frameBox.y).toBeLessThan(sidebarBox.y + sidebarBox.height);
+  expect(sidebarBox.y).toBeLessThan(frameBox.y + frameBox.height);
+  const tablet = page.getByRole("button", { name: "Tablet 768px", exact: true });
+  await tablet.click();
+  await expect(tablet).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await rect(frameElement(page))).width).toBe(768);
+  const desktop = page.getByRole("button", { name: "Desktop 1280px", exact: true });
+  await desktop.click();
+  await expect(desktop).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await rect(frameElement(page))).width).toBe(1280);
+  // The sidebar stays beside the iframe, to its right.
+  const [wide, side] = await Promise.all([rect(frameElement(page)), rect(sidebar)]);
+  expect(side.x).toBeGreaterThanOrEqual(wide.x);
+
+  // Req 3.6: no horizontal page scroll at 360 px.
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.goto(`/projects/${project.id}/review`);
+  await expect(entries).toHaveCount(2, { timeout: 10_000 });
+  const overflow = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
+});
+
 test("a site that refuses framing shows the embed fallback, which opens it in a new tab", async ({
   owner,
   createDemoProject,

@@ -34,7 +34,7 @@ async function newProject(name: string): Promise<string> {
 async function newFeedback(pid: string, title: string): Promise<string> {
   const dto = await createFeedback(
     feedbackRepo,
-    { userId: author.id, projectId: pid },
+    { userId: author.id, role: "Member", projectId: pid },
     {
       pageUrl: `${SITE}/pricing`,
       title,

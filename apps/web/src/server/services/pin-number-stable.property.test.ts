@@ -73,7 +73,7 @@ describe("Property 18: Pin numbers are stable under deletion", () => {
           if (op.kind === "create") {
             const dto = await createFeedback(
               repo,
-              { userId: author, projectId },
+              { userId: author, role: "Member", projectId },
               {
                 pageUrl: pageUrls[op.page],
                 title: `Feedback ${tick}`,
@@ -116,7 +116,10 @@ describe("Property 18: Pin numbers are stable under deletion", () => {
             expect(stored).toEqual(ids.map((_, i) => i + 1));
 
             // The Visible_Feedback read keeps the Pin numbers they had before any deletion.
-            const visible = await listPageFeedback(repo, projectId, pageUrls[page]);
+            const visible = await listPageFeedback(repo, projectId, pageUrls[page], {
+              userId: owner,
+              role: "Owner",
+            });
             expect(visible.map((f) => f.id)).toEqual(ids.filter((id) => !deleted.has(id)));
             for (const f of visible) expect(f.pinNumber).toBe(pinAtCreation.get(f.id));
           }

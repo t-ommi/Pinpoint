@@ -23,6 +23,7 @@ export const TIMEOUTS = {
   setPriority: 10_000,
   edit: 15_000,
   delete: 10_000,
+  patchMarkup: 10_000,
 } as const;
 
 export const NOT_SIGNED_IN_MESSAGE = "Sign in to continue.";
@@ -231,12 +232,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       ? error.fields.filter((f): f is string => typeof f === "string")
       : undefined;
     const code = typeof error.code === "string" ? error.code : undefined;
-    return {
-      result:
-        fields === undefined ? { ok: false, kind, message } : { ok: false, kind, message, fields },
-      code,
-      data,
-    };
+    const result: ApiResult<T> = { ok: false, kind, message };
+    if (fields !== undefined) result.fields = fields;
+    // A stale Markup version: the conflict carries the current Feedback (annotation-tools Req 20.9).
+    if (code === "markup_conflict") {
+      result.message = "Someone else changed this markup.";
+      const current = asFeedback(error.current);
+      if (current !== null) result.current = current;
+    }
+    return { result, code, data };
   }
 
   const feedbackPath = (id: string) => `/feedback/${encodeURIComponent(id)}`;
@@ -290,5 +294,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         TIMEOUTS.read,
       ),
     getMyRole: () => request("GET", "/me", asMyRole, TIMEOUTS.read),
+    // Markup replace with a version check (annotation-tools Req 10.2, 17.6).
+    patchMarkup: (feedbackId, patch) =>
+      request("PATCH", feedbackPath(feedbackId), asFeedback, TIMEOUTS.patchMarkup, patch),
   };
 }

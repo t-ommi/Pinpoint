@@ -52,6 +52,7 @@ import { prismaRateLimiter } from "./rate-limit";
 import type { WriteRateLimiter } from "./rate-limit";
 import {
   ApiError,
+  MarkupConflict,
   NotFound,
   OriginNotAllowed,
   PayloadTooLarge,
@@ -107,6 +108,8 @@ export function toErrorResponse(err: unknown): Response {
     if (err.fields !== undefined) body.error.fields = [...err.fields];
     // A Content_Edit conflict also returns the item as currently stored (Req 9.12).
     if (err instanceof VersionConflict) body.current = err.current;
+    // Only `markup_conflict` carries the current Feedback (annotation-tools Req 20.7).
+    if (err instanceof MarkupConflict) body.error.current = err.current;
     return json(body, { status: err.status, headers: err.headers });
   }
   return json(INTERNAL_ERROR_BODY, { status: 500 });

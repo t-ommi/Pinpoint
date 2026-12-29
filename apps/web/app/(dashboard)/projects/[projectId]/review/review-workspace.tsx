@@ -9,6 +9,11 @@
 // If no valid handshake arrives within 10 seconds of setting the iframe `src`, a fallback
 // message offers to open the site in a new tab, where the Widget uses its In_Page_Panel. A
 // handshake that arrives later removes the message again (Req 27.7).
+//
+// Markup (annotation-tools Req 9.3, 16.10, 17.1, 19.7): a Widget that announced `capabilities`
+// reports `feedback.markupState`, shown as "May have moved" and per-item "Unlocated" with a
+// Reattach button, and may be asked to start a Markup_Edit. `feedback.markupEdited` refetches the
+// list, and the open thread remounts with the new Markup.
 import {
   PRIORITIES,
   PrioritySchema,
@@ -68,6 +73,7 @@ import {
   type SidebarEntry,
   type ViewportPresetId,
   type WidgetFeedbackState,
+  type WidgetMarkupState,
 } from "@/lib/review-workspace";
 import { cn } from "@/lib/utils";
 
@@ -133,6 +139,10 @@ export function ReviewWorkspace({
   // The Feedback the Widget is reattaching, from `reviewMode.changed` (Req 28.3).
   const [reattachingId, setReattachingId] = useState<string | null>(null);
   const [widgetState, setWidgetState] = useState<WidgetFeedbackState | null>(null);
+  // The Widget announced `capabilities`, so the Markup messages may be sent (annotation-tools Req 9.3).
+  const [markupSupported, setMarkupSupported] = useState(false);
+  // The Widget's `feedback.markupState` for the current Page (Req 16.10, 19.7).
+  const [markupState, setMarkupState] = useState<WidgetMarkupState | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(initialThreadId);
   const [preset, setPreset] = useState<ViewportPresetId>("full");
   // Sidebar Priority filter (Req 7.4). It narrows the loaded list; it is not kept in the URL.
@@ -178,6 +188,7 @@ export function ReviewWorkspace({
     setCurrentUrl(canonical);
     setSelectedId(null);
     setWidgetState(null);
+    setMarkupState(null);
     setReattachingId(null);
     pendingSelect.current = null;
   };
@@ -192,6 +203,9 @@ export function ReviewWorkspace({
         setFallbackVisible(false);
         setBridgeError(null);
         setConnected(false);
+        // A new document announces its capabilities and Markup state again.
+        setMarkupSupported(false);
+        setMarkupState(null);
         // A new document starts with Review_Mode off.
         setReviewMode(false);
         setReattachingId(null);
@@ -223,6 +237,10 @@ export function ReviewWorkspace({
       },
       onFeedbackCreated: () => void loadList(currentUrl),
       onFeedbackReattached: () => void loadList(currentUrl),
+      onCapabilities: () => setMarkupSupported(true),
+      onMarkupState: (items) => setMarkupState(items),
+      // The open thread remounts once the list holds the new Markup (Req 17.11).
+      onMarkupEdited: () => void loadList(currentUrl),
     };
   });
 
@@ -244,6 +262,9 @@ export function ReviewWorkspace({
       onReviewModeChanged: (payload) => h().onReviewModeChanged?.(payload),
       onFeedbackCreated: (id) => h().onFeedbackCreated?.(id),
       onFeedbackReattached: (id) => h().onFeedbackReattached?.(id),
+      onCapabilities: (payload) => h().onCapabilities?.(payload),
+      onMarkupState: (items) => h().onMarkupState?.(items),
+      onMarkupEdited: (id) => h().onMarkupEdited?.(id),
     });
     controllerRef.current = controller;
     return () => {
@@ -272,6 +293,8 @@ export function ReviewWorkspace({
 
   const reloadFrame = () => {
     setConnected(false);
+    setMarkupSupported(false);
+    setMarkupState(null);
     setReviewMode(false);
     setReattachingId(null);
     setBridgeError(null);
@@ -283,6 +306,7 @@ export function ReviewWorkspace({
   useEffect(() => {
     if (selectedId === null) return;
     entryRefs.current.get(selectedId)?.scrollIntoView?.({ block: "nearest" });
+    frameRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [selectedId]);
 
   useEffect(() => {
@@ -414,6 +438,16 @@ export function ReviewWorkspace({
     controllerRef.current?.setReviewMode(false);
   };
 
+  /** Asks the Widget to reattach one Group_Item (annotation-tools Req 16.12). */
+  const startItemReattach = (feedbackId: string, itemIndex: number) => {
+    controllerRef.current?.startItemReattach(feedbackId, itemIndex);
+  };
+
+  /** Asks the Widget to open a Markup_Edit draft (annotation-tools Req 17.1, 17.2). */
+  const startMarkupEdit = (feedbackId: string) => {
+    controllerRef.current?.startMarkupEdit(feedbackId);
+  };
+
   const selectThread = (feedbackId: string) => {
     if (feedbackId === selectedId) {
       setSelectedId(null);
@@ -431,7 +465,8 @@ export function ReviewWorkspace({
 
   const loaded = list !== null && list.url === currentUrl ? list : null;
   const failed = listError !== null && listError.url === currentUrl ? listError : null;
-  const allEntries = loaded === null ? [] : buildSidebarEntries(loaded.items, widgetState);
+  const allEntries =
+    loaded === null ? [] : buildSidebarEntries(loaded.items, widgetState, markupState);
   const entries =
     priorityFilter === undefined
       ? allEntries
@@ -440,6 +475,8 @@ export function ReviewWorkspace({
     reattachingId === null ? null : (entries.find((e) => e.feedback.id === reattachingId) ?? null);
   // Reattach needs the Widget on this Page; Reviewers and up may reattach (Req 28.3, 28.5).
   const canReattach = connected && can(role, "feedback.reattach");
+  // Markup messages need a Widget that announced `capabilities` (annotation-tools Req 9.3).
+  const markupReady = connected && markupSupported;
   const width = VIEWPORT_PRESETS.find((p) => p.id === preset)?.width ?? null;
   const recreateOn = recreate.kind === "on" ? recreate : null;
   const scale = recreateOn === null ? 1 : fitScale(recreateOn.viewport, available);
@@ -565,7 +602,10 @@ export function ReviewWorkspace({
       )}
 
       <div className="flex min-w-0 flex-col gap-4 lg:flex-row">
-        <div ref={areaRef} className="min-w-0 flex-1 overflow-x-auto rounded-lg border">
+        <div
+          ref={areaRef}
+          className="min-w-0 flex-1 overflow-x-auto rounded-lg border lg:sticky lg:top-4 lg:self-start"
+        >
           <div
             className="mx-auto"
             data-testid="frame-box"
@@ -667,43 +707,73 @@ export function ReviewWorkspace({
               }
             />
           ) : (
-            <ol className="flex flex-col gap-2">
-              {entries.map((entry) => (
-                <SidebarItem
-                  key={entry.feedback.id}
-                  entry={entry}
-                  selected={entry.feedback.id === selectedId}
-                  onSelect={() => selectThread(entry.feedback.id)}
-                  onReattach={
-                    canReattach && entry.located === false
-                      ? () => startReattach(entry.feedback.id)
-                      : undefined
-                  }
-                  onRecreate={() => enterRecreate(entry.feedback, true)}
-                  reattaching={entry.feedback.id === reattachingId}
-                  reattachRef={(node) => {
-                    if (node === null) reattachButtons.current.delete(entry.feedback.id);
-                    else reattachButtons.current.set(entry.feedback.id, node);
-                  }}
-                  itemRef={(node) => {
-                    if (node === null) entryRefs.current.delete(entry.feedback.id);
-                    else entryRefs.current.set(entry.feedback.id, node);
-                  }}
-                >
-                  {entry.feedback.id === selectedId ? (
-                    <SidebarThread
-                      key={entry.feedback.id}
-                      projectId={projectId}
-                      role={role}
-                      userId={userId}
-                      feedback={entry.feedback}
-                      unlocated={entry.located === false}
-                      onChange={onThreadChanged}
-                    />
-                  ) : null}
-                </SidebarItem>
-              ))}
-            </ol>
+            // Bounded, focusable scroll region so a long list does not lengthen the page
+            // (axe scrollable-region-focusable, Req 29.4).
+            <div
+              role="region"
+              aria-label="Feedback list"
+              tabIndex={0}
+              className="max-h-[60vh] overflow-y-auto lg:max-h-[calc(100vh-10rem)]"
+            >
+              <ol className="flex flex-col gap-2">
+                {entries.map((entry) => (
+                  <SidebarItem
+                    key={entry.feedback.id}
+                    entry={entry}
+                    selected={entry.feedback.id === selectedId}
+                    onSelect={() => selectThread(entry.feedback.id)}
+                    onReattach={
+                      canReattach && entry.located === false
+                        ? () => startReattach(entry.feedback.id)
+                        : undefined
+                    }
+                    onRecreate={() => enterRecreate(entry.feedback, true)}
+                    reattaching={entry.feedback.id === reattachingId}
+                    reattachRef={(node) => {
+                      if (node === null) reattachButtons.current.delete(entry.feedback.id);
+                      else reattachButtons.current.set(entry.feedback.id, node);
+                    }}
+                    itemRef={(node) => {
+                      if (node === null) entryRefs.current.delete(entry.feedback.id);
+                      else entryRefs.current.set(entry.feedback.id, node);
+                    }}
+                  >
+                    {entry.feedback.id === selectedId ? (
+                      <SidebarThread
+                        // A Markup change remounts the thread with the refetched Feedback (Req 17.11).
+                        key={`${entry.feedback.id}:${entry.feedback.markupVersion ?? ""}:${entry.feedback.markupEditedAt ?? ""}`}
+                        projectId={projectId}
+                        role={role}
+                        userId={userId}
+                        feedback={entry.feedback}
+                        unlocated={entry.located === false}
+                        moved={entry.moved}
+                        pinNumber={entry.pinNumber}
+                        unlocatedItems={entry.unlocatedItems}
+                        // Per-item reattach sends `group`, so it needs `canEditMarkup` (Req 16.12, 17.9).
+                        onItemReattach={
+                          canReattach && markupReady && entry.feedback.canEditMarkup === true
+                            ? (itemIndex) => startItemReattach(entry.feedback.id, itemIndex)
+                            : undefined
+                        }
+                        itemReattachDisabled={reattachingId !== null}
+                        // Located Feedback only, while Review_Mode is on (Req 17.1, 17.12).
+                        onEditMarkup={
+                          markupReady &&
+                          reviewMode &&
+                          reattachingId === null &&
+                          entry.located === true &&
+                          entry.feedback.canEditMarkup === true
+                            ? () => startMarkupEdit(entry.feedback.id)
+                            : undefined
+                        }
+                        onChange={onThreadChanged}
+                      />
+                    ) : null}
+                  </SidebarItem>
+                ))}
+              </ol>
+            </div>
           )}
         </aside>
       </div>
@@ -735,7 +805,7 @@ function SidebarItem({
   itemRef: (node: HTMLLIElement | null) => void;
   children: ReactNode;
 }) {
-  const { feedback, pinNumber, located } = entry;
+  const { feedback, pinNumber, located, moved } = entry;
   return (
     <li
       ref={itemRef}
@@ -765,6 +835,7 @@ function SidebarItem({
           <StatusBadge status={feedback.status} />
           <PriorityBadge priority={feedback.priority} />
           {located === false ? <Badge variant="outline">Unlocated</Badge> : null}
+          {moved && located !== false ? <Badge variant="outline">May have moved</Badge> : null}
         </span>
       </button>
       <EditedMarker contentVersion={feedback.contentVersion} editedAt={feedback.editedAt} />
@@ -804,6 +875,12 @@ function SidebarThread({
   userId,
   feedback,
   unlocated,
+  moved = false,
+  pinNumber,
+  unlocatedItems = [],
+  onItemReattach,
+  itemReattachDisabled = false,
+  onEditMarkup,
   onChange,
 }: {
   projectId: string;
@@ -811,6 +888,16 @@ function SidebarThread({
   userId?: string;
   feedback: FeedbackDTO;
   unlocated: boolean;
+  /** The Widget reported the Markup as possibly moved (annotation-tools Req 19.7). */
+  moved?: boolean;
+  pinNumber: number;
+  /** Indexes (1 or higher) of unresolved Group_Items (annotation-tools Req 16.10). */
+  unlocatedItems?: readonly number[];
+  /** Present when the User may reattach one Group_Item (annotation-tools Req 16.12). */
+  onItemReattach?: (itemIndex: number) => void;
+  itemReattachDisabled?: boolean;
+  /** Present when "Edit markup" is offered (annotation-tools Req 17.1). */
+  onEditMarkup?: () => void;
   onChange: () => void;
 }) {
   const repliesUrl = `/api/projects/${encodeURIComponent(projectId)}/feedback/${encodeURIComponent(feedback.id)}/replies`;
@@ -825,6 +912,49 @@ function SidebarThread({
           The element for this Feedback was not found on the current Page.
         </p>
       ) : null}
+      {moved && !unlocated ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <Badge variant="outline">May have moved</Badge>
+          The marked content may have moved since this Feedback was left.
+        </p>
+      ) : null}
+      {unlocatedItems.length === 0 ? null : (
+        <ul aria-label="Unlocated items" className="flex flex-col gap-2">
+          {unlocatedItems.map((itemIndex) => {
+            // Pins show the item number after the Feedback number, the Primary_Item is item 1.
+            const label = `Item ${pinNumber}.${itemIndex + 1}`;
+            return (
+              <li key={itemIndex} className="flex flex-wrap items-center gap-2 text-sm">
+                <span>{label}</span>
+                <Badge variant="outline">Unlocated</Badge>
+                {onItemReattach === undefined ? null : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={itemReattachDisabled}
+                    aria-label={`Reattach ${label} of “${feedback.title}”`}
+                    onClick={() => onItemReattach(itemIndex)}
+                  >
+                    Reattach
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {onEditMarkup === undefined ? null : (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="self-start"
+          onClick={onEditMarkup}
+        >
+          Edit markup
+        </Button>
+      )}
       {state.status === "error" ? (
         <ErrorState
           message={`The thread could not be loaded. ${state.error.message}`}

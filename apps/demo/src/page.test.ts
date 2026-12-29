@@ -9,16 +9,20 @@ import {
   CTA_SELECTOR,
   FORM_CONFIRMATION_ID,
   FORM_ID,
+  ORDER_PARAM,
   REMOVE_CTA_PLACEHOLDER,
   REMOVE_CTA_VALUE,
+  REVERSED_ORDER_VALUE,
   TEST_SWITCH_PARAM,
   handleFormSubmit,
   initDemoPage,
   injectRemoveCtaScript,
   isRemoveCtaEnabled,
+  isReversedOrder,
   recordCtaClick,
   removeCta,
   removeCtaEarlyScript,
+  reverseSections,
   showStoredCtaClick,
 } from "./page";
 
@@ -209,6 +213,52 @@ describe("remove-CTA test switch", () => {
     expect(hooks.removeCta()).toBe(true);
     expect(cta()).toBeNull();
     expect(hooks.removeCta()).toBe(false);
+  });
+});
+
+describe("sticky site header", () => {
+  // The `position: sticky` rule is in styles.css; the Acceptance_Suite checks it in a browser.
+  it("wraps the main navigation in a header with a stable review id", () => {
+    const header = document.querySelector('header[data-review-id="site-header"]');
+    expect(header?.classList.contains("site-header")).toBe(true);
+    expect(header?.querySelector('nav[aria-label="Main"]')).not.toBeNull();
+  });
+});
+
+describe("?order=reversed", () => {
+  const sectionOrder = () =>
+    Array.from(document.querySelectorAll("main > section"), (section) => section.className);
+
+  it("isReversedOrder is true only for the reversed value", () => {
+    expect(isReversedOrder(`?${ORDER_PARAM}=${REVERSED_ORDER_VALUE}`)).toBe(true);
+    expect(isReversedOrder(`?a=1&${ORDER_PARAM}=x&${ORDER_PARAM}=reversed`)).toBe(true);
+    expect(isReversedOrder("")).toBe(false);
+    expect(isReversedOrder(`?${ORDER_PARAM}=`)).toBe(false);
+    expect(isReversedOrder(`?${ORDER_PARAM}=normal`)).toBe(false);
+  });
+
+  it("initDemoPage swaps features and contact and keeps their content", () => {
+    const features = document.querySelector("main > section.features")?.outerHTML;
+    const contact = document.querySelector("main > section.contact")?.outerHTML;
+    history.replaceState(null, "", `/?${ORDER_PARAM}=${REVERSED_ORDER_VALUE}`);
+    initDemoPage({ document, location, sessionStorage });
+    expect(sectionOrder()).toEqual(["hero", "contact", "features"]);
+    expect(document.querySelector("main > section.features")?.outerHTML).toBe(features);
+    expect(document.querySelector("main > section.contact")?.outerHTML).toBe(contact);
+  });
+
+  it("keeps the source order without the parameter", () => {
+    initDemoPage({ document, location, sessionStorage });
+    expect(sectionOrder()).toEqual(["hero", "features", "contact"]);
+  });
+
+  it("reverseSections swaps once and leaves pages without both sections alone", () => {
+    expect(reverseSections(document)).toBe(true);
+    expect(reverseSections(document)).toBe(false);
+    expect(sectionOrder()).toEqual(["hero", "contact", "features"]);
+
+    document.querySelector("main > section.contact")?.remove();
+    expect(reverseSections(document)).toBe(false);
   });
 });
 

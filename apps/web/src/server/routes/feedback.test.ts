@@ -276,8 +276,94 @@ describe("POST /api/projects/:projectId/feedback", () => {
   });
 });
 
+describe("POST /api/projects/:projectId/feedback with Markup (annotation-tools Req 6, 16.14)", () => {
+  const area = {
+    version: 1,
+    box: [0.1, 0.2, 0.5, 0.3],
+    shape: [[0.1, 0.2, 0.6, 0.2, 0.6, 0.5, 0.1, 0.5]],
+    arrows: [[0.15, 0.45, 0.4, 0.25]],
+  };
+  const group = {
+    version: 1,
+    items: [
+      { anchor: { ...anchor, selector: "#a" }, area: null },
+      { anchor: { ...anchor, selector: "#b" }, area },
+    ],
+  };
+
+  it("stores and returns `area` and `group`", async () => {
+    const { repo, routes } = setup();
+    const res = await post(routes.POST, { ...validBody, area, group });
+    expect(res.status).toBe(201);
+    const dto = (await res.json()) as Record<string, unknown>;
+    expect(dto).toMatchObject({ anchor, area, group, markupVersion: 1, markupEditedAt: null });
+    expect(repo.created[0]).toMatchObject({ area, groupItems: group });
+    expect(repo.feedback[0]).toMatchObject({ area, groupItems: group });
+  });
+
+  it("builds the mvp record when the request has neither field", async () => {
+    const { repo, routes } = setup();
+    const res = await post(routes.POST, validBody);
+    expect(res.status).toBe(201);
+    expect(Object.keys(repo.created[0] ?? {}).sort()).toEqual(
+      [
+        "anchor",
+        "authorId",
+        "body",
+        "category",
+        "environment",
+        "pageId",
+        "pinNumber",
+        "priority",
+        "resolvedAt",
+        "status",
+        "title",
+      ].sort(),
+    );
+    expect(await res.json()).toMatchObject({ area: null, group: null });
+  });
+
+  it.each([
+    ["a null Area", { area: null }, "invalid_area", "area"],
+    ["an Area with version 2", { area: { ...area, version: 2 } }, "invalid_area", "area"],
+    ["an empty Area", { area: { ...area, shape: [], arrows: [] } }, "invalid_area", "area"],
+    ["an Area with an unknown key", { area: { ...area, color: "red" } }, "invalid_area", "area"],
+    ["a null Group", { group: null }, "invalid_group", "group"],
+    ["a Group with no items", { group: { version: 1, items: [] } }, "invalid_group", "group"],
+    [
+      "a Group item with an invalid Anchor",
+      { group: { version: 1, items: [{ anchor: { ...anchor, relativeX: 2 }, area: null }] } },
+      "invalid_group",
+      "group",
+    ],
+    [
+      "an invalid Group with a valid Area",
+      { area, group: { version: 2, items: group.items } },
+      "invalid_group",
+      "group",
+    ],
+  ])("rejects %s with 400 and writes nothing", async (_name, patch, code, field) => {
+    const { repo, routes } = setup();
+    const res = await post(routes.POST, { ...validBody, ...patch });
+    expect(res.status).toBe(400);
+    expect(await errorOf(res)).toMatchObject({ code, fields: [field] });
+    expect(repo.transactions).toBe(0);
+    expect(repo.created).toHaveLength(0);
+  });
+
+  it("checks the Anchor before the Area", async () => {
+    const { routes } = setup();
+    const res = await post(routes.POST, {
+      ...validBody,
+      anchor: { ...anchor, version: 2 },
+      area: { version: 2 },
+    });
+    expect((await errorOf(res)).code).toBe("invalid_anchor");
+  });
+});
+
 describe("createFeedback upsert race", () => {
-  const actor = { userId, projectId };
+  const actor = { userId, projectId, role: "Reviewer" as const };
   const input = { ...validBody, category: "Bug" as const };
 
   it("retries the transaction once after a unique violation", async () => {
@@ -344,11 +430,11 @@ describe("GET /api/projects/:projectId/feedback?pageUrl=", () => {
 
   it(`caps the list at ${MAX_PAGE_FEEDBACK} items`, async () => {
     const { repo } = setup();
-    const actor = { userId, projectId };
+    const actor = { userId, projectId, role: "Reviewer" as const };
     for (let i = 0; i < MAX_PAGE_FEEDBACK + 3; i++) {
       await createFeedback(repo, actor, { ...validBody, category: "Other" });
     }
-    const items = await listPageFeedback(repo, projectId, `${site}/pricing`);
+    const items = await listPageFeedback(repo, projectId, `${site}/pricing`, actor);
     expect(items).toHaveLength(MAX_PAGE_FEEDBACK);
   });
 });
@@ -357,7 +443,10 @@ describe("GET /api/projects/:projectId/feedback (list mode)", () => {
   type Item = { id: string; title: string; createdAt: string; pageId: string };
   type Page = { items: Item[]; nextCursor?: string };
   const service = (repo: ReturnType<typeof setup>["repo"], uid: string, patch: object) =>
-    createFeedback(repo, { userId: uid, projectId }, { ...validBody, ...patch } as never);
+    createFeedback(repo, { userId: uid, projectId, role: "Reviewer" }, {
+      ...validBody,
+      ...patch,
+    } as never);
 
   it("returns Feedback across Pages, newest first, with no cursor on the last page", async () => {
     const { repo, routes } = setup();
@@ -470,7 +559,7 @@ describe("GET /api/projects/:projectId/feedback/:feedbackId", () => {
     const { repo, item } = setup();
     const created = await createFeedback(
       repo,
-      { userId, projectId },
+      { userId, projectId, role: "Reviewer" },
       {
         ...validBody,
         category: "Bug",
@@ -487,7 +576,7 @@ describe("GET /api/projects/:projectId/feedback/:feedbackId", () => {
     const { repo, item } = setup();
     const created = await createFeedback(
       repo,
-      { userId, projectId },
+      { userId, projectId, role: "Reviewer" },
       {
         ...validBody,
         category: "Bug",

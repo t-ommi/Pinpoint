@@ -89,7 +89,7 @@ async function setup(roles: { author?: DbRole; other?: DbRole }, archived = fals
   };
   const feedback = await createFeedback(
     repo,
-    { userId: authorId, projectId },
+    { userId: authorId, role: "Member", projectId },
     {
       pageUrl: `${site}/pricing`,
       title: "Clipped",

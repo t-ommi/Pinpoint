@@ -1,13 +1,7 @@
 // Route definitions for the Feedback endpoints (design "Route handlers"). The files under
 // `app/api/projects/[projectId]/` export these with the Prisma repository; tests build them with
 // in-memory dependencies.
-import {
-  FeedbackListQuery,
-  FeedbackParams,
-  PatchFeedbackInput,
-  ProjectParams,
-  isContentEdit,
-} from "@pinpoint/shared";
+import { FeedbackListQuery, FeedbackParams, ProjectParams, isContentEdit } from "@pinpoint/shared";
 import type {
   FeedbackDTO,
   ItemOperation,
@@ -16,10 +10,12 @@ import type {
   RevisionDTO,
   Role,
 } from "@pinpoint/shared";
+import type { MemberContext, Principal } from "../guard";
 import { defineRoute, json } from "../http";
 import type { RouteDeps, RouteHandler } from "../http";
 import {
   CreateFeedbackBody,
+  PatchFeedbackBody,
   createFeedback,
   deleteFeedback,
   getFeedbackDetail,
@@ -28,12 +24,20 @@ import {
   operationForPatch,
   patchFeedback,
 } from "../services/feedback";
-import type { FeedbackRepo } from "../services/feedback";
+import type { FeedbackRepo, FeedbackViewer } from "../services/feedback";
 import { listFeedbackRevisions } from "../services/revisions";
 import type { RevisionRepo } from "../services/revisions";
 
 /** The validated path of a route on one Feedback. */
 type FeedbackPath = { projectId: string; feedbackId: string };
+
+/**
+ * The DTO viewer of a guarded request: the principal and its current Membership Role, which
+ * decide `canEditMarkup` (annotation-tools Req 17.1, 17.9).
+ */
+function viewerOf(principal: Principal, member: MemberContext): FeedbackViewer {
+  return { userId: principal.userId, role: member.role };
+}
 
 export type FeedbackRouteOptions = {
   /** Secret for list cursors. Defaults to `AUTH_SECRET`; tests pass a fixed value. */
@@ -52,11 +56,12 @@ export function feedbackCollectionRoutes(
       op: "feedback.view",
       params: ProjectParams,
       query: FeedbackListQuery,
-      handler: async ({ params, query }) => {
+      handler: async ({ params, query, principal, member }) => {
+        const viewer = viewerOf(principal, member);
         // `pageUrl` mode: one Page's Feedback, oldest first (Req 17.3, 17.7). The list-mode
         // filters and cursor do not apply to it.
         if (query.pageUrl !== undefined) {
-          const items = await listPageFeedback(repo, params.projectId, query.pageUrl);
+          const items = await listPageFeedback(repo, params.projectId, query.pageUrl, viewer);
           return json({ items } satisfies ListResponse<FeedbackDTO>);
         }
         // List mode: every Page of the Project, filtered and paginated (Req 17.4, 21.1).
@@ -65,6 +70,7 @@ export function feedbackCollectionRoutes(
           repo,
           params.projectId,
           request,
+          viewer,
           options.cursorSecret ? { secret: options.cursorSecret() } : {},
         );
         return json(page satisfies ListResponse<FeedbackDTO>);
@@ -80,10 +86,10 @@ export function feedbackCollectionRoutes(
       rateLimit: true,
       params: ProjectParams,
       body: CreateFeedbackBody,
-      handler: async ({ params, body, principal }) => {
+      handler: async ({ params, body, principal, member }) => {
         const created = await createFeedback(
           repo,
-          { userId: principal.userId, projectId: params.projectId },
+          { ...viewerOf(principal, member), projectId: params.projectId },
           body,
         );
         return json(created, { status: 201 });
@@ -102,7 +108,7 @@ export function feedbackCollectionRoutes(
  * Member or the Item_Author, Req 6.1, 6.2). A Priority sent with an Anchor or Status is checked
  * again against `feedback.priority` by `patchFeedback`.
  */
-export function itemOperationForPatch(body: PatchFeedbackInput): ItemOperation | Operation {
+export function itemOperationForPatch(body: PatchFeedbackBody): ItemOperation | Operation {
   if (isContentEdit(body)) return "feedback.edit";
   const op = operationForPatch(body);
   return op === "feedback.view" ? "feedback.priority" : op;
@@ -133,11 +139,15 @@ export function feedbackItemRoutes(
         op: "feedback.view" as const,
         ownerReadsDeleted: true,
       }),
-      handler: async ({ params, item }) =>
+      handler: async ({ params, principal, item }) =>
         json(
-          await getFeedbackDetail(repo, params.projectId, params.feedbackId, {
-            includeDeleted: item.role === "Owner",
-          }),
+          await getFeedbackDetail(
+            repo,
+            params.projectId,
+            params.feedbackId,
+            viewerOf(principal, item),
+            { includeDeleted: item.role === "Owner" },
+          ),
         ),
     },
     deps,
@@ -148,8 +158,10 @@ export function feedbackItemRoutes(
       widget: true,
       rateLimit: true,
       params: FeedbackParams,
-      body: PatchFeedbackInput,
-      item: ({ params, body }: { params: FeedbackPath; body: PatchFeedbackInput }) => ({
+      // `area` and `group` are checked by `patchFeedback`, so they fail with `invalid_area` and
+      // `invalid_group` as on creation (annotation-tools design, "API errors added").
+      body: PatchFeedbackBody,
+      item: ({ params, body }: { params: FeedbackPath; body: PatchFeedbackBody }) => ({
         kind: "feedback" as const,
         ids: { feedbackId: params.feedbackId },
         op: itemOperationForPatch(body),

@@ -50,6 +50,7 @@ import { RECREATE_PARAM } from "@/lib/review-workspace";
 import { EditedMarker } from "./edited-marker";
 import { EnvironmentSection } from "./environment-section";
 import { HistoryViewer } from "./history-viewer";
+import { AnnotationBadges } from "./annotation-badges";
 import { useVisiblePolling } from "./use-visible-polling";
 
 export type ThreadViewProps = {
@@ -404,6 +405,7 @@ export function ThreadView({
         )}
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <CategoryBadge category={feedback.category} />
+          <AnnotationBadges feedback={feedback} />
           <Text value={feedback.authorName} />
           <PriorityBadge priority={shownPriority} />
           <time dateTime={feedback.createdAt}>{formatTimestamp(feedback.createdAt)}</time>

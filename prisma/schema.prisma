@@ -133,6 +133,15 @@ model Feedback {
   pinNumber      Int
   contentVersion Int        @default(1)
   editedAt       DateTime?
+  /// AreaV1 of the Primary_Item, validated by the Area_Parser. Null for element Feedback.
+  /// A CHECK requires a JSON object with a numeric `version`.
+  area           Json?
+  /// GroupV1 holding Group_Items 2..n. Null unless the Feedback has two or more Group_Items.
+  /// A CHECK requires a JSON object with a numeric `version`.
+  groupItems     Json?
+  /// Markup_Version (Req 20.1). A CHECK keeps it at 1 or more.
+  markupVersion  Int        @default(1)
+  markupEditedAt DateTime?
   /// Non-null exactly when deletedById is non-null (CHECK in migration).
   deletedAt      DateTime?
   deletedById    String?    @db.Uuid

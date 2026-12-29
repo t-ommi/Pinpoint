@@ -14,6 +14,8 @@ import {
 } from "./feedback";
 import type { FeedbackRow } from "./feedback";
 import type { DbPriority } from "../enum-map";
+/** The reader of DTOs; it only decides `canEditMarkup` (annotation-tools Req 17.9). */
+const VIEWER = { userId: "viewer", role: "Owner" } as const;
 
 const projectId = "33333333-3333-4333-8333-333333333333";
 const otherProjectId = "44444444-4444-4444-8444-444444444444";
@@ -42,6 +44,10 @@ function row(id: string, minute: number, priority: DbPriority = "NONE"): Feedbac
     editedAt: null,
     createdAt: new Date(t0.getTime() + minute * 60_000),
     resolvedAt: null,
+    area: null,
+    groupItems: null,
+    markupVersion: 1,
+    markupEditedAt: null,
     page: { projectId, canonicalUrl: pageUrl },
     author: { name: "Ann" },
   };
@@ -118,12 +124,12 @@ describe("reads exclude a deleted Feedback (Req 13.6)", () => {
     const repo = setup();
     await deleteFeedback(repo, projectId, ids.a, active(owner), t1);
 
-    const page = await listPageFeedback(repo, projectId, pageUrl);
+    const page = await listPageFeedback(repo, projectId, pageUrl, VIEWER);
     expect(page.map((f) => f.id)).toEqual([ids.b, ids.c]);
-    const list = await listProjectFeedback(repo, projectId, {}, { secret });
+    const list = await listProjectFeedback(repo, projectId, {}, VIEWER, { secret });
     expect(list.items.map((f) => f.id)).toEqual([ids.c, ids.b]);
 
-    await expect(getFeedbackDetail(repo, projectId, ids.a)).rejects.toMatchObject({
+    await expect(getFeedbackDetail(repo, projectId, ids.a, VIEWER)).rejects.toMatchObject({
       status: 404,
     });
   });
@@ -131,14 +137,16 @@ describe("reads exclude a deleted Feedback (Req 13.6)", () => {
   it("returns it with deletedAt and deletedByName only with includeDeleted (Req 15.6)", async () => {
     const repo = setup();
     await deleteFeedback(repo, projectId, ids.a, active(owner), t1);
-    const dto = await getFeedbackDetail(repo, projectId, ids.a, { includeDeleted: true });
+    const dto = await getFeedbackDetail(repo, projectId, ids.a, VIEWER, { includeDeleted: true });
     expect(dto).toMatchObject({
       id: ids.a,
       deletedAt: t1.toISOString(),
       deletedByName: "Olga",
     });
     // A Visible_Feedback read with includeDeleted carries no deleted fields.
-    const visible = await getFeedbackDetail(repo, projectId, ids.b, { includeDeleted: true });
+    const visible = await getFeedbackDetail(repo, projectId, ids.b, VIEWER, {
+      includeDeleted: true,
+    });
     expect(visible).not.toHaveProperty("deletedAt");
     expect(visible).not.toHaveProperty("deletedByName");
   });
@@ -160,14 +168,20 @@ describe("reads exclude a deleted Feedback (Req 13.6)", () => {
 describe("Priority filter (Req 7.1)", () => {
   it("lists only Visible_Feedback with the requested Priority", async () => {
     const repo = setup();
-    const urgent = await listProjectFeedback(repo, projectId, { priority: "Urgent" }, { secret });
+    const urgent = await listProjectFeedback(repo, projectId, { priority: "Urgent" }, VIEWER, {
+      secret,
+    });
     expect(urgent.items.map((f) => f.id)).toEqual([ids.c, ids.a]);
 
     await deleteFeedback(repo, projectId, ids.c, active(owner), t1);
-    const after = await listProjectFeedback(repo, projectId, { priority: "Urgent" }, { secret });
+    const after = await listProjectFeedback(repo, projectId, { priority: "Urgent" }, VIEWER, {
+      secret,
+    });
     expect(after.items.map((f) => f.id)).toEqual([ids.a]);
 
-    const none = await listProjectFeedback(repo, projectId, { priority: "None" }, { secret });
+    const none = await listProjectFeedback(repo, projectId, { priority: "None" }, VIEWER, {
+      secret,
+    });
     expect(none.items).toEqual([]);
   });
 

@@ -20,6 +20,7 @@ import {
   PIN_CLASS,
 } from "../src/styles";
 import { createUiRoot, type UiRoot } from "../src/ui-root";
+import { testApi } from "./helpers/hosts";
 
 const RUNS = { numRuns: 100 };
 /** Set by every script payload; it must stay unset. */
@@ -158,7 +159,7 @@ async function renderPanelThread(s: Strings): Promise<{ ui: UiRoot; listStructur
     setStatus: () => Promise.reject(new Error("unused")),
     getMyRole: () => Promise.resolve({ ok: true, data: { role: "Member", userId: "u-test" } }),
   };
-  const panel = createInPagePanel({ api });
+  const panel = createInPagePanel({ api: { ...testApi(), ...api } });
   const unmount = mountInPagePanel(panel, {
     ui: root,
     loadState: () => ({ kind: "loaded" }),

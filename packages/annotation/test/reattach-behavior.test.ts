@@ -16,7 +16,7 @@ import {
   PIN_CLASS,
   REATTACH_INDICATOR_CLASS,
 } from "../src/styles";
-import { memoryStorage, testAuth } from "./helpers/hosts";
+import { memoryStorage, testApi, testAuth } from "./helpers/hosts";
 
 const PROJECT_ID = "6f1c1d3e-2a4b-4c5d-8e9f-0a1b2c3d4e5f";
 const PAGE_URL = "https://example.test/";
@@ -108,7 +108,7 @@ function setup(reattachImpl: ReattachImpl) {
       }),
     ),
   };
-  const panel: InPagePanel = createInPagePanel({ api });
+  const panel: InPagePanel = createInPagePanel({ api: { ...testApi(), ...api } });
   const notifyReviewMode = vi.spyOn(panel, "notifyReviewMode");
   const notifyFeedbackChanged = vi.spyOn(panel, "notifyFeedbackChanged");
   handle = initAnnotation({

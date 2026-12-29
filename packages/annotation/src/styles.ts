@@ -5,6 +5,8 @@
 // (Req 10.9, 16.8).
 import {
   CATEGORIES,
+  PRIORITIES,
+  PRIORITY_TOKEN_KEYS,
   STATUSES,
   categoryColorVar,
   cssVariableDeclarations,
@@ -70,6 +72,11 @@ export const CONFIRM_CLASS = "pp-confirm";
 export const CONFIRM_ACTIONS_CLASS = "pp-confirm-actions";
 export const CONFIRM_DESTRUCTIVE_CLASS = "pp-confirm-destructive";
 
+/** Priority badge, Edited_Marker and history dialog classes (Req 6.7, 11.1, 12.9). */
+export const PANEL_EDITED_CLASS = "pp-edited";
+export const PANEL_TOOLTIP_CLASS = "pp-edited-tip";
+export const PANEL_ACTIONS_CLASS = "pp-panel-actions";
+export const PANEL_HISTORY_CLASS = "pp-history";
 const BORDER = "var(--pp-border-width) solid";
 const FOCUS_RING = "var(--pp-focus-ring-width) solid var(--pp-color-focus)";
 
@@ -87,6 +94,10 @@ const BADGE_RULES = [
   ...CATEGORIES.map(
     (category) =>
       `.${PANEL_BADGE_CLASS}[data-category="${category}"] { background: ${categoryColorVar(category)}; }`,
+  ),
+  ...PRIORITIES.map(
+    (priority) =>
+      `.${PANEL_BADGE_CLASS}[data-priority="${priority}"] { background: var(--pp-color-priority-${PRIORITY_TOKEN_KEYS[priority]}); }`,
   ),
 ].join("\n");
 
@@ -392,6 +403,31 @@ ${BADGE_RULES}
   border-radius: var(--pp-radius-sm);
   background: var(--pp-color-surface-muted);
 }
+.${PANEL_EDITED_CLASS} {
+  position: relative;
+  display: inline-block;
+  text-decoration: underline dotted;
+  cursor: help;
+}
+.${PANEL_TOOLTIP_CLASS} {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 100%;
+  z-index: 1;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: var(--pp-radius-sm);
+  background: var(--pp-color-text);
+  color: var(--pp-color-surface);
+  font-size: var(--pp-font-size-xs);
+}
+.${PANEL_EDITED_CLASS}:hover .${PANEL_TOOLTIP_CLASS},
+.${PANEL_EDITED_CLASS}:focus .${PANEL_TOOLTIP_CLASS} { display: block; }
+.${PANEL_EDITED_CLASS}:focus-visible { outline: ${FOCUS_RING}; outline-offset: var(--pp-focus-ring-offset); }
+.${PANEL_ACTIONS_CLASS} { display: flex; flex-wrap: wrap; gap: 8px; }
+.${PANEL_HISTORY_CLASS} { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.${PANEL_HISTORY_CLASS} li { padding: 8px; border-radius: var(--pp-radius-sm); background: var(--pp-color-surface-muted); }
 .${CONFIRM_BACKDROP_CLASS} {
   position: fixed;
   inset: 0;

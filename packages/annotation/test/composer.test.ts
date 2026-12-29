@@ -75,6 +75,7 @@ function setup(respond?: (input: CreateFeedbackInput) => Promise<ApiResult<Feedb
   const form = () => q<HTMLFormElement>('[role="dialog"]');
   const text = () => q<HTMLTextAreaElement>('[name="text"]');
   const category = () => q<HTMLSelectElement>('[name="category"]');
+  const priority = () => q<HTMLSelectElement>('[name="priority"]');
   const submit = () => q<HTMLButtonElement>('button[type="submit"]');
   const cancel = () => q<HTMLButtonElement>('button[type="button"]');
   return {
@@ -86,6 +87,7 @@ function setup(respond?: (input: CreateFeedbackInput) => Promise<ApiResult<Feedb
     form,
     text,
     category,
+    priority,
     submit,
     cancel,
   };
@@ -117,7 +119,35 @@ describe("Composer", () => {
     expect(t.form().hidden).toBe(false);
     expect([...t.category().options].map((o) => o.value)).toHaveLength(6);
     expect(t.category().value).toBe("Other");
+    expect([...t.priority().options].map((o) => o.value)).toEqual([
+      "None",
+      "Low",
+      "Medium",
+      "High",
+      "Urgent",
+    ]);
+    expect(t.priority().value).toBe("None");
     expect(t.root.shadow.activeElement).toBe(t.text());
+  });
+
+  it("blocks Priority None with an error beside the selector and moves focus to it", async () => {
+    const t = setup();
+    t.composer.open(t.target, anchor("button"));
+    t.text().value = "Title\nBody";
+    t.submit().click();
+    await flush();
+    expect(t.calls).toHaveLength(0);
+    expect(t.priority().getAttribute("aria-invalid")).toBe("true");
+    expect(t.root.shadow.getElementById("pp-composer-priority-error")!.textContent).toMatch(
+      /Choose a Priority/,
+    );
+    expect(t.root.shadow.activeElement).toBe(t.priority());
+    expect(t.text().value).toBe("Title\nBody");
+    t.priority().value = "Low";
+    t.submit().click();
+    await flush();
+    expect(t.calls).toHaveLength(1);
+    expect(t.priority().hasAttribute("aria-invalid")).toBe(false);
   });
 
   it("shows an error for blank text, sends nothing and focuses the field", async () => {
@@ -137,6 +167,7 @@ describe("Composer", () => {
     const t = setup();
     t.composer.open(t.target, anchor("button"));
     t.text().value = "  Logo is blurry  ";
+    t.priority().value = "Low";
     t.submit().click();
     await flush();
     expect(t.calls.map((c) => [c.title, c.body])).toEqual([["Logo is blurry", ""]]);
@@ -147,6 +178,7 @@ describe("Composer", () => {
     t.composer.open(t.target, anchor("button"));
     const line = `${"word ".repeat(30)}end`;
     t.text().value = line;
+    t.priority().value = "Low";
     t.submit().click();
     await flush();
     expect(t.calls[0]!.title).toMatch(/ word…$/);
@@ -160,14 +192,18 @@ describe("Composer", () => {
     t.composer.open(t.target, anchor("button"));
     t.text().value = "  Broken  \n Details ";
     t.category().value = "Bug";
+    t.priority().value = "Urgent";
     t.submit().click();
     expect(t.submit().disabled).toBe(true);
+    await flush();
     expect(t.calls).toEqual([
       {
         pageUrl: document.location.href,
         title: "Broken",
         body: "Details",
         category: "Bug",
+        priority: "Urgent",
+        environment: expect.objectContaining({ version: 1 }),
         anchor: anchor("button"),
       },
     ]);
@@ -182,10 +218,15 @@ describe("Composer", () => {
     t.composer.open(t.target, anchor("button"));
     t.text().value = "Title\nBody";
     t.category().value = "Design";
+    t.priority().value = "High";
     t.submit().click();
     await flush();
     expect(t.composer.isOpen).toBe(true);
-    expect([t.text().value, t.category().value]).toEqual(["Title\nBody", "Design"]);
+    expect([t.text().value, t.category().value, t.priority().value]).toEqual([
+      "Title\nBody",
+      "Design",
+      "High",
+    ]);
     expect(t.submit().disabled).toBe(false);
     expect(t.root.shadow.querySelector('[role="status"]')!.textContent).toMatch(/timed out/);
   });
@@ -208,9 +249,11 @@ describe("Composer", () => {
     document.body.appendChild(other);
     t.composer.open(t.target, anchor("button"));
     t.text().value = "Title\nBody";
+    t.priority().value = "Medium";
     t.composer.open(other, anchor("a"));
     expect(t.composer.target).toBe(other);
     expect(t.text().value).toBe("Title\nBody");
+    expect(t.priority().value).toBe("Medium");
     t.submit().click();
     await flush();
     expect(t.calls[0]!.anchor).toEqual(anchor("a"));

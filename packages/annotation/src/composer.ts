@@ -5,6 +5,9 @@
 import {
   CATEGORIES,
   ComposerInputSchema,
+  PRIORITIES,
+  SelectablePrioritySchema,
+  type EnvironmentSnapshot,
   LIMITS,
   type Anchor,
   type Category,
@@ -13,6 +16,7 @@ import {
 } from "@pinpoint/shared";
 import type { Rect } from "./anchor-generator";
 import { el } from "./dom";
+import { collectEnvironment } from "./environment-collector";
 import type { ApiClient, ApiErrorKind, ApiResult } from "./hosts";
 import {
   COMPOSER_ACTIONS_CLASS,
@@ -28,6 +32,9 @@ import type { UiRoot } from "./ui-root";
 /** Gap between the Composer and the element, and minimum distance to the viewport edges. */
 export const COMPOSER_MARGIN_PX = 8;
 export const DEFAULT_CATEGORY: Category = "Other";
+/** The Priority selected when the Composer opens; it blocks submission (Req 5.3, 5.4). */
+export const DEFAULT_PRIORITY = "None";
+export const PRIORITY_ERROR_MESSAGE = "Choose a Priority (Low, Medium, High or Urgent).";
 
 export interface Size {
   readonly width: number;
@@ -152,6 +159,22 @@ export function createComposer(options: ComposerOptions): Composer {
     { attrs: { id: "pp-composer-category", name: "category" } },
     CATEGORIES.map((c) => el(doc, "option", { text: c, attrs: { value: c } })),
   );
+  const prioritySelect = el(
+    doc,
+    "select",
+    {
+      attrs: {
+        id: "pp-composer-priority",
+        name: "priority",
+        "aria-describedby": "pp-composer-priority-error",
+      },
+    },
+    PRIORITIES.map((p) => el(doc, "option", { text: p, attrs: { value: p } })),
+  );
+  const priorityError = el(doc, "p", {
+    className: COMPOSER_ERROR_CLASS,
+    attrs: { id: "pp-composer-priority-error" },
+  });
   const status = el(doc, "p", {
     className: COMPOSER_STATUS_CLASS,
     attrs: { role: "status", "aria-live": "polite" },
@@ -182,6 +205,7 @@ export function createComposer(options: ComposerOptions): Composer {
       el(doc, "h2", { text: "New feedback", attrs: { id: "pp-composer-heading" } }),
       field("pp-composer-text", "Feedback", textInput, [textHint, textError]),
       field("pp-composer-category", "Category", categorySelect),
+      field("pp-composer-priority", "Priority", prioritySelect, [priorityError]),
       status,
       el(doc, "div", { className: COMPOSER_ACTIONS_CLASS }, [cancelButton, submitButton]),
     ],
@@ -202,11 +226,19 @@ export function createComposer(options: ComposerOptions): Composer {
     else textInput.setAttribute("aria-invalid", "true");
   }
 
+  function setPriorityError(message: string | null): void {
+    priorityError.textContent = message ?? "";
+    if (message === null) prioritySelect.removeAttribute("aria-invalid");
+    else prioritySelect.setAttribute("aria-invalid", "true");
+  }
+
   function reset(): void {
     form.reset();
     textInput.value = "";
     categorySelect.value = DEFAULT_CATEGORY;
+    prioritySelect.value = DEFAULT_PRIORITY;
     setTextError(null);
+    setPriorityError(null);
     status.textContent = "";
     pending = false;
     submitButton.disabled = false;
@@ -238,7 +270,9 @@ export function createComposer(options: ComposerOptions): Composer {
   }
 
   function focusables(): HTMLElement[] {
-    return [textInput, categorySelect, cancelButton, submitButton].filter((n) => !isDisabled(n));
+    return [textInput, categorySelect, prioritySelect, cancelButton, submitButton].filter(
+      (n) => !isDisabled(n),
+    );
   }
 
   function onKeydown(event: KeyboardEvent): void {
@@ -269,11 +303,18 @@ export function createComposer(options: ComposerOptions): Composer {
   async function submit(): Promise<void> {
     if (pending || anchor === null) return;
     setTextError(null);
+    setPriorityError(null);
     status.textContent = "";
     const message = textMessage(textInput.value);
+    const priority = SelectablePrioritySchema.safeParse(prioritySelect.value);
+    if (message !== null) setTextError(message);
+    if (!priority.success) setPriorityError(PRIORITY_ERROR_MESSAGE);
     if (message !== null) {
-      setTextError(message);
       textInput.focus();
+      return;
+    }
+    if (!priority.success) {
+      prioritySelect.focus();
       return;
     }
     // Within FEEDBACK_TEXT_MAX, the split always fits the title and body limits.
@@ -286,17 +327,31 @@ export function createComposer(options: ComposerOptions): Composer {
       return;
     }
     const mine = session;
+    const submitAnchor = anchor;
     pending = true;
     submitButton.disabled = true;
     status.textContent = "Sending feedback…";
     let result: ApiResult<FeedbackDTO>;
     try {
+      // Collected right after validation, so viewport and scroll reflect the moment of submission
+      // (Req 1.1, 1.2). A collector failure sends the Feedback without an Environment_Snapshot.
+      const view = doc.defaultView;
+      let environment: EnvironmentSnapshot | undefined;
+      if (view !== null) {
+        try {
+          environment = await collectEnvironment(view);
+        } catch {
+          environment = undefined;
+        }
+      }
       result = await api.createFeedback({
         pageUrl: doc.location.href,
         title: parsed.data.title,
         body: parsed.data.body,
         category: parsed.data.category,
-        anchor,
+        priority: priority.data,
+        ...(environment ? { environment } : {}),
+        anchor: submitAnchor,
       });
     } catch (e) {
       result = { ok: false, kind: "network", message: e instanceof Error ? e.message : String(e) };

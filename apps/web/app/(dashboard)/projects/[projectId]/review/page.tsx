@@ -4,7 +4,7 @@
 import { UuidSchema } from "@pinpoint/shared";
 import type { Metadata } from "next";
 import { REVIEW_PAGE_PARAM, REVIEW_THREAD_PARAM } from "@/lib/feedback-query";
-import { initialFrameUrl } from "@/lib/review-workspace";
+import { RECREATE_PARAM, initialFrameUrl } from "@/lib/review-workspace";
 import { getProjectContext } from "@/server/project-context";
 import { ReviewWorkspace } from "./review-workspace";
 
@@ -40,6 +40,7 @@ export default async function ReviewPage({
       role={role}
       initialUrl={initialUrl}
       initialThreadId={thread.success ? thread.data : null}
+      initialRecreate={single(query[RECREATE_PARAM])}
     />
   );
 }

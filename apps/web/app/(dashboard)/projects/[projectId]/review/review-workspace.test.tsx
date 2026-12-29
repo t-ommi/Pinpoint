@@ -10,6 +10,8 @@ import { LiveRegionProvider } from "@/components/ui-state";
 import { EMBED_FALLBACK_MS } from "@/lib/review-workspace";
 import { ReviewWorkspace } from "./review-workspace";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+
 const PID = "11111111-1111-4111-8111-111111111111";
 const SITE = "https://site.test";
 const TOKEN = { reviewToken: "header.payload.signature", expiresAt: "2026-01-01T01:00:00.000Z" };

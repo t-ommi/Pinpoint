@@ -13,6 +13,7 @@ import type {
   FeedbackChangeEvent,
   PanelFeedbackItem,
   PanelHost,
+  ScrollRequest,
   Unsubscribe,
 } from "@pinpoint/annotation";
 import {
@@ -116,6 +117,7 @@ function createBridgePanel(options: ConnectBridgeOptions): BridgePanelHost {
   const reviewMode = listenerSet<[boolean]>();
   const tokens = listenerSet<[BridgeToken]>();
   const refresh = listenerSet<[]>();
+  const scroll = listenerSet<[ScrollRequest]>();
 
   const dispatch = (message: BridgeMessage) => {
     switch (message.type) {
@@ -130,6 +132,10 @@ function createBridgePanel(options: ConnectBridgeOptions): BridgePanelHost {
         break;
       case "feedback.refresh":
         refresh.emit();
+        break;
+      case "scroll.to":
+        // Recreate_Mode: the Annotation_Package scrolls, highlights and answers (Req 4.6).
+        scroll.emit({ ...message.payload });
         break;
       case "token.update":
       case "handshake.ack":
@@ -179,6 +185,10 @@ function createBridgePanel(options: ConnectBridgeOptions): BridgePanelHost {
       if (ev.kind === "created") send("feedback.created", { feedbackId: ev.feedbackId });
       else if (ev.kind === "reattached") send("feedback.reattached", { feedbackId: ev.feedbackId });
     },
+    onScrollRequested: scroll.add,
+    notifyScrollApplied(feedbackId) {
+      send("scroll.applied", { feedbackId });
+    },
     notifyPageChanged(canonicalUrl) {
       send("page.changed", { canonicalUrl });
     },
@@ -191,7 +201,7 @@ function createBridgePanel(options: ConnectBridgeOptions): BridgePanelHost {
       if (!open) return;
       open = false;
       win.removeEventListener("message", onMessage);
-      for (const set of [threadSelected, reattach, reviewMode, tokens, refresh]) set.clear();
+      for (const set of [threadSelected, reattach, reviewMode, tokens, refresh, scroll]) set.clear();
     },
   };
 }

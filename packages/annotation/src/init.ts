@@ -5,7 +5,7 @@ import { createClickInterceptor, type SelectHandler } from "./click-interceptor"
 import { createComposer } from "./composer";
 import { createFeedbackStore, type FeedbackStore } from "./feedback-store";
 import { createHighlighter } from "./highlighter";
-import type { ApiClient, AuthProvider, PanelHost, Storage } from "./hosts";
+import type { ApiClient, AuthProvider, PanelHost, ScrollRequest, Storage } from "./hosts";
 import { mountInPagePanel } from "./in-page-panel";
 import { createNotice, SELECTION_ERROR_MESSAGE } from "./notice";
 import { createPinRenderer } from "./pin-renderer";
@@ -57,6 +57,36 @@ function isObjectLike(value: unknown): boolean {
 function resolveDocument(opts: Partial<AnnotationOptions>): Document | null {
   if (opts.document !== undefined) return isObjectLike(opts.document) ? opts.document : null;
   return typeof document === "undefined" ? null : document;
+}
+
+/**
+ * Clamps a requested scroll position into the Page's scrollable range `[0, maxX] × [0, maxY]`
+ * (Req 4.6). A negative or non-finite bound counts as 0, and a non-finite request as 0.
+ */
+export function clampScroll(
+  request: { x: number; y: number },
+  range: { maxX: number; maxY: number },
+): { x: number; y: number } {
+  const clamp = (value: number, max: number) => {
+    const upper = Number.isFinite(max) && max > 0 ? max : 0;
+    if (!Number.isFinite(value) || value <= 0) return 0;
+    return value > upper ? upper : value;
+  };
+  return { x: clamp(request.x, range.maxX), y: clamp(request.y, range.maxY) };
+}
+
+/** Scrolls `win` to the request clamped to the document's scrollable range. */
+function applyScroll(win: Window, doc: Document, request: ScrollRequest): void {
+  const root = doc.documentElement;
+  const position = clampScroll(
+    { x: request.scrollX, y: request.scrollY },
+    { maxX: root.scrollWidth - win.innerWidth, maxY: root.scrollHeight - win.innerHeight },
+  );
+  try {
+    win.scrollTo(position.x, position.y);
+  } catch {
+    // An environment without scrolling (or a throwing override) leaves the position as is.
+  }
 }
 
 export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
@@ -157,22 +187,41 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
     selection.hide();
     pins.setActive(null);
   };
-  const selectThread = (feedbackId: string) => {
+  // `scroll` is false after a `scroll.to` request, which owns the scroll position (Req 4.7).
+  const selectThread = (feedbackId: string, scroll = true) => {
     const target = store.located.get(feedbackId);
-    // Unlocated (or unknown) Feedback: no scrolling and no active Pin (Req 25.9).
+    // Unlocated (or unknown) Feedback: no scrolling and no active Pin (Req 25.9, 4.9).
     if (target === undefined || !target.isConnected) {
       clearSelection();
       return;
     }
     clearSelection();
-    if (typeof target.scrollIntoView === "function")
+    if (scroll && typeof target.scrollIntoView === "function")
       target.scrollIntoView({ block: "center", inline: "nearest" });
     selectedTarget = target;
     selectionLoop.observe(target);
     selection.track(target);
     pins.setActive(feedbackId);
   };
-  const unsubscribeThreadSelected = panel.onThreadSelected(selectThread);
+  const unsubscribeThreadSelected = panel.onThreadSelected((id) => selectThread(id));
+  // Recreate_Mode `scroll.to` (Req 4.6, 4.7, 4.9): scroll to the clamped position, then
+  // highlight the Feedback and activate its Pin without scrolling again, then report
+  // `scroll.applied`. While the Page's Feedback is still loading, the highlight waits for it.
+  let pendingScroll: ScrollRequest | null = null;
+  const finishScroll = (request: ScrollRequest) => {
+    pendingScroll = null;
+    selectThread(request.feedbackId, false);
+    panel.notifyScrollApplied?.(request.feedbackId);
+  };
+  const unsubscribeScroll =
+    panel.onScrollRequested?.((request) => {
+      if (destroyed) return;
+      const win = doc.defaultView;
+      if (win !== null) applyScroll(win, doc, request);
+      const state = store.loadState.kind;
+      if (state === "idle" || state === "loading") pendingScroll = request;
+      else finishScroll(request);
+    }) ?? (() => {});
   // Reattach from the workspace sidebar (`reattach.start`) or the In_Page_Panel (Req 28.3).
   const reattach = createReattachFlow({
     ui,
@@ -192,6 +241,8 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
   });
   const unsubscribeStore = store.subscribe(() => {
     const items = store.items();
+    const loadKind = store.loadState.kind;
+    const pending = loadKind === "idle" || loadKind === "loading" ? null : pendingScroll;
     pins.render(items);
     // A selection whose element is gone (Page change, removed element) is cleared.
     const active = pins.activeId;
@@ -203,6 +254,8 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
         located: i.target !== null,
       })),
     );
+    // A `scroll.to` that arrived while the Feedback was loading, now that the Pins exist.
+    if (pending !== null) finishScroll(pending);
   });
   // Host page DOM changes retry unlocated Feedback and drop removed targets; a change in the
   // located set re-renders through the subscription above, and every pass re-measures the Pins
@@ -234,6 +287,8 @@ export function initAnnotation(options: AnnotationOptions): AnnotationHandle {
       watcher.destroy();
       unsubscribeStore();
       unsubscribeThreadSelected();
+      unsubscribeScroll();
+      pendingScroll = null;
       unsubscribeReattach();
       reattach.destroy();
       unmountPanel?.();

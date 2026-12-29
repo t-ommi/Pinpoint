@@ -82,6 +82,27 @@ describe("connectBridge", () => {
     panel.destroy();
   });
 
+  it("forwards a valid scroll.to and sends scroll.applied (Req 4.6, 4.16)", async () => {
+    const { widgetWin, sent, deliver } = framedWidget();
+    const pending = connectBridge({ window: widgetWin, appOrigin: APP, pageUrl: "https://s.test/" });
+    deliver(createBridgeMessage("handshake.ack", TOKEN));
+    const panel = (await pending)!.panel;
+    const scroll = vi.fn();
+    panel.onScrollRequested?.(scroll);
+    const request = { feedbackId: FEEDBACK_ID, scrollX: 0, scrollY: 1200 };
+    deliver(createBridgeMessage("scroll.to", request), "https://evil.test");
+    deliver({ ...createBridgeMessage("scroll.to", request), payload: { ...request, scrollY: -1 } });
+    deliver(createBridgeMessage("scroll.to", request));
+    expect(scroll).toHaveBeenCalledExactlyOnceWith(request);
+
+    panel.notifyScrollApplied?.(FEEDBACK_ID);
+    expect(sent.at(-1)).toEqual({
+      data: createBridgeMessage("scroll.applied", { feedbackId: FEEDBACK_ID }),
+      target: APP,
+    });
+    panel.destroy();
+  });
+
   it("bootstrap stores the ack token and switches to the Bridge PanelHost", async () => {
     const { widgetWin, sent, deliver } = framedWidget();
     const script = widgetWin.document.createElement("script");

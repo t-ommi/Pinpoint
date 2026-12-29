@@ -9,6 +9,7 @@ export type {
   MyRole,
   PanelFeedbackItem,
   PanelHost,
+  ScrollRequest,
   SignInResult,
   Storage,
   ThreadDTO,
@@ -33,6 +34,7 @@ export {
 export { REATTACH_TIMEOUT_MS } from "./reattach";
 export {
   AnnotationInitError,
+  clampScroll,
   initAnnotation,
   type AnnotationArgument,
   type AnnotationHandle,

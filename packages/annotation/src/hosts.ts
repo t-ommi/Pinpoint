@@ -117,4 +117,13 @@ export interface PanelHost {
   /** `reattachFeedbackId` is set while Review_Mode is in reattach mode for that Feedback. */
   notifyReviewMode(on: boolean, reattachFeedbackId?: string): void;
   notifyFeedbackChanged(ev: FeedbackChangeEvent): void;
+  /**
+   * Bridge only: `scroll.to` from the Review_Workspace in Recreate_Mode (Req 4.6). PanelHosts
+   * without a workspace omit it.
+   */
+  onScrollRequested?(cb: (request: ScrollRequest) => void): Unsubscribe;
+  /** Bridge only: sends `scroll.applied` once a scroll request has been applied (Req 4.6). */
+  notifyScrollApplied?(feedbackId: string): void;
 }
+/** A request to scroll the Page to a Feedback's captured scroll position, in CSS pixels. */
+export type ScrollRequest = { feedbackId: string; scrollX: number; scrollY: number };

@@ -223,6 +223,9 @@ ${PIN_STATUS_RULES}
 }
 .${COMPOSER_CLASS} {
   position: fixed;
+  /* Above the ToolSwitcher, which is later in the shadow root: the Composer can be placed over the
+     bottom tool bar, and its Priority field and Add feedback button must stay clickable. */
+  z-index: 1;
   top: 0;
   left: 0;
   width: 320px;

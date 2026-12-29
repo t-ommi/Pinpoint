@@ -97,6 +97,8 @@ async function seedFeedback(
       pageUrl: LEGACY_PAGE_URL,
       body: "Created by the annotation tools compatibility acceptance test.",
       category: "Bug",
+      // Required, never None (feedback-improvements Req 5.6).
+      priority: "Medium",
       ...input,
     },
   });

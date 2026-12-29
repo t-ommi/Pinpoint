@@ -26,7 +26,7 @@ const composerDialog = (page: Page) =>
 const pinFor = (page: Page, title: string) =>
   page
     .locator("pinpoint-root")
-    .getByRole("button", { name: new RegExp(`^Pin \\d+: ${escapeRegExp(title)}, Open$`) });
+    .getByRole("button", { name: new RegExp(`^Pin \\d+: ${escapeRegExp(title)}, Open, Priority \\w+$`) });
 
 async function rect(locator: Locator) {
   const box = await locator.boundingBox();
@@ -212,6 +212,7 @@ test("Review_Mode Feedback on the hero CTA is saved, checked through the API and
   const body = "Created by the core review flow acceptance test.";
   await composer.getByLabel("Feedback", { exact: true }).fill(`${title}\n${body}`);
   await composer.getByLabel("Category").selectOption("Bug");
+  await composer.getByLabel("Priority").selectOption("Medium");
   const created = page.waitForResponse(
     (r) =>
       r.request().method() === "POST" && r.url().endsWith(`/api/projects/${project.id}/feedback`),

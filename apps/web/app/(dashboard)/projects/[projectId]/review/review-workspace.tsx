@@ -10,9 +10,12 @@
 // message offers to open the site in a new tab, where the Widget uses its In_Page_Panel. A
 // handshake that arrives later removes the message again (Req 27.7).
 import {
+  PRIORITIES,
+  PrioritySchema,
   can,
   type FeedbackDTO,
   type ListResponse,
+  type Priority,
   type ReplyDTO,
   type Role,
 } from "@pinpoint/shared";
@@ -20,6 +23,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { BackButton } from "@/components/back-button";
+import { EditedMarker } from "@/components/feedback/edited-marker";
 import { ThreadView } from "@/components/feedback/thread-view";
 import { Text } from "@/components/text";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +32,9 @@ import {
   CategoryBadge,
   EmptyState,
   ErrorState,
+  FilteredEmptyState,
   LoadingState,
+  PriorityBadge,
   REQUEST_ERROR_MESSAGES,
   REQUEST_TIMEOUT_MS,
   StatusBadge,
@@ -129,6 +135,8 @@ export function ReviewWorkspace({
   const [widgetState, setWidgetState] = useState<WidgetFeedbackState | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(initialThreadId);
   const [preset, setPreset] = useState<ViewportPresetId>("full");
+  // Sidebar Priority filter (Req 7.4). It narrows the loaded list; it is not kept in the URL.
+  const [priorityFilter, setPriorityFilter] = useState<Priority | undefined>(undefined);
   const [list, setList] = useState<PageList | null>(null);
   const [listError, setListError] = useState<PageListError | null>(null);
   const listSeq = useRef(0);
@@ -423,7 +431,11 @@ export function ReviewWorkspace({
 
   const loaded = list !== null && list.url === currentUrl ? list : null;
   const failed = listError !== null && listError.url === currentUrl ? listError : null;
-  const entries = loaded === null ? [] : buildSidebarEntries(loaded.items, widgetState);
+  const allEntries = loaded === null ? [] : buildSidebarEntries(loaded.items, widgetState);
+  const entries =
+    priorityFilter === undefined
+      ? allEntries
+      : allEntries.filter((e) => e.feedback.priority === priorityFilter);
   const reattaching =
     reattachingId === null ? null : (entries.find((e) => e.feedback.id === reattachingId) ?? null);
   // Reattach needs the Widget on this Page; Reviewers and up may reattach (Req 28.3, 28.5).
@@ -592,6 +604,27 @@ export function ReviewWorkspace({
           <h2 id="sidebar-heading" className="text-lg font-semibold">
             Feedback on this page
           </h2>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="sidebar-priority-filter" className="text-sm font-medium">
+              Priority
+            </label>
+            <select
+              id="sidebar-priority-filter"
+              value={priorityFilter ?? ""}
+              onChange={(event) => {
+                const parsed = PrioritySchema.safeParse(event.target.value);
+                setPriorityFilter(parsed.success ? parsed.data : undefined);
+              }}
+              className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm focus-visible:border-ring"
+            >
+              <option value="">All</option>
+              {PRIORITIES.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </div>
           {reattaching === null ? null : (
             <div
               role="status"
@@ -614,6 +647,8 @@ export function ReviewWorkspace({
             />
           ) : loaded === null ? (
             <LoadingState label="Feedback" />
+          ) : entries.length === 0 && priorityFilter !== undefined ? (
+            <FilteredEmptyState onClearFilters={() => setPriorityFilter(undefined)} />
           ) : entries.length === 0 ? (
             <EmptyState
               itemType="Feedback"
@@ -728,9 +763,11 @@ function SidebarItem({
         <span className="flex flex-wrap items-center gap-2">
           <CategoryBadge category={feedback.category} />
           <StatusBadge status={feedback.status} />
+          <PriorityBadge priority={feedback.priority} />
           {located === false ? <Badge variant="outline">Unlocated</Badge> : null}
         </span>
       </button>
+      <EditedMarker contentVersion={feedback.contentVersion} editedAt={feedback.editedAt} />
       <Button
         type="button"
         size="sm"

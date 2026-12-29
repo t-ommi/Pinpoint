@@ -1,7 +1,7 @@
 // Feature: pinpoint-mvp, Property 39: Filter state and query string round trip
 //
 // **Validates: Requirements 21.3, 21.7**
-import { CATEGORIES, STATUSES, UuidSchema } from "@pinpoint/shared";
+import { CATEGORIES, PRIORITIES, STATUSES, UuidSchema } from "@pinpoint/shared";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
@@ -19,6 +19,7 @@ const filterState: fc.Arbitrary<FeedbackFilters> = fc.record(
   {
     status: fc.constantFrom(...STATUSES),
     category: fc.constantFrom(...CATEGORIES),
+    priority: fc.constantFrom(...PRIORITIES),
     authorId: fc.uuid(),
     pageId: fc.uuid(),
   },
@@ -39,6 +40,7 @@ function toRecord(query: string): Record<string, string | string[]> {
 const VALID_VALUES: Record<(typeof FILTER_KEYS)[number], (value: string) => boolean> = {
   status: (v) => (STATUSES as readonly string[]).includes(v),
   category: (v) => (CATEGORIES as readonly string[]).includes(v),
+  priority: (v) => (PRIORITIES as readonly string[]).includes(v),
   authorId: (v) => UuidSchema.safeParse(v).success,
   pageId: (v) => UuidSchema.safeParse(v).success,
 };

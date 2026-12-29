@@ -13,13 +13,14 @@ export default async function FeedbackThreadPage({
   params: Promise<{ projectId: string; feedbackId: string }>;
 }) {
   const { projectId, feedbackId } = await params;
-  const { role } = await getProjectContext(projectId);
+  const { role, user } = await getProjectContext(projectId);
   const { feedback, replies } = await loadThread(projectId, feedbackId);
   return (
     <ThreadView
       key={feedback.id}
       projectId={projectId}
       role={role}
+      userId={user.id}
       initialFeedback={feedback}
       initialReplies={replies}
     />

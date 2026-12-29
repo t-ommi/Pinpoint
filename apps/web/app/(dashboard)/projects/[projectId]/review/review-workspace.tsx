@@ -71,6 +71,8 @@ export type ReviewWorkspaceProps = {
   baseUrl: string;
   allowedOrigins: readonly string[];
   role: Role;
+  /** The signed-in User's ID, for author-only controls in the sidebar thread. */
+  userId?: string;
   /** First iframe `src`: the Base_URL or the Page of the thread the link came from (Req 24.5). */
   initialUrl: string;
   /** Feedback to select first, from the `thread` query parameter (Req 24.5). */
@@ -93,6 +95,7 @@ export function ReviewWorkspace({
   baseUrl,
   allowedOrigins,
   role,
+  userId,
   initialUrl,
   initialThreadId,
   initialRecreate = null,
@@ -657,6 +660,7 @@ export function ReviewWorkspace({
                       key={entry.feedback.id}
                       projectId={projectId}
                       role={role}
+                      userId={userId}
                       feedback={entry.feedback}
                       unlocated={entry.located === false}
                       onChange={onThreadChanged}
@@ -760,12 +764,14 @@ function SidebarItem({
 function SidebarThread({
   projectId,
   role,
+  userId,
   feedback,
   unlocated,
   onChange,
 }: {
   projectId: string;
   role: Role;
+  userId?: string;
   feedback: FeedbackDTO;
   unlocated: boolean;
   onChange: () => void;
@@ -791,6 +797,7 @@ function SidebarThread({
         <ThreadView
           projectId={projectId}
           role={role}
+          userId={userId}
           initialFeedback={feedback}
           initialReplies={state.data.items}
           variant="sidebar"

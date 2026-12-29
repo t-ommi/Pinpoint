@@ -23,7 +23,7 @@ export default async function ReviewPage({
   searchParams: Promise<SearchParams>;
 }) {
   const { projectId } = await params;
-  const { project, role } = await getProjectContext(projectId);
+  const { project, role, user } = await getProjectContext(projectId);
   const query = await searchParams;
   const initialUrl = initialFrameUrl(
     single(query[REVIEW_PAGE_PARAM]),
@@ -38,6 +38,7 @@ export default async function ReviewPage({
       baseUrl={project.baseUrl}
       allowedOrigins={project.allowedOrigins}
       role={role}
+      userId={user.id}
       initialUrl={initialUrl}
       initialThreadId={thread.success ? thread.data : null}
       initialRecreate={single(query[RECREATE_PARAM])}

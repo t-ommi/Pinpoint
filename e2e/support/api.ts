@@ -17,6 +17,7 @@ import type {
   ReplyDTO,
   ReviewTokenResponse,
   Role,
+  SelectablePriority,
   Status,
 } from "@pinpoint/shared";
 import { e2eUrls } from "../../playwright.config";
@@ -55,6 +56,8 @@ export type CreateFeedbackBody = {
   body: string;
   category: Category;
   anchor: Anchor;
+  /** A Selectable_Priority (Req 5.6). */
+  priority?: SelectablePriority;
 };
 
 export type AcceptedInviteDTO = { projectId: string; role: Role };
@@ -248,7 +251,7 @@ export class ApiClient {
   /** Creates Feedback with this context's Session, as the Widget would with a Review_Token. */
   async createFeedback(projectId: string, input: CreateFeedbackBody): Promise<FeedbackDTO> {
     const path = `/api/projects/${projectId}/feedback`;
-    const res = await this.request.post(path, { data: input });
+    const res = await this.request.post(path, { data: { priority: "Low", ...input } });
     await expectStatus(res, 201, `POST ${path}`);
     return (await res.json()) as FeedbackDTO;
   }

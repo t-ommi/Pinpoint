@@ -141,6 +141,10 @@ jobs:
       - run: pnpm run db:seed
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm run test:e2e
+      # Timing tests run after the rest, alone on the runner, so other workers cannot slow them.
+      # `!cancelled()` runs them even when the step above failed, so both results are reported.
+      - run: pnpm run test:e2e:perf
+        if: ${{ !cancelled() }}
       - name: Upload Playwright traces
         if: failure()
         uses: actions/upload-artifact@v7

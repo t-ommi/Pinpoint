@@ -207,6 +207,9 @@ deployed URLs, it starts nothing and tests those deployments. The suite creates 
 and Projects, so it needs no account credentials. Run `pnpm exec playwright install chromium`
 once before the first run.
 
+Timing tests, tagged `@perf`, are left out of `pnpm test:e2e`. Run them with
+`pnpm test:e2e:perf`, which uses one worker so no other test competes for the CPU.
+
 ## License
 
 See [LICENSE](LICENSE).

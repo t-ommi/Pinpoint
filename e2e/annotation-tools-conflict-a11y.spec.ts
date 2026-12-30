@@ -594,35 +594,35 @@ test("Review_Mode off after drawing a Lasso leaves host links, forms and handler
   ).not.toBeNull();
 });
 
-test("50 Lassos under 4x CPU throttling cause no long task over 50 ms", async ({
-  page,
-  owner,
-  createDemoProject,
-  prepareDemo,
-  browserName,
-}, testInfo) => {
-  test.skip(browserName !== "chromium", "CPU throttling uses the Chromium DevTools protocol.");
-  test.setTimeout(240_000);
-  const project = await createDemoProject(owner);
-  await prepareDemo(page, owner, project.id);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  const cdp = await page.context().newCDPSession(page);
+// Tagged @perf: it runs alone in the chromium-perf project (`pnpm test:e2e:perf`), because
+// other workers on the same machine add long tasks of their own.
+test(
+  "50 Lassos under 4x CPU throttling cause no long task over 50 ms",
+  { tag: "@perf" },
+  async ({ page, owner, createDemoProject, prepareDemo, browserName }, testInfo) => {
+    test.skip(browserName !== "chromium", "CPU throttling uses the Chromium DevTools protocol.");
+    test.setTimeout(240_000);
+    const project = await createDemoProject(owner);
+    await prepareDemo(page, owner, project.id);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const cdp = await page.context().newCDPSession(page);
 
-  // Other workers of the suite share the machine's CPU, and a throttled page is sensitive to
-  // that. A slow painting path shows long tasks on every attempt; a busy machine rarely twice
-  // in a row. So a second attempt on a fresh page runs only when the first saw a long task, and
-  // the first attempt's long tasks are reported as an annotation.
-  let longTasks: LongTask[] = [];
-  for (let attempt = 1; attempt <= PERF_ATTEMPTS; attempt++) {
-    longTasks = await paintUnderThrottle(page, cdp);
-    if (longTasks.length === 0) break;
-    testInfo.annotations.push({
-      type: "long tasks",
-      description: `Attempt ${attempt}: ${longTasks.map((t) => `${Math.round(t.duration)} ms`).join(", ")}`,
-    });
-  }
-  expect(longTasks).toEqual([]);
-});
+    // Other workers of the suite share the machine's CPU, and a throttled page is sensitive to
+    // that. A slow painting path shows long tasks on every attempt; a busy machine rarely twice
+    // in a row. So a second attempt on a fresh page runs only when the first saw a long task, and
+    // the first attempt's long tasks are reported as an annotation.
+    let longTasks: LongTask[] = [];
+    for (let attempt = 1; attempt <= PERF_ATTEMPTS; attempt++) {
+      longTasks = await paintUnderThrottle(page, cdp);
+      if (longTasks.length === 0) break;
+      testInfo.annotations.push({
+        type: "long tasks",
+        description: `Attempt ${attempt}: ${longTasks.map((t) => `${Math.round(t.duration)} ms`).join(", ")}`,
+      });
+    }
+    expect(longTasks).toEqual([]);
+  },
+);
 
 type LongTask = { start: number; duration: number };
 

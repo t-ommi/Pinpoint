@@ -61,6 +61,16 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
+      grepInvert: /@perf/,
+    },
+    // Timing tests (tag `@perf`) measure long tasks under CPU throttling, so other workers and
+    // dev server compiles on the same machine make them fail. `pnpm test:e2e:perf` runs them on
+    // their own with one worker, after the rest of the suite.
+    {
+      name: "chromium-perf",
+      use: { ...devices["Desktop Chrome"] },
+      grep: /@perf/,
+      outputDir: "test-results/perf",
     },
   ],
 });

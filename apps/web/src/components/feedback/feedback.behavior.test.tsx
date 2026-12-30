@@ -3,7 +3,7 @@
 // 29.3, 29.8, 29.10). Complements thread-view.test.tsx. `fetch` is a stub server per test.
 import { ROLES, STATUSES, can } from "@pinpoint/shared";
 import type { FeedbackDTO, ReplyDTO, Role } from "@pinpoint/shared";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LiveRegionProvider, REQUEST_ERROR_MESSAGES } from "@/components/ui-state";
@@ -36,6 +36,11 @@ const feedback: FeedbackDTO = {
   anchor: null,
   createdAt: "2026-01-01T00:00:00.000Z",
   resolvedAt: null,
+  priority: "None",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
   replyCount: 1,
 };
 const reply: ReplyDTO = {
@@ -45,6 +50,8 @@ const reply: ReplyDTO = {
   authorName: "Ada",
   body: "First reply",
   createdAt: "2026-01-02T00:00:00.000Z",
+  contentVersion: 1,
+  editedAt: null,
 };
 
 const json = (status: number, body: unknown) =>
@@ -66,6 +73,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   setVisibility("visible");
   router.replace.mockClear();
+  router.push.mockClear();
 });
 afterEach(() => {
   cleanup();
@@ -73,13 +81,19 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderThread(role: Role, initialReplies: readonly ReplyDTO[] = [reply]) {
+function renderThread(
+  role: Role,
+  initialReplies: readonly ReplyDTO[] = [reply],
+  userId?: string,
+  initialFeedback: FeedbackDTO = feedback,
+) {
   return render(
     <LiveRegionProvider>
       <ThreadView
         projectId={PID}
         role={role}
-        initialFeedback={feedback}
+        userId={userId}
+        initialFeedback={initialFeedback}
         initialReplies={initialReplies}
       />
     </LiveRegionProvider>,
@@ -247,5 +261,317 @@ describe("FeedbackBrowser states", () => {
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
     const urls = fetchMock.mock.calls.map((call) => new URL(String(call[0]), "https://x.test"));
     expect(urls.map((u) => u.searchParams.get("cursor"))).toEqual(["c1", "c1"]);
+  });
+});
+
+describe("ThreadView Feedback editing", () => {
+  const AUTHOR = feedback.authorId;
+  const url = `/api/projects/${PID}/feedback/${FID}`;
+  const openEdit = () => fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+  it("offers Edit only to the author, even for an Owner", () => {
+    renderThread("Owner", [reply], "someone-else");
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    cleanup();
+    renderThread("Reviewer", [reply], AUTHOR);
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+  });
+
+  it("prefills and focuses the form, and Escape closes it and refocuses Edit", () => {
+    renderThread("Member", [reply], AUTHOR);
+    openEdit();
+    const text = screen.getByLabelText("Feedback text") as HTMLTextAreaElement;
+    expect(text.value).toBe(`${feedback.title}\n\n${feedback.body}`);
+    expect(document.activeElement).toBe(text);
+    fireEvent.keyDown(text, { key: "Escape" });
+    expect(screen.queryByLabelText("Feedback text")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows a validation message and no dialog for empty text", () => {
+    renderThread("Member", [reply], AUTHOR);
+    openEdit();
+    fireEvent.change(screen.getByLabelText("Feedback text"), { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/Enter text/);
+    expect(screen.queryByRole("button", { name: "Save change" })).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("cancelling the confirmation sends nothing and keeps the entered text", () => {
+    renderThread("Member", [reply], AUTHOR);
+    openEdit();
+    fireEvent.change(screen.getByLabelText("Feedback text"), { target: { value: "New title" } });
+    const save = screen.getByRole("button", { name: "Save" });
+    fireEvent.click(save);
+    expect(screen.getByRole("button", { name: "Save change" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((screen.getByLabelText("Feedback text") as HTMLTextAreaElement).value).toBe("New title");
+  });
+
+  it("sends the split text and version, then shows the marker and announces", async () => {
+    const saved: FeedbackDTO = {
+      ...feedback,
+      title: "New title",
+      body: "More",
+      category: "Design",
+      contentVersion: 2,
+      editedAt: "2026-01-03T00:00:00.000Z",
+    };
+    fetchMock.mockResolvedValue(json(200, saved));
+    renderThread("Member", [reply], AUTHOR);
+    openEdit();
+    fireEvent.change(screen.getByLabelText("Feedback text"), {
+      target: { value: "New title\n\nMore" },
+    });
+    fireEvent.change(screen.getByLabelText("Edit category"), { target: { value: "Design" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save change" }));
+    await waitFor(() => expect(liveRegion()?.textContent).toBe("Change saved."));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      url,
+      expect.objectContaining({
+        method: "PATCH",
+        body: JSON.stringify({
+          title: "New title",
+          body: "More",
+          category: "Design",
+          expectedVersion: 1,
+        }),
+      }),
+    );
+    expect(screen.queryByLabelText("Feedback text")).toBeNull();
+    expect(screen.getByText("More")).toBeTruthy();
+    expect(screen.getByTestId("edited-marker")).toBeTruthy();
+  });
+
+  it("shows the changed-elsewhere state on 409 with the latest content and kept text", async () => {
+    const latest: FeedbackDTO = {
+      ...feedback,
+      title: "Someone else's title",
+      body: "Their body",
+      contentVersion: 2,
+      editedAt: "2026-01-03T00:00:00.000Z",
+    };
+    fetchMock.mockResolvedValue(
+      json(409, { error: { code: "version_conflict", message: "x" }, current: latest }),
+    );
+    renderThread("Member", [reply], AUTHOR);
+    openEdit();
+    fireEvent.change(screen.getByLabelText("Feedback text"), { target: { value: "Mine" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save change" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/changed elsewhere/));
+    expect((screen.getByLabelText("Feedback text") as HTMLTextAreaElement).value).toBe("Mine");
+    const aside = screen.getByLabelText("Latest saved content");
+    expect(aside.textContent).toContain("Someone else's title");
+    expect(aside.textContent).toContain("Their body");
+  });
+
+  it("keeps the form and shows an error for any other failure", async () => {
+    fetchMock.mockResolvedValue(serverError());
+    renderThread("Member", [reply], AUTHOR);
+    openEdit();
+    fireEvent.change(screen.getByLabelText("Feedback text"), { target: { value: "Mine" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save change" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/not saved/));
+    expect((screen.getByLabelText("Feedback text") as HTMLTextAreaElement).value).toBe("Mine");
+  });
+});
+
+describe("ThreadView Reply editing", () => {
+  const replyUrl = `/api/projects/${PID}/feedback/${FID}/replies/${reply.id}`;
+
+  it("edits a Reply with confirmation and sends the version", async () => {
+    const saved: ReplyDTO = {
+      ...reply,
+      body: "Changed",
+      contentVersion: 2,
+      editedAt: "2026-01-03T00:00:00.000Z",
+    };
+    fetchMock.mockResolvedValue(json(200, saved));
+    renderThread("Reviewer", [reply], reply.authorId);
+    fireEvent.click(screen.getByRole("button", { name: "Edit Reply" }));
+    const text = screen.getByLabelText("Reply text") as HTMLTextAreaElement;
+    expect(text.value).toBe(reply.body);
+    expect(document.activeElement).toBe(text);
+    fireEvent.change(text, { target: { value: "Changed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Reply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save change" }));
+    await waitFor(() => expect(screen.getByText("Changed")).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledWith(
+      replyUrl,
+      expect.objectContaining({
+        method: "PATCH",
+        body: JSON.stringify({ body: "Changed", expectedVersion: 1 }),
+      }),
+    );
+    expect(screen.getByTestId("edited-marker")).toBeTruthy();
+    expect(liveRegion()?.textContent).toBe("Change saved.");
+  });
+
+  it("shows the changed-elsewhere state on 409", async () => {
+    const latest: ReplyDTO = { ...reply, body: "Their reply", contentVersion: 2 };
+    fetchMock.mockResolvedValue(
+      json(409, { error: { code: "version_conflict", message: "x" }, current: latest }),
+    );
+    renderThread("Reviewer", [reply], reply.authorId);
+    fireEvent.click(screen.getByRole("button", { name: "Edit Reply" }));
+    fireEvent.change(screen.getByLabelText("Reply text"), { target: { value: "Mine" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Reply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save change" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/changed elsewhere/));
+    expect((screen.getByLabelText("Reply text") as HTMLTextAreaElement).value).toBe("Mine");
+    expect(screen.getByLabelText("Latest saved Reply").textContent).toContain("Their reply");
+  });
+});
+
+describe("ThreadView deletion", () => {
+  const url = `/api/projects/${PID}/feedback/${FID}`;
+
+  it("offers Delete to the author and to an Owner, not to another Member", () => {
+    renderThread("Member", [reply], "someone-else");
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    cleanup();
+    renderThread("Owner", [reply], "someone-else");
+    expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
+  });
+
+  it("names the Feedback in the dialog, sends nothing on cancel and refocuses Delete", () => {
+    renderThread("Owner", [reply], "someone-else");
+    const del = screen.getByRole("button", { name: "Delete" });
+    fireEvent.click(del);
+    expect(screen.getByRole("heading", { name: "Delete this Feedback?" })).toBeTruthy();
+    expect(screen.getAllByText(feedback.title).length).toBeGreaterThan(1);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(del);
+  });
+
+  it("deletes once, announces and goes to the feedback list from the thread page", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    const onChange = vi.fn();
+    render(
+      <LiveRegionProvider>
+        <ThreadView
+          projectId={PID}
+          role="Owner"
+          userId="x"
+          initialFeedback={feedback}
+          initialReplies={[reply]}
+          onChange={onChange}
+        />
+      </LiveRegionProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const confirm = screen.getByRole("button", { name: "Delete Feedback" });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/projects/${PID}/feedback`));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(url, expect.objectContaining({ method: "DELETE" }));
+    expect(liveRegion()?.textContent).toBe("Feedback deleted.");
+    expect(onChange).toHaveBeenCalled();
+  });
+
+  it("stays on the thread without navigating in the sidebar and shows a deleted note", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    render(
+      <LiveRegionProvider>
+        <ThreadView
+          projectId={PID}
+          role="Owner"
+          initialFeedback={feedback}
+          initialReplies={[]}
+          variant="sidebar"
+        />
+      </LiveRegionProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Feedback" }));
+    await waitFor(() => expect(screen.getByText("This Feedback was deleted.")).toBeTruthy());
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("keeps the Feedback and shows an error when deletion fails", async () => {
+    fetchMock.mockResolvedValue(serverError());
+    renderThread("Owner", [reply], "someone-else");
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Feedback" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/not deleted/));
+    expect(screen.getByText(feedback.body)).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("deletes a Reply after confirmation and removes it from the thread", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    renderThread("Owner", [reply], "someone-else");
+    fireEvent.click(screen.getByRole("button", { name: "Delete Reply" }));
+    const dialog = screen.getByRole("dialog", { name: "Delete this Reply?" });
+    expect(within(dialog).getByText(reply.body)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete Reply" }));
+    await waitFor(() => expect(screen.getByText("No Replies yet.")).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/projects/${PID}/feedback/${FID}/replies/${reply.id}`,
+      expect.objectContaining({ method: "DELETE" }),
+    );
+    expect(liveRegion()?.textContent).toBe("Reply deleted.");
+  });
+
+  it("keeps the Reply and shows an error when its deletion fails", async () => {
+    fetchMock.mockResolvedValue(serverError());
+    renderThread("Owner", [reply], "someone-else");
+    fireEvent.click(screen.getByRole("button", { name: "Delete Reply" }));
+    const dialog = screen.getByRole("dialog", { name: "Delete this Reply?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete Reply" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toMatch(/Reply was not deleted/),
+    );
+    expect(screen.getByText(reply.body)).toBeTruthy();
+  });
+});
+
+describe("ThreadView history", () => {
+  it("opens the History_Viewer for an edited Feedback", async () => {
+    const edited: FeedbackDTO = {
+      ...feedback,
+      contentVersion: 2,
+      editedAt: "2026-01-03T00:00:00.000Z",
+    };
+    fetchMock.mockResolvedValue(
+      json(200, {
+        items: [
+          {
+            version: 1,
+            title: "Old",
+            body: "Old body",
+            category: "Bug",
+            editorName: "Ada",
+            savedAt: "2026-01-01T00:00:00.000Z",
+          },
+          {
+            version: 2,
+            title: "New",
+            body: "New body",
+            category: "Bug",
+            editorName: "Ada",
+            savedAt: "2026-01-03T00:00:00.000Z",
+          },
+        ],
+      }),
+    );
+    renderThread("Owner", [], "someone-else", edited);
+    fireEvent.click(screen.getByRole("button", { name: "View history" }));
+    await waitFor(() => expect(screen.getByText("Old body")).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/projects/${PID}/feedback/${FID}/history`,
+      expect.anything(),
+    );
+    expect(screen.getByText("Current")).toBeTruthy();
+    expect(screen.getByText("Original")).toBeTruthy();
   });
 });

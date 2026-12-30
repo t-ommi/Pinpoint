@@ -47,6 +47,7 @@ async function createFixture(): Promise<Fixture> {
       body: "B",
       category: "BUG",
       anchor: ANCHOR,
+      pinNumber: 1,
     },
   });
   return {
@@ -133,6 +134,7 @@ describe("constraints", () => {
               body: "B",
               category: "BUG",
               anchor: ANCHOR,
+              pinNumber: 2,
             },
           }),
       ],
@@ -147,6 +149,7 @@ describe("constraints", () => {
               body: "B",
               category: "BUG",
               anchor: ANCHOR,
+              pinNumber: 2,
             },
           }),
       ],
@@ -243,6 +246,7 @@ describe("constraints", () => {
       body: "B",
       category: "BUG",
       anchor: ANCHOR,
+      pinNumber: 2,
     } as const;
     const resolvedWithoutTime = await rejection(
       prisma.feedback.create({ data: { ...base, status: "RESOLVED" } }),

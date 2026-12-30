@@ -84,6 +84,8 @@ const replies = (feedback: fc.Arbitrary<string>) =>
       feedbackId: feedback,
       authorId: fc.constant(userId),
       body: fc.string({ maxLength: 10 }),
+      contentVersion: fc.constant(1),
+      editedAt: fc.constant(null),
       createdAt,
       author: fc.record({ name: fc.string({ maxLength: 10 }) }),
     }),

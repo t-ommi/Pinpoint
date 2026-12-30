@@ -41,7 +41,11 @@ import { anchorArb } from "../../../../../packages/shared/test/arbitraries/ancho
 import { areaArb } from "../../../../../packages/shared/test/arbitraries/area";
 import { groupItemArb } from "../../../../../packages/shared/test/arbitraries/group";
 import { createApiClient } from "../../../../widget/src/api-client";
-import { memoryFeedbackRepo, type MemoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
+import {
+  memoryFeedbackItemReader,
+  memoryFeedbackRepo,
+  type MemoryFeedbackRepo,
+} from "../../../test/helpers/feedback-repo";
 import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { MAX_BODY_BYTES } from "../http";
 import type { RouteDeps, RouteHandler } from "../http";
@@ -149,6 +153,8 @@ async function harness(): Promise<Harness> {
         : null,
     readResource: async (pid, kind, id) =>
       kind === "feedback" && repo.feedback.some((f) => f.id === id && f.page.projectId === pid),
+    // The item guard of the feedback-improvements routes (Req 16.3).
+    readItem: memoryFeedbackItemReader(repo),
     logError: () => undefined,
   };
   const { token } = await issueReviewToken(memberId, projectId, now, { secret });
@@ -276,6 +282,7 @@ describe("Property 22: Legacy readers see valid element Feedback", () => {
               title,
               body: "Feedback body",
               category,
+              priority: "Medium",
               anchor,
               ...(area !== undefined ? { area } : {}),
               ...(group !== undefined ? { group } : {}),

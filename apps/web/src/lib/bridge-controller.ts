@@ -71,6 +71,8 @@ export interface BridgeController {
   readonly origin: string | null;
   setReviewMode(on: boolean): void;
   selectThread(feedbackId: string): void;
+  /** Recreate_Mode: asks the Widget to scroll to a captured position (Req 4.6). */
+  scrollTo(feedbackId: string, scrollX: number, scrollY: number): void;
   startReattach(feedbackId: string): void;
   refreshFeedback(): void;
   /** True once the Widget of the current handshake announced `capabilities`. */
@@ -225,6 +227,8 @@ export function createBridgeController(options: BridgeControllerOptions): Bridge
     // Commands wait for a completed handshake; before that they are dropped.
     setReviewMode: (on) => void (connected && post("reviewMode.set", { on })),
     selectThread: (feedbackId) => void (connected && post("thread.select", { feedbackId })),
+    scrollTo: (feedbackId, scrollX, scrollY) =>
+      void (connected && post("scroll.to", { feedbackId, scrollX, scrollY })),
     startReattach: (feedbackId) => void (connected && post("reattach.start", { feedbackId })),
     refreshFeedback: () => void (connected && post("feedback.refresh", {})),
     get markupSupported() {

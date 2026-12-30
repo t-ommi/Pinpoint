@@ -3,6 +3,7 @@
 // failure path through initAnnotation.
 import {
   CATEGORIES,
+  PRIORITIES,
   type Anchor,
   type Category,
   type CreateFeedbackInput,
@@ -46,6 +47,11 @@ const created = (input: CreateFeedbackInput): FeedbackDTO => ({
   anchor: input.anchor,
   createdAt: "2026-01-01T00:00:00.000Z",
   resolvedAt: null,
+  priority: input.priority,
+  environment: input.environment ?? null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
 });
 
 function deferred<T>() {
@@ -106,13 +112,16 @@ function setup(respond?: Respond) {
     form: () => q<HTMLFormElement>('[role="dialog"]'),
     text: () => q<HTMLTextAreaElement>('[name="text"]'),
     category: () => q<HTMLSelectElement>('[name="category"]'),
+    priority: () => q<HTMLSelectElement>('[name="priority"]'),
+    priorityError: () => root.shadow.getElementById("pp-composer-priority-error")!.textContent,
     submit: () => q<HTMLButtonElement>('button[type="submit"]'),
     cancel: () => q<HTMLButtonElement>('button[type="button"]'),
     status: () => q<HTMLElement>('[role="status"]').textContent,
     error: () => root.shadow.getElementById("pp-composer-text-error")!.textContent,
-    fill(text: string, category: Category = "Bug") {
+    fill(text: string, category: Category = "Bug", priority = "High") {
       t.text().value = text;
       t.category().value = category;
+      t.priority().value = priority;
     },
     values: () => [t.text().value, t.category().value],
   };
@@ -137,7 +146,10 @@ describe("fields and focus (Req 16.1 to 16.3, 16.7)", () => {
     expect([...t.category().options].map((o) => o.value)).toEqual([...CATEGORIES]);
     expect(t.category().value).toBe(DEFAULT_CATEGORY);
     expect(DEFAULT_CATEGORY).toBe("Other");
-    for (const id of ["pp-composer-text", "pp-composer-category"]) {
+    expect([...t.priority().options].map((o) => o.value)).toEqual([...PRIORITIES]);
+    expect(t.priority().value).toBe("None");
+    expect(t.priority().getAttribute("aria-describedby")).toBe("pp-composer-priority-error");
+    for (const id of ["pp-composer-text", "pp-composer-category", "pp-composer-priority"]) {
       expect(t.root.shadow.querySelector(`label[for="${id}"]`)).not.toBeNull();
     }
     expect(t.submit().textContent).toBe("Add feedback");
@@ -162,6 +174,48 @@ describe("fields and focus (Req 16.1 to 16.3, 16.7)", () => {
     expect(div.hasAttribute("tabindex")).toBe(false);
     t.composer.open(t.target, anchor("button"));
     expect(t.values()).toEqual(["", "Other"]);
+    expect(t.priority().value).toBe("None");
+  });
+});
+
+describe("Priority validation (Req 5.3, 5.4)", () => {
+  it("sends nothing for Priority None, names the problem beside the selector and focuses it", async () => {
+    const t = setup();
+    t.composer.open(t.target, anchor("button"));
+    t.fill("Title\nBody", "Design", "None");
+    t.submit().click();
+    await flush();
+    expect(t.calls).toHaveLength(0);
+    expect(t.priorityError()).toMatch(/Choose a Priority/);
+    expect(t.priority().getAttribute("aria-invalid")).toBe("true");
+    expect(t.root.shadow.activeElement).toBe(t.priority());
+    expect(t.values()).toEqual(["Title\nBody", "Design"]);
+    expect(t.composer.isOpen).toBe(true);
+  });
+
+  it("shows both errors for blank text with Priority None and focuses the text field first", async () => {
+    const t = setup();
+    t.composer.open(t.target, anchor("button"));
+    t.submit().click();
+    await flush();
+    expect(t.calls).toHaveLength(0);
+    expect(t.error()).toMatch(/required/);
+    expect(t.priorityError()).toMatch(/Choose a Priority/);
+    expect(t.root.shadow.activeElement).toBe(t.text());
+  });
+
+  it("clears the Priority error once a Priority is chosen", async () => {
+    const t = setup();
+    t.composer.open(t.target, anchor("button"));
+    t.fill("Title", "Bug", "None");
+    t.submit().click();
+    await flush();
+    t.priority().value = "Low";
+    t.submit().click();
+    await flush();
+    expect(t.calls.map((c) => c.priority)).toEqual(["Low"]);
+    expect(t.priorityError()).toBe("");
+    expect(t.priority().hasAttribute("aria-invalid")).toBe(false);
   });
 });
 
@@ -223,12 +277,15 @@ describe("payload and success (Req 16.4, 16.5)", () => {
     t.form().requestSubmit();
     expect(t.submit().disabled).toBe(true);
     expect(t.status()).toMatch(/Sending/);
+    await flush();
     expect(t.calls).toEqual([
       {
         pageUrl: raw,
         title: "Broken button",
         body: "Nothing happens",
         category: ACCESSIBILITY,
+        priority: "High",
+        environment: expect.objectContaining({ version: 1, viewportWidth: window.innerWidth }),
         anchor: anchor("button"),
       },
     ]);
@@ -294,6 +351,7 @@ describe("failures (Req 16.6)", () => {
     expect(t.calls).toHaveLength(1);
     expect(t.composer.isOpen).toBe(true);
     expect(t.values()).toEqual([" Title \n Body ", "Content"]);
+    expect(t.priority().value).toBe("High");
     expect(t.submit().disabled).toBe(false);
     expect(t.status()).toBe(failureMessage(c.kind, c.message));
     expect(t.status()).toMatch(c.expected);
@@ -343,13 +401,14 @@ describe("moving to a new selection (Req 16.10)", () => {
     other.getBoundingClientRect = () => rectOf(400, 300, 20, 10);
     t.composer.open(t.target, anchor("button"));
     expect([t.form().style.left, t.form().style.top]).toEqual(["158px", "50px"]);
-    t.fill("Title\nBody", "Design");
+    t.fill("Title\nBody", "Design", "Urgent");
     t.category().focus();
     t.composer.open(other, anchor("a"));
     expect(t.root.shadow.querySelectorAll('[role="dialog"]')).toHaveLength(1);
     expect(t.composer.target).toBe(other);
     expect([t.form().style.left, t.form().style.top]).toEqual(["428px", "300px"]);
     expect(t.values()).toEqual(["Title\nBody", "Design"]);
+    expect(t.priority().value).toBe("Urgent");
     expect(t.root.shadow.activeElement).toBe(t.text());
     t.submit().click();
     await flush();

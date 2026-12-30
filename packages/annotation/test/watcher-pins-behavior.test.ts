@@ -54,6 +54,12 @@ function feedback(
     anchor,
     createdAt,
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    // Day of the month of `createdAt`: 1, 2, ... in creation order.
+    pinNumber: Number(createdAt.slice(8, 10)),
+    contentVersion: 1,
+    editedAt: null,
   };
 }
 
@@ -222,25 +228,31 @@ describe("Pins through initAnnotation with fake timers", () => {
     try {
       handle.setPageUrl(PAGE_URL);
       await vi.advanceTimersByTimeAsync(0);
-      expect(labels()).toEqual(["Pin 2: Second, Open"]);
+      expect(labels()).toEqual(["Pin 2: Second, Open, Priority None"]);
       const secondPin = shadow!.querySelector(`.${PIN_CLASS}`);
 
       // The leading pass runs on the first change, with no timer wait (Req 15.10, 18.8).
       addButton("first");
       await flushMutations();
-      expect(labels().sort()).toEqual(["Pin 1: First, Open", "Pin 2: Second, Open"]);
+      expect(labels().sort()).toEqual([
+        "Pin 1: First, Open, Priority None",
+        "Pin 2: Second, Open, Priority None",
+      ]);
       expect(shadow!.querySelector(`[data-feedback-id="second"]`)).toBe(secondPin);
 
       // A removal inside the throttle interval is handled by the trailing pass (Req 18.4).
       await vi.advanceTimersByTimeAsync(RESOLVE_THROTTLE_MS);
       second.remove();
       await flushMutations();
-      expect(labels().sort()).toEqual(["Pin 1: First, Open"]);
+      expect(labels().sort()).toEqual(["Pin 1: First, Open, Priority None"]);
 
       await vi.advanceTimersByTimeAsync(RESOLVE_THROTTLE_MS);
       document.body.appendChild(second);
       await flushMutations();
-      expect(labels().sort()).toEqual(["Pin 1: First, Open", "Pin 2: Second, Open"]);
+      expect(labels().sort()).toEqual([
+        "Pin 1: First, Open, Priority None",
+        "Pin 2: Second, Open, Priority None",
+      ]);
     } finally {
       handle.destroy();
     }
@@ -331,11 +343,11 @@ describe("Pin semantics", () => {
     expect(ui.shadow.querySelectorAll(`.${PIN_CLASS}`)).toHaveLength(1);
     expect(ui.shadow.querySelector(`.${PIN_CLASS}`)).toBe(pin);
     expect(ui.shadow.activeElement).toBe(pin);
-    expect(pin.getAttribute("aria-label")).toBe("Pin 7: Title, Resolved");
+    expect(pin.getAttribute("aria-label")).toBe("Pin 7: Title, Resolved, Priority None");
     expect(pin.classList.contains(PIN_RESOLVED_CLASS)).toBe(true);
     pins.render([item("Open")]);
     expect(pin.querySelector(`.${PIN_CHECK_CLASS}`)).toBeNull();
-    expect(pin.getAttribute("aria-label")).toBe("Pin 7: Title, Open");
+    expect(pin.getAttribute("aria-label")).toBe("Pin 7: Title, Open, Priority None");
     pins.destroy();
     ui.remove();
   });

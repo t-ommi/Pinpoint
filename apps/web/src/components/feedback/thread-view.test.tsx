@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 // Basic thread view behavior (Req 19.6, 19.7, 19.8, 20.6, 20.9). Fuller Dashboard component
 // tests are in task 14.10. `fetch` is replaced with a stub server for each test.
-import type { FeedbackDTO, ReplyDTO } from "@pinpoint/shared";
+import type { FeedbackDTO, ReplyDTO, Role } from "@pinpoint/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveRegionProvider } from "@/components/ui-state";
 import { ThreadView } from "./thread-view";
 import { THREAD_POLL_INTERVAL_MS, useVisiblePolling } from "./use-visible-polling";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/projects/p/feedback",
+}));
 
 const PID = "11111111-1111-4111-8111-111111111111";
 const FID = "22222222-2222-4222-8222-222222222222";
@@ -25,6 +30,11 @@ const feedback: FeedbackDTO = {
   anchor: null,
   createdAt: "2026-01-01T00:00:00.000Z",
   resolvedAt: null,
+  priority: "None",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
   replyCount: 1,
 };
 const reply: ReplyDTO = {
@@ -34,15 +44,32 @@ const reply: ReplyDTO = {
   authorName: "Ada",
   body: "<script>alert(1)</script>",
   createdAt: "2026-01-02T00:00:00.000Z",
+  contentVersion: 1,
+  editedAt: null,
 };
 
 const jsonResponse = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-function renderThread(role: "Owner" | "Member" | "Reviewer") {
+function renderThread(
+  role: Role,
+  options: {
+    userId?: string;
+    feedback?: FeedbackDTO;
+    replies?: ReplyDTO[];
+    variant?: "page" | "sidebar";
+  } = {},
+) {
   return render(
     <LiveRegionProvider>
-      <ThreadView projectId={PID} role={role} initialFeedback={feedback} initialReplies={[reply]} />
+      <ThreadView
+        projectId={PID}
+        role={role}
+        userId={options.userId}
+        variant={options.variant}
+        initialFeedback={options.feedback ?? feedback}
+        initialReplies={options.replies ?? [reply]}
+      />
     </LiveRegionProvider>,
   );
 }
@@ -117,6 +144,89 @@ describe("ThreadView", () => {
   });
 });
 
+describe("ThreadView Priority, Environment and Recreate", () => {
+  it("shows the Priority control to a Member and reverts it when the change fails", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(500, { error: { code: "internal", message: "x" } }));
+    renderThread("Member");
+    const select = screen.getByLabelText("Priority") as HTMLSelectElement;
+    expect(select.value).toBe("None");
+    fireEvent.change(select, { target: { value: "High" } });
+    expect(select.value).toBe("High");
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/Priority change/));
+    expect(select.value).toBe("None");
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/projects/${PID}/feedback/${FID}`,
+      expect.objectContaining({ method: "PATCH", body: JSON.stringify({ priority: "High" }) }),
+    );
+  });
+
+  it("shows the Priority as a badge only to a Reviewer who is not the author", () => {
+    renderThread("Reviewer", { userId: "someone-else" });
+    expect(screen.queryByLabelText("Priority")).toBeNull();
+    expect(document.querySelector("[data-priority]")?.textContent).toContain("None");
+  });
+
+  it("shows the Priority control to a Reviewer who is the author", () => {
+    renderThread("Reviewer", { userId: feedback.authorId });
+    expect(screen.getByLabelText("Priority")).toBeTruthy();
+  });
+
+  it("shows the Environment section and the Recreate link on the thread page only", () => {
+    const { unmount } = renderThread("Reviewer");
+    expect(screen.getByRole("heading", { name: "Environment" })).toBeTruthy();
+    expect(screen.getByText("Environment not captured")).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Recreate" });
+    expect(link.getAttribute("href")).toBe(`/projects/${PID}/review?recreate=${FID}`);
+    unmount();
+    renderThread("Reviewer", { variant: "sidebar" });
+    expect(screen.queryByRole("link", { name: "Recreate" })).toBeNull();
+  });
+});
+
+describe("ThreadView Edited_Marker and history controls", () => {
+  const edited: FeedbackDTO = {
+    ...feedback,
+    contentVersion: 2,
+    editedAt: "2026-01-03T00:00:00.000Z",
+  };
+  const editedReply: ReplyDTO = {
+    ...reply,
+    contentVersion: 3,
+    editedAt: "2026-01-04T00:00:00.000Z",
+  };
+
+  it("shows no marker or history control at Content_Version 1", () => {
+    renderThread("Owner", { userId: feedback.authorId });
+    expect(screen.queryByTestId("edited-marker")).toBeNull();
+    expect(screen.queryByRole("button", { name: "View history" })).toBeNull();
+  });
+
+  it("describes the marker with the time of the latest edit, for Feedback and Reply", () => {
+    renderThread("Member", { feedback: edited, replies: [editedReply] });
+    const markers = screen.getAllByTestId("edited-marker");
+    expect(markers).toHaveLength(2);
+    const described = markers.map((m) => {
+      const id = m.getAttribute("aria-describedby") ?? "";
+      return document.getElementById(id)?.textContent;
+    });
+    expect(described[0]).toBe("Edited Jan 3, 2026, 12:00 AM UTC");
+    expect(described[1]).toBe("Edited Jan 4, 2026, 12:00 AM UTC");
+    expect(markers[0]?.tabIndex).toBe(0);
+  });
+
+  it.each([
+    ["Owner", "someone-else", true],
+    ["Member", feedback.authorId, true],
+    ["Member", "someone-else", false],
+    ["Reviewer", "someone-else", false],
+  ] as const)("history control for %s (user %s) is %s", (role, userId, shown) => {
+    renderThread(role, { userId, feedback: edited, replies: [editedReply] });
+    expect(screen.queryByRole("button", { name: "View history" }) !== null).toBe(shown);
+    expect(screen.queryByRole("button", { name: "View Reply history" }) !== null).toBe(
+      role === "Owner" || (shown && userId === reply.authorId),
+    );
+  });
+});
 describe("useVisiblePolling", () => {
   function Poller({ onPoll }: { onPoll: () => void }) {
     useVisiblePolling(onPoll);

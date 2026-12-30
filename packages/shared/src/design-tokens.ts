@@ -2,7 +2,14 @@
 // maps them to CSS variables for Tailwind and shadcn/ui, and the Annotation_Package and Widget,
 // which put the same variables on their shadow roots. Colors are lowercase hex so the generated
 // CSS matches hand-written stylesheets character for character.
-import { CATEGORIES, STATUSES, type Category, type Status } from "./enums";
+import {
+  CATEGORIES,
+  PRIORITIES,
+  STATUSES,
+  type Category,
+  type Priority,
+  type Status,
+} from "./enums";
 
 export const tokens = {
   color: {
@@ -25,7 +32,7 @@ export const tokens = {
     /** Translucent fill inside the Highlighter outline. */
     highlightFill: "rgba(31, 79, 216, 0.08)",
     shadow: "rgba(17, 24, 39, 0.2)",
-    /** Text drawn on Status and Category badge and Pin fills. */
+    /** Text drawn on Status, Category and Priority badge and Pin fills. */
     badgeFg: "#ffffff",
     status: {
       open: "#1f4fd8",
@@ -39,6 +46,14 @@ export const tokens = {
       accessibility: "#4338ca",
       content: "#be185d",
       other: "#4b5563",
+    },
+    /** Priority badge fills (Req 6.7); distinct from each other, white text on each. */
+    priority: {
+      none: "#4b5563",
+      low: "#0f766e",
+      medium: "#a16207",
+      high: "#c2410c",
+      urgent: "#991b1b",
     },
   },
   border: { width: "1px" },
@@ -62,6 +77,7 @@ export const tokens = {
 export type Tokens = typeof tokens;
 export type StatusTokenKey = keyof Tokens["color"]["status"];
 export type CategoryTokenKey = keyof Tokens["color"]["category"];
+export type PriorityTokenKey = keyof Tokens["color"]["priority"];
 
 /** Token key for each Status value. */
 export const STATUS_TOKEN_KEYS: Readonly<Record<Status, StatusTokenKey>> = {
@@ -78,6 +94,15 @@ export const CATEGORY_TOKEN_KEYS: Readonly<Record<Category, CategoryTokenKey>> =
   Accessibility: "accessibility",
   Content: "content",
   Other: "other",
+};
+
+/** Token key for each Priority value. */
+export const PRIORITY_TOKEN_KEYS: Readonly<Record<Priority, PriorityTokenKey>> = {
+  None: "none",
+  Low: "low",
+  Medium: "medium",
+  High: "high",
+  Urgent: "urgent",
 };
 
 /** Prefix for every generated CSS custom property, so host page variables cannot collide. */
@@ -126,6 +151,10 @@ export function statusColor(status: Status): string {
 
 export function categoryColor(category: Category): string {
   return tokens.color.category[CATEGORY_TOKEN_KEYS[category]];
+}
+
+export function priorityColor(priority: Priority): string {
+  return tokens.color.priority[PRIORITY_TOKEN_KEYS[priority]];
 }
 
 /** `var(...)` reference to a Status color. */
@@ -178,6 +207,12 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
     kind: "text",
     foreground: c.badgeFg,
     background: categoryColor(category),
+  })),
+  ...PRIORITIES.map((priority): ContrastPair => ({
+    name: `${priority} Priority badge text`,
+    kind: "text",
+    foreground: c.badgeFg,
+    background: priorityColor(priority),
   })),
   {
     name: "control border on surface",

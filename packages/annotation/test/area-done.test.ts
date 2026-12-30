@@ -63,6 +63,11 @@ const created = (input: CreateFeedbackInput): FeedbackDTO => ({
   anchor: input.anchor,
   createdAt: "2026-01-01T00:00:00.000Z",
   resolvedAt: null,
+  priority: "None",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
 });
 
 /** A 2D context that records the name of every call. */
@@ -263,6 +268,8 @@ const q = <E extends Element>(selector: string) => ui.shadow.querySelector<E>(se
 const form = () => q<HTMLFormElement>('[role="dialog"]');
 const text = () => q<HTMLTextAreaElement>('[name="text"]');
 const submit = () => q<HTMLButtonElement>('button[type="submit"]');
+/** Priority is required and never None (feedback-improvements Req 5.6). */
+const choosePriority = () => (q<HTMLSelectElement>('[name="priority"]').value = "Medium");
 
 /** Review_Mode is on with the Area_Tool, the Composer is closed and the draft is unchanged. */
 function expectRefused(strokes: number, arrows = 0): void {
@@ -365,6 +372,7 @@ describe("Done refusals", () => {
     paintCard();
     await done();
     text().value = "Too much padding";
+    choosePriority();
     submit().click();
     await settle();
     expect(calls).toHaveLength(1);
@@ -405,6 +413,7 @@ describe("Done with Markup", () => {
 
     text().value = "Card title wraps\nOn narrow screens";
     q<HTMLSelectElement>('[name="category"]').value = "Bug";
+    choosePriority();
     submit().click();
     await settle();
     expect(calls).toHaveLength(1);
@@ -456,6 +465,7 @@ describe("Done with Markup", () => {
 
     strokeLog.length = 0;
     text().value = "Card title wraps";
+    choosePriority();
     submit().click();
     await settle();
     expect(calls).toHaveLength(1);
@@ -489,6 +499,7 @@ describe("Tiny gestures", () => {
     expect(composer.target).toBe($("card-a"));
 
     text().value = "Wrong word";
+    choosePriority();
     submit().click();
     await settle();
     expect(calls).toHaveLength(1);

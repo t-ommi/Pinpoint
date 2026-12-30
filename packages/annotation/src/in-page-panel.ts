@@ -16,22 +16,35 @@
 // composer is hidden. User text reaches the DOM only through `textContent` (Req 19.8).
 import {
   CATEGORIES,
+  ContentEditInput,
+  EditReplyInput,
   LIMITS,
+  PRIORITIES,
   ReplyBodySchema,
+  SELECTABLE_PRIORITIES,
   STATUSES,
   can,
+  canOnItem,
+  joinFeedbackText,
+  splitFeedbackText,
   type Category,
   type FeedbackDTO,
+  type ItemOperation,
+  type Priority,
   type ReplyDTO,
+  type RevisionDTO,
   type Role,
+  type SelectablePriority,
   type Status,
 } from "@pinpoint/shared";
+import { openConfirm, type ConfirmDialog } from "./confirm-dialog";
 import { el } from "./dom";
 import { comparePinOrder, type FeedbackLoadState } from "./feedback-store";
 import type {
   ApiClient,
   ApiErrorKind,
   ApiResult,
+  EditResult,
   FeedbackChangeEvent,
   PanelFeedbackItem,
   PanelHost,
@@ -40,8 +53,15 @@ import type {
 } from "./hosts";
 import {
   INTERACTIVE_CLASS,
+  CONFIRM_ACTIONS_CLASS,
+  CONFIRM_BACKDROP_CLASS,
+  CONFIRM_CLASS,
+  PANEL_ACTIONS_CLASS,
   PANEL_BADGE_CLASS,
   PANEL_BADGES_CLASS,
+  PANEL_EDITED_CLASS,
+  PANEL_HISTORY_CLASS,
+  PANEL_TOOLTIP_CLASS,
   PANEL_BODY_CLASS,
   PANEL_BUTTON_CLASS,
   PANEL_CLASS,
@@ -94,6 +114,37 @@ export const PANEL_TEXT = {
   statusFailed: "The Status change failed.",
   allStatuses: "All statuses",
   allCategories: "All categories",
+  allPriorities: "All priorities",
+  priorityLabel: "Priority",
+  priorityFailed: "The Priority change failed.",
+  edit: "Edit",
+  save: "Save",
+  cancel: "Cancel",
+  editInvalid: "Check the text: it needs a title and must stay within the length limits.",
+  editReplyInvalid: `A reply needs 1 to ${LIMITS.replyBody.max} characters.`,
+  editConfirmTitle: "Save your changes?",
+  editConfirmMessage: "The change will be marked as edited and recorded in the revision history.",
+  editFailed: "Your change was not saved.",
+  editSaved: "Your change was saved.",
+  editConflict: "This was changed elsewhere. The latest saved version is shown below.",
+  latestVersion: "Latest saved version",
+  delete: "Delete",
+  deleteFeedbackTitle: "Delete this feedback?",
+  deleteReplyTitle: "Delete this reply?",
+  deleteFeedbackMessage: "The feedback and its replies will be hidden from the project.",
+  deleteReplyMessage: "The reply will be hidden from the thread.",
+  feedbackDeleted: "Feedback deleted.",
+  replyDeleted: "Reply deleted.",
+  feedbackDeleteFailed: "The feedback was not deleted.",
+  replyDeleteFailed: "The reply was not deleted.",
+  viewHistory: "View history",
+  historyTitle: "Revision history",
+  historyLoading: "Loading history…",
+  historyFailed: "The history could not be loaded.",
+  historyClose: "Close",
+  current: "Current",
+  original: "Original",
+  edited: "Edited",
 } as const;
 
 /** Markup indicators and controls (annotation-tools Req 9.1, 16.10, 17.1, 17.11, 19.5). */
@@ -137,10 +188,11 @@ function formatTime(iso: string): string {
   return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-/** The Status and Category filter values; null means "all". */
+/** The Status, Category and Priority filter values; null means "all". */
 export interface PanelFilters {
   status: Status | null;
   category: Category | null;
+  priority?: Priority | null;
 }
 
 /** Items matching every active filter, in the given order. Unlocated items count like others (Req 28.2). */
@@ -151,12 +203,26 @@ export function filterPanelItems(
   return items.filter(
     (i) =>
       (filters.status === null || i.feedback.status === filters.status) &&
-      (filters.category === null || i.feedback.category === filters.category),
+      (filters.category === null || i.feedback.category === filters.category) &&
+      (filters.priority == null || i.feedback.priority === filters.priority),
   );
 }
 
 export interface InPagePanelOptions {
-  api: Pick<ApiClient, "getThread" | "createReply" | "setStatus" | "getMyRole">;
+  api: Pick<
+    ApiClient,
+    | "getThread"
+    | "createReply"
+    | "setStatus"
+    | "getMyRole"
+    | "setPriority"
+    | "editFeedback"
+    | "deleteFeedback"
+    | "editReply"
+    | "deleteReply"
+    | "getFeedbackHistory"
+    | "getReplyHistory"
+  >;
   /** Called when the Annotation_Package reports a Review_Mode change (launcher sync). */
   onReviewMode?: (on: boolean) => void;
   /** Overrides POLL_INTERVAL_MS (tests). */
@@ -301,6 +367,22 @@ export function createInPagePanel(options: InPagePanelOptions): InPagePanel {
   return panel;
 }
 
+/** One open edit form (Feedback or Reply). Its DOM nodes survive list and thread re-renders. */
+interface EditSession {
+  readonly kind: "feedback" | "reply";
+  /** Feedback ID or Reply ID. */
+  readonly id: string;
+  readonly form: HTMLFormElement;
+  readonly field: HTMLTextAreaElement;
+  readonly category: HTMLSelectElement | null;
+  readonly error: HTMLElement;
+  readonly latest: HTMLElement;
+  readonly save: HTMLButtonElement;
+  /** The Content_Version sent as `expectedVersion`. */
+  version: number;
+  busy: boolean;
+}
+
 type ThreadState = {
   readonly id: string;
   feedback: FeedbackDTO | null;
@@ -328,6 +410,15 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
   let pollTimer: number | undefined;
   let listKey = "";
   let detailsKey = "";
+  let repliesKey = "";
+  let userId: string | null = null;
+  // Feedback deleted from this panel, hidden at once while the list refetch is in flight.
+  const hiddenIds = new Set<string>();
+  const visibleItems = () => shared.items().filter((i) => !hiddenIds.has(i.feedback.id));
+  /** The open edit form, if any. Only one at a time. */
+  let edit: EditSession | null = null;
+  let priorityPending = false;
+  let deletePending = false;
 
   const on = <K extends keyof HTMLElementEventMap>(
     target: HTMLElement,
@@ -405,19 +496,31 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     PANEL_TEXT.allCategories,
     CATEGORIES,
   );
+  const priorityFilter = filterSelect(
+    "pp-panel-filter-priority",
+    "Priority",
+    PANEL_TEXT.allPriorities,
+    PRIORITIES,
+  );
   const listContent = el(doc, "div");
   const listView = el(doc, "div", { className: PANEL_THREAD_CLASS }, [
     el(doc, "h2", { text: "Feedback on this page" }),
-    el(doc, "div", { className: PANEL_FILTERS_CLASS }, [statusFilter.field, categoryFilter.field]),
+    el(doc, "div", { className: PANEL_FILTERS_CLASS }, [
+      statusFilter.field,
+      categoryFilter.field,
+      priorityFilter.field,
+    ]),
     listContent,
   ]);
 
   const readFilters = (): PanelFilters => {
     const s = statusFilter.select.value;
     const c = categoryFilter.select.value;
+    const p = priorityFilter.select.value;
     return {
       status: (STATUSES as readonly string[]).includes(s) ? (s as Status) : null,
       category: (CATEGORIES as readonly string[]).includes(c) ? (c as Category) : null,
+      priority: (PRIORITIES as readonly string[]).includes(p) ? (p as Priority) : null,
     };
   };
   const onFilterChange = () => {
@@ -426,6 +529,7 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
   };
   on(statusFilter.select, "change", onFilterChange);
   on(categoryFilter.select, "change", onFilterChange);
+  on(priorityFilter.select, "change", onFilterChange);
 
   const badge = (text: string, data: Record<string, string> = {}, extraClass = "") =>
     el(doc, "span", {
@@ -433,6 +537,14 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
       text,
       attrs: data,
     });
+
+  /** Priority badge: the name as text; Urgent also carries a non-color glyph (Req 6.7, 6.8). */
+  const priorityBadge = (priority: Priority) => {
+    const b = badge(priority, { "data-priority": priority });
+    if (priority === "Urgent")
+      b.prepend(el(doc, "span", { text: "▲ ", attrs: { "aria-hidden": "true" } }));
+    return b;
+  };
 
   const markupOf = (id: string): PanelMarkupState | null => mount.markupState?.(id) ?? null;
 
@@ -454,9 +566,38 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     el(doc, "span", { className: PANEL_BADGES_CLASS }, [
       badge(feedback.category, { "data-category": feedback.category }),
       badge(feedback.status, { "data-status": feedback.status }),
+      priorityBadge(feedback.priority),
       ...(located ? [] : [badge(UNLOCATED_LABEL, {}, PANEL_UNLOCATED_CLASS)]),
       ...markupBadges(feedback, withEdited),
     ]);
+
+  const isEdited = (item: { contentVersion: number }) => item.contentVersion > 1;
+
+  /**
+   * The Edited_Marker: text, a tooltip on hover and keyboard focus, and the date of the latest
+   * edit as its accessible description (Req 11.1, 11.2).
+   */
+  const editedMarker = (item: { editedAt: string | null }) => {
+    const when = item.editedAt === null ? "" : `Edited ${formatTime(item.editedAt)}`;
+    const tipId = `pp-edited-${++markerSeq}`;
+    return el(
+      doc,
+      "span",
+      {
+        className: PANEL_EDITED_CLASS,
+        text: PANEL_TEXT.edited,
+        attrs: { tabindex: "0", "data-edited-marker": "", "aria-describedby": tipId },
+      },
+      [
+        el(doc, "span", {
+          className: PANEL_TOOLTIP_CLASS,
+          text: when === "" ? PANEL_TEXT.edited : when,
+          attrs: { id: tipId, role: "tooltip" },
+        }),
+      ],
+    );
+  };
+  let markerSeq = 0;
 
   /** An empty or error state: the message and its controls (Req 29.2, 29.3, 29.8). */
   const stateBox = (text: string, controls: HTMLElement[] = [], error = false) =>
@@ -485,6 +626,16 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
         el(doc, "span", { className: PANEL_PIN_NUMBER_CLASS, text: `Pin ${pinNumber}` }),
         el(doc, "strong", { text: feedback.title }),
         badgesFor(feedback, located),
+        // A list entry is one button, so its marker is plain text with no focus stop (Req 11.3).
+        ...(isEdited(feedback)
+          ? [
+              el(doc, "span", {
+                className: PANEL_META_CLASS,
+                text: PANEL_TEXT.edited,
+                attrs: { "data-edited-marker": "" },
+              }),
+            ]
+          : []),
       ],
     );
     on(b, "click", () => openThread(feedback.id, true));
@@ -495,7 +646,7 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     const state = mount.loadState();
     // Nothing is shown before a Page is loading, such as while signed out.
     root.hidden = state.kind === "idle";
-    const count = shared.items().length;
+    const count = visibleItems().length;
     toggle.textContent = state.kind === "loaded" ? `Feedback (${count})` : "Feedback";
     toggle.setAttribute("aria-expanded", String(expanded));
   }
@@ -505,8 +656,9 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     renderToggle();
     syncThreadFromList();
     const state = mount.loadState();
-    const all = shared.items();
-    const active = filters.status !== null || filters.category !== null;
+    const all = visibleItems();
+    const active =
+      filters.status !== null || filters.category !== null || (filters.priority ?? null) !== null;
     const markup = all.map((i) => markupOf(i.feedback.id));
     const key = JSON.stringify([state, filters, role, all, markup]);
     if (key === listKey) return;
@@ -532,6 +684,7 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
         on(clear, "click", () => {
           statusFilter.select.value = "";
           categoryFilter.select.value = "";
+          priorityFilter.select.value = "";
           onFilterChange();
           statusFilter.select.focus();
         });
@@ -573,6 +726,10 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
   const details = el(doc, "div", { className: PANEL_THREAD_CLASS });
   const statusBox = el(doc, "div", { className: PANEL_FIELD_CLASS });
   const statusError = el(doc, "p", { className: PANEL_ERROR_CLASS });
+  const priorityBox = el(doc, "div", { className: PANEL_FIELD_CLASS });
+  const priorityError = el(doc, "p", { className: PANEL_ERROR_CLASS });
+  // Failed deletions and edit-related messages that belong to no single form.
+  const actionError = el(doc, "p", { className: PANEL_ERROR_CLASS });
   const replies = el(doc, "div");
   const replyInput = el(doc, "textarea", {
     attrs: {
@@ -604,6 +761,9 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     details,
     statusBox,
     statusError,
+    priorityBox,
+    priorityError,
+    actionError,
     el(doc, "h3", { text: "Replies" }),
     replies,
     replyForm,
@@ -621,7 +781,7 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
   });
   on(replyRetry, "click", () => void submitReply());
 
-  const itemFor = (id: string) => shared.items().find((i) => i.feedback.id === id);
+  const itemFor = (id: string) => visibleItems().find((i) => i.feedback.id === id);
 
   /** The newest Feedback data the panel has for the open thread. */
   const threadFeedback = (): FeedbackDTO | null =>
@@ -631,7 +791,7 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
   function syncThreadFromList(): void {
     if (thread === null) return;
     const item = itemFor(thread.id);
-    if (item !== undefined && thread.feedback !== null && !statusPending)
+    if (item !== undefined && thread.feedback !== null && !statusPending && !priorityPending)
       thread.feedback = item.feedback;
     renderThread();
   }
@@ -642,7 +802,7 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     const reattachable =
       !located && role !== null && can(role, "feedback.reattach") && shared.canReattach();
     const markup = markupOf(thread.id);
-    const key = JSON.stringify([feedback, located, reattachable, markup]);
+    const key = JSON.stringify([feedback, located, reattachable, role, userId, editRev, markup]);
     if (key === detailsKey) return;
     detailsKey = key;
     if (feedback === null) {
@@ -659,6 +819,7 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
         text: formatTime(feedback.createdAt),
         attrs: { datetime: feedback.createdAt },
       }),
+      ...(isEdited(feedback) ? [doc.createTextNode(" · "), editedMarker(feedback)] : []),
     ]);
     const children: Node[] = [heading, meta, badgesFor(feedback, located, false)];
     if (typeof feedback.markupEditedAt === "string") {
@@ -714,8 +875,596 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
         children.push(b);
       }
     }
-    children.push(el(doc, "p", { className: PANEL_TEXT_CLASS, text: feedback.body }));
+    const editingHere = edit !== null && edit.kind === "feedback";
+    const actions = itemActions({
+      op: "feedback",
+      authorId: feedback.authorId,
+      edited: isEdited(feedback),
+      editing: editingHere,
+      label: "feedback",
+      itemId: feedback.id,
+      onEdit: () =>
+        startEdit("feedback", feedback.id, joinFeedbackText(feedback.title, feedback.body), {
+          category: feedback.category,
+          version: feedback.contentVersion,
+        }),
+      onDelete: (opener) => deleteFeedbackFlow(feedback, opener),
+      onHistory: (opener) =>
+        openHistory({
+          opener,
+          load: () => api.getFeedbackHistory(feedback.id),
+        }),
+    });
+    if (actions !== null) children.push(actions);
+    children.push(
+      editingHere && edit !== null
+        ? edit.form
+        : el(doc, "p", { className: PANEL_TEXT_CLASS, text: feedback.body }),
+    );
     details.replaceChildren(...children);
+  }
+
+  // --- Edit, delete and history controls -------------------------------------------------------
+
+  /** Whether the signed-in User may do `op` on an item written by `authorId` (Req 16.4, 16.6). */
+  const allowed = (op: ItemOperation, authorId: string): boolean =>
+    role !== null && canOnItem(role, op, userId !== null && authorId === userId);
+
+  interface ActionSpec {
+    op: "feedback" | "reply";
+    authorId: string;
+    edited: boolean;
+    editing: boolean;
+    label: string;
+    itemId: string;
+    onEdit(): void;
+    onDelete(opener: HTMLElement): void;
+    onHistory(opener: HTMLElement): void;
+  }
+
+  /** The edit, delete and view history buttons the User may use on one item, or null. */
+  function itemActions(spec: ActionSpec): HTMLElement | null {
+    const buttons: HTMLElement[] = [];
+    const add = (
+      text: string,
+      aria: string,
+      handler: (b: HTMLButtonElement) => void,
+      data = "",
+    ) => {
+      const b = button(text);
+      b.setAttribute("aria-label", aria);
+      if (data !== "") b.setAttribute(data, spec.itemId);
+      on(b, "click", () => handler(b));
+      buttons.push(b);
+    };
+    if (allowed(`${spec.op}.edit`, spec.authorId) && !spec.editing)
+      add(PANEL_TEXT.edit, `Edit ${spec.label}`, () => spec.onEdit(), "data-edit-for");
+    if (allowed(`${spec.op}.delete`, spec.authorId))
+      add(PANEL_TEXT.delete, `Delete ${spec.label}`, (b) => spec.onDelete(b), "data-delete-for");
+    if (spec.edited && allowed(`${spec.op}.history`, spec.authorId))
+      add(PANEL_TEXT.viewHistory, `View history of ${spec.label}`, (b) => spec.onHistory(b));
+    return buttons.length === 0
+      ? null
+      : el(doc, "div", { className: PANEL_ACTIONS_CLASS }, buttons);
+  }
+
+  let editRev = 0;
+  let editSeq = 0;
+  let activeDialog: ConfirmDialog | null = null;
+  let closeHistory: (() => void) | null = null;
+
+  const invalidateThread = () => {
+    detailsKey = "";
+    repliesKey = "";
+    editRev++;
+  };
+
+  function discardEdit(): void {
+    if (edit === null) return;
+    edit = null;
+    invalidateThread();
+  }
+
+  interface StartOptions {
+    category?: Category;
+    version: number;
+  }
+
+  function startEdit(kind: "feedback" | "reply", id: string, text: string, o: StartOptions): void {
+    if (thread === null) return;
+    const fieldId = `pp-panel-edit-${++editSeq}`;
+    const field = el(doc, "textarea", {
+      attrs: {
+        id: fieldId,
+        name: "body",
+        rows: kind === "feedback" ? "5" : "3",
+        "aria-describedby": `${fieldId}-error`,
+      },
+    });
+    field.value = text;
+    let categorySelect: HTMLSelectElement | null = null;
+    const fields: Node[] = [
+      el(doc, "label", {
+        text: kind === "feedback" ? "Edit feedback" : "Edit reply",
+        attrs: { for: fieldId },
+      }),
+      field,
+    ];
+    if (o.category !== undefined) {
+      const select = el(
+        doc,
+        "select",
+        { attrs: { id: `${fieldId}-category` } },
+        CATEGORIES.map((c) => el(doc, "option", { text: c, attrs: { value: c } })),
+      );
+      select.value = o.category;
+      categorySelect = select;
+      fields.push(
+        el(doc, "label", { text: "Category", attrs: { for: `${fieldId}-category` } }),
+        select,
+      );
+    }
+    const error = el(doc, "p", { className: PANEL_ERROR_CLASS, attrs: { id: `${fieldId}-error` } });
+    const latest = el(doc, "div", {
+      className: PANEL_THREAD_CLASS,
+      attrs: { "data-edit-latest": "" },
+    });
+    latest.hidden = true;
+    const save = el(doc, "button", {
+      className: `${PANEL_BUTTON_CLASS} ${PANEL_PRIMARY_CLASS}`,
+      text: PANEL_TEXT.save,
+      attrs: { type: "submit" },
+    });
+    const cancelButton = button(PANEL_TEXT.cancel);
+    const form = el(
+      doc,
+      "form",
+      { className: PANEL_FIELD_CLASS, attrs: { novalidate: "", "data-edit-form": kind } },
+      [
+        ...fields,
+        error,
+        latest,
+        el(doc, "div", { className: PANEL_ACTIONS_CLASS }, [save, cancelButton]),
+      ],
+    );
+    const session: EditSession = {
+      kind,
+      id,
+      form,
+      field,
+      category: categorySelect,
+      error,
+      latest,
+      save,
+      version: o.version,
+      busy: false,
+    };
+    on(form, "submit", (event) => {
+      event.preventDefault();
+      void submitEdit(session);
+    });
+    on(cancelButton, "click", () => cancelEdit(session));
+    on(form, "keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancelEdit(session);
+    });
+    discardEdit();
+    edit = session;
+    invalidateThread();
+    renderThread();
+    field.focus();
+  }
+
+  function cancelEdit(session: EditSession): void {
+    if (edit !== session || session.busy) return;
+    edit = null;
+    invalidateThread();
+    renderThread();
+    focusControl(`[data-edit-for="${session.id}"]`);
+  }
+
+  function focusControl(selector: string): void {
+    threadView.querySelector<HTMLElement>(selector)?.focus();
+  }
+
+  /** Shows the item as the server has it now, beside the form (Req 9.12). */
+  function showLatest(session: EditSession, text: string): void {
+    session.latest.hidden = false;
+    session.latest.replaceChildren(
+      el(doc, "p", { className: PANEL_META_CLASS, text: PANEL_TEXT.latestVersion }),
+      el(doc, "p", { className: PANEL_TEXT_CLASS, text }),
+    );
+  }
+
+  async function submitEdit(session: EditSession): Promise<void> {
+    if (thread === null || edit !== session || session.busy) return;
+    const feedbackId = thread.id;
+    const threadAtStart = threadSession;
+    const { field } = session;
+    const invalid = (message: string) => {
+      session.error.textContent = message;
+      field.setAttribute("aria-invalid", "true");
+      field.focus();
+    };
+    session.error.textContent = "";
+    field.removeAttribute("aria-invalid");
+
+    let send: () => Promise<EditResult<FeedbackDTO | ReplyDTO>>;
+    if (session.kind === "feedback") {
+      const { title, body } = splitFeedbackText(field.value);
+      const parsed = ContentEditInput.safeParse({
+        title,
+        body,
+        category: session.category?.value,
+        expectedVersion: session.version,
+      });
+      if (!parsed.success) return invalid(PANEL_TEXT.editInvalid);
+      send = () => api.editFeedback(feedbackId, parsed.data);
+    } else {
+      const parsed = EditReplyInput.safeParse({
+        body: field.value,
+        expectedVersion: session.version,
+      });
+      if (!parsed.success) return invalid(PANEL_TEXT.editReplyInvalid);
+      send = () => api.editReply(feedbackId, session.id, parsed.data);
+    }
+
+    // Edit_Confirmation first; nothing is sent until the author confirms (Req 9.3, 16.6).
+    session.busy = true;
+    session.save.disabled = true;
+    const dialog = openConfirm(ui, {
+      title: PANEL_TEXT.editConfirmTitle,
+      message: PANEL_TEXT.editConfirmMessage,
+      confirmLabel: PANEL_TEXT.save,
+      returnFocus: session.save,
+    });
+    activeDialog = dialog;
+    const confirmed = await dialog.result;
+    if (!confirmed) {
+      // Cancel and Escape: keep the form open and put focus on the save button (Req 9.6).
+      if (activeDialog === dialog) activeDialog = null;
+      session.busy = false;
+      session.save.disabled = false;
+      if (!destroyed) session.save.focus();
+      return;
+    }
+    let result: EditResult<FeedbackDTO | ReplyDTO>;
+    try {
+      result = await send();
+    } catch (e) {
+      result = { ok: false, kind: "network", message: e instanceof Error ? e.message : String(e) };
+    }
+    dialog.settle();
+    if (activeDialog === dialog) activeDialog = null;
+    if (destroyed) return;
+    session.busy = false;
+    session.save.disabled = false;
+    if (edit !== session || thread === null || threadAtStart !== threadSession) return;
+
+    if (result.ok) {
+      edit = null;
+      invalidateThread();
+      if (session.kind === "feedback") {
+        const saved = result.data as FeedbackDTO;
+        thread.feedback = saved;
+        mount.onFeedbackUpdated(saved);
+      } else if (thread.replies !== null) {
+        const saved = result.data as ReplyDTO;
+        thread.replies = thread.replies.map((r) => (r.id === saved.id ? saved : r));
+      }
+      renderThread();
+      announce(PANEL_TEXT.editSaved);
+      focusControl(`[data-edit-for="${session.id}"]`);
+      void loadThread(true);
+      return;
+    }
+    if (result.kind === "version_conflict") {
+      // Keep the entered text, show the latest content, and edit against that version (Req 9.12).
+      const current = result.current;
+      session.version = current.contentVersion;
+      session.error.textContent = PANEL_TEXT.editConflict;
+      showLatest(
+        session,
+        "title" in current ? joinFeedbackText(current.title, current.body) : current.body,
+      );
+      announce(PANEL_TEXT.editConflict);
+      return;
+    }
+    // Any other failure: keep the form and the entered values (Req 9.13).
+    const message = `${PANEL_TEXT.editFailed} ${requestErrorText(result.kind, result.message)}`;
+    session.error.textContent = message;
+    announce(message);
+  }
+
+  /** Delete_Confirmation, then the request. One confirmation sends at most one request (Req 13.13). */
+  async function confirmDelete(spec: {
+    title: string;
+    message: string;
+    opener: HTMLElement;
+    send: () => Promise<ApiResult<void>>;
+    failed: string;
+    succeeded: () => void;
+  }): Promise<void> {
+    if (deletePending || activeDialog !== null) return;
+    const session = threadSession;
+    const dialog = openConfirm(ui, {
+      title: spec.title,
+      message: spec.message,
+      confirmLabel: PANEL_TEXT.delete,
+      destructive: true,
+      returnFocus: spec.opener,
+    });
+    activeDialog = dialog;
+    const confirmed = await dialog.result;
+    if (!confirmed) {
+      if (activeDialog === dialog) activeDialog = null;
+      return;
+    }
+    deletePending = true;
+    actionError.textContent = "";
+    let result: ApiResult<void>;
+    try {
+      result = await spec.send();
+    } catch (e) {
+      result = { ok: false, kind: "network", message: e instanceof Error ? e.message : String(e) };
+    }
+    dialog.settle();
+    if (activeDialog === dialog) activeDialog = null;
+    deletePending = false;
+    if (destroyed) return;
+    if (result.ok) {
+      spec.succeeded();
+      return;
+    }
+    if (session !== threadSession) return;
+    const message = `${spec.failed} ${requestErrorText(result.kind, result.message)}`;
+    actionError.textContent = message;
+    announce(message);
+  }
+
+  function deleteFeedbackFlow(feedback: FeedbackDTO, opener: HTMLElement): void {
+    void confirmDelete({
+      title: PANEL_TEXT.deleteFeedbackTitle,
+      message: `${feedback.title}\n${PANEL_TEXT.deleteFeedbackMessage}`,
+      opener,
+      send: () => api.deleteFeedback(feedback.id),
+      failed: PANEL_TEXT.feedbackDeleteFailed,
+      succeeded: () => {
+        hiddenIds.add(feedback.id);
+        if (thread?.id === feedback.id) closeThread();
+        else renderList();
+        announce(PANEL_TEXT.feedbackDeleted);
+        // The refetch drops the Pin and the list entry the server no longer returns.
+        mount.refreshList();
+      },
+    });
+  }
+
+  function deleteReplyFlow(r: ReplyDTO, opener: HTMLElement): void {
+    if (thread === null) return;
+    const feedbackId = thread.id;
+    const preview = Array.from(r.body).slice(0, 80).join("");
+    void confirmDelete({
+      title: PANEL_TEXT.deleteReplyTitle,
+      message: `${preview}${preview.length < r.body.length ? "…" : ""}\n${PANEL_TEXT.deleteReplyMessage}`,
+      opener,
+      send: () => api.deleteReply(feedbackId, r.id),
+      failed: PANEL_TEXT.replyDeleteFailed,
+      succeeded: () => {
+        if (thread === null || thread.id !== feedbackId) return;
+        if (edit?.kind === "reply" && edit.id === r.id) edit = null;
+        if (thread.replies !== null) thread.replies = thread.replies.filter((x) => x.id !== r.id);
+        invalidateThread();
+        renderThread();
+        announce(PANEL_TEXT.replyDeleted);
+        void loadThread(true);
+      },
+    });
+  }
+
+  /** The history dialog (History_Viewer): every Revision newest first, as plain text (Req 12.9). */
+  function openHistory(spec: {
+    opener: HTMLElement;
+    load: () => Promise<ApiResult<RevisionDTO[]>>;
+  }): void {
+    closeHistory?.();
+    const id = `pp-history-${++editSeq}`;
+    const content = el(doc, "div", { attrs: { "aria-live": "polite" } }, [
+      loadingBox(PANEL_TEXT.historyLoading),
+    ]);
+    const closeButton = el(doc, "button", {
+      text: PANEL_TEXT.historyClose,
+      attrs: { type: "button", "data-role": "cancel" },
+    });
+    const dialog = el(
+      doc,
+      "div",
+      {
+        className: CONFIRM_CLASS,
+        attrs: {
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-labelledby": `${id}-title`,
+          tabindex: "-1",
+        },
+      },
+      [
+        el(doc, "h2", { text: PANEL_TEXT.historyTitle, attrs: { id: `${id}-title` } }),
+        content,
+        el(doc, "div", { className: CONFIRM_ACTIONS_CLASS }, [closeButton]),
+      ],
+    );
+    const backdrop = el(
+      doc,
+      "div",
+      { className: `${CONFIRM_BACKDROP_CLASS} ${INTERACTIVE_CLASS}` },
+      [dialog],
+    );
+    ui.shadow.appendChild(backdrop);
+    const view = doc.defaultView!;
+    const keys = new AbortController();
+    let open = true;
+    const close = () => {
+      if (!open) return;
+      open = false;
+      keys.abort();
+      backdrop.remove();
+      if (closeHistory === close) closeHistory = null;
+      if (spec.opener.isConnected) spec.opener.focus({ preventScroll: true });
+    };
+    closeHistory = close;
+    view.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          close();
+        } else if (event.key === "Tab") {
+          // The close button is the only control.
+          event.preventDefault();
+          closeButton.focus({ preventScroll: true });
+        }
+      },
+      { capture: true, signal: keys.signal },
+    );
+    closeButton.addEventListener("click", close);
+    closeButton.focus({ preventScroll: true });
+
+    void (async () => {
+      let result: ApiResult<RevisionDTO[]>;
+      try {
+        result = await spec.load();
+      } catch (e) {
+        result = {
+          ok: false,
+          kind: "network",
+          message: e instanceof Error ? e.message : String(e),
+        };
+      }
+      if (!open || destroyed) return;
+      if (!result.ok) {
+        content.replaceChildren(
+          stateBox(
+            `${PANEL_TEXT.historyFailed} ${requestErrorText(result.kind, result.message)}`,
+            [],
+            true,
+          ),
+        );
+        return;
+      }
+      const revisions = [...result.data].sort((a, b) => b.version - a.version);
+      const newest = revisions[0]?.version;
+      content.replaceChildren(
+        el(
+          doc,
+          "ol",
+          { className: PANEL_HISTORY_CLASS },
+          revisions.map((rev) => {
+            const labels = [
+              ...(rev.version === newest ? [PANEL_TEXT.current] : []),
+              ...(rev.version === 1 ? [PANEL_TEXT.original] : []),
+            ];
+            const head = [`Version ${rev.version}`, ...labels].join(" · ");
+            return el(doc, "li", { attrs: { "data-version": String(rev.version) } }, [
+              el(doc, "p", { className: PANEL_META_CLASS, text: head }),
+              el(doc, "p", { className: PANEL_META_CLASS }, [
+                doc.createTextNode(`${rev.editorName} · `),
+                el(doc, "time", {
+                  text: formatTime(rev.savedAt),
+                  attrs: { datetime: rev.savedAt },
+                }),
+              ]),
+              ...(rev.title !== undefined
+                ? [el(doc, "p", { className: PANEL_TEXT_CLASS, text: rev.title })]
+                : []),
+              ...(rev.category !== undefined
+                ? [el(doc, "p", { className: PANEL_META_CLASS, text: rev.category })]
+                : []),
+              el(doc, "p", { className: PANEL_TEXT_CLASS, text: rev.body }),
+            ]);
+          }),
+        ),
+      );
+    })();
+  }
+
+  // --- Priority --------------------------------------------------------------------------------
+
+  function renderPriority(feedback: FeedbackDTO | null): void {
+    if (priorityPending) return;
+    if (feedback === null) {
+      priorityBox.replaceChildren();
+      return;
+    }
+    if (!allowed("feedback.priority", feedback.authorId)) {
+      priorityBox.replaceChildren(
+        el(doc, "p", {
+          className: PANEL_META_CLASS,
+          text: `${PANEL_TEXT.priorityLabel}: ${feedback.priority}`,
+        }),
+      );
+      return;
+    }
+    const current = priorityBox.querySelector("select");
+    if (current !== null && current.dataset.feedbackId === feedback.id) {
+      current.value = feedback.priority;
+      return;
+    }
+    const options = SELECTABLE_PRIORITIES.map((p) =>
+      el(doc, "option", { text: p, attrs: { value: p } }),
+    );
+    // A Feedback without a Priority shows None, which cannot be chosen again (Req 5.3).
+    if (feedback.priority === "None")
+      options.unshift(el(doc, "option", { text: "None", attrs: { value: "None", disabled: "" } }));
+    const select = el(
+      doc,
+      "select",
+      { attrs: { id: "pp-panel-priority", "data-feedback-id": feedback.id } },
+      options,
+    );
+    select.value = feedback.priority;
+    on(select, "change", () => void changePriority(select));
+    priorityBox.replaceChildren(
+      el(doc, "label", { text: PANEL_TEXT.priorityLabel, attrs: { for: "pp-panel-priority" } }),
+      select,
+    );
+  }
+
+  async function changePriority(select: HTMLSelectElement): Promise<void> {
+    const feedback = threadFeedback();
+    if (thread === null || feedback === null || priorityPending) return;
+    const next = select.value as SelectablePriority;
+    const previous = feedback.priority;
+    if (next === previous) return;
+    const session = threadSession;
+    priorityPending = true;
+    select.disabled = true;
+    priorityError.textContent = "";
+    let result: ApiResult<FeedbackDTO>;
+    try {
+      result = await api.setPriority(feedback.id, next);
+    } catch (e) {
+      result = { ok: false, kind: "network", message: e instanceof Error ? e.message : String(e) };
+    }
+    if (destroyed) return;
+    priorityPending = false;
+    select.disabled = false;
+    if (session !== threadSession || thread === null) return;
+    if (result.ok) {
+      thread.feedback = result.data;
+      mount.onFeedbackUpdated(result.data);
+      announce(`Priority changed to ${result.data.priority}.`);
+    } else {
+      // Show the saved Priority again and say why (Req 6.6).
+      select.value = previous;
+      const message = `${PANEL_TEXT.priorityFailed} ${requestErrorText(result.kind, result.message)}`;
+      priorityError.textContent = message;
+      announce(message);
+    }
+    renderThread();
   }
 
   function renderStatus(feedback: FeedbackDTO | null): void {
@@ -756,34 +1505,63 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
   function renderReplies(): void {
     if (thread === null) return;
     if (thread.load === "error") {
+      repliesKey = "";
       const retry = button(PANEL_TEXT.retry);
       on(retry, "click", () => void loadThread(false));
       replies.replaceChildren(stateBox(`${PANEL_TEXT.threadError} ${thread.error}`, [retry], true));
       return;
     }
     if (thread.replies === null) {
+      repliesKey = "";
       replies.replaceChildren(loadingBox(PANEL_TEXT.threadLoading));
       return;
     }
     if (thread.replies.length === 0) {
+      repliesKey = "";
       // The Reply composer below is the next action (Req 29.2).
       replies.replaceChildren(stateBox(PANEL_TEXT.repliesEmpty));
       return;
     }
+    const key = JSON.stringify([thread.replies, role, userId, editRev]);
+    if (key === repliesKey) return;
+    repliesKey = key;
     replies.replaceChildren(
       el(
         doc,
         "ol",
         { className: PANEL_REPLIES_CLASS },
-        thread.replies.map((r) =>
-          el(doc, "li", { attrs: { "data-reply-id": r.id } }, [
+        thread.replies.map((r) => {
+          const editingHere = edit !== null && edit.kind === "reply" && edit.id === r.id;
+          const actions = itemActions({
+            op: "reply",
+            authorId: r.authorId,
+            edited: isEdited(r),
+            editing: editingHere,
+            label: `reply from ${r.authorName}`,
+            itemId: r.id,
+            onEdit: () => startEdit("reply", r.id, r.body, { version: r.contentVersion }),
+            onDelete: (opener) => deleteReplyFlow(r, opener),
+            onHistory: (opener) => {
+              const feedbackId = thread?.id;
+              if (feedbackId === undefined) return;
+              openHistory({
+                opener,
+                load: () => api.getReplyHistory(feedbackId, r.id),
+              });
+            },
+          });
+          return el(doc, "li", { attrs: { "data-reply-id": r.id } }, [
             el(doc, "p", { className: PANEL_META_CLASS }, [
               doc.createTextNode(`${r.authorName} · `),
               el(doc, "time", { text: formatTime(r.createdAt), attrs: { datetime: r.createdAt } }),
+              ...(isEdited(r) ? [doc.createTextNode(" · "), editedMarker(r)] : []),
             ]),
-            el(doc, "p", { className: PANEL_TEXT_CLASS, text: r.body }),
-          ]),
-        ),
+            ...(actions === null ? [] : [actions]),
+            editingHere && edit !== null
+              ? edit.form
+              : el(doc, "p", { className: PANEL_TEXT_CLASS, text: r.body }),
+          ]);
+        }),
       ),
     );
   }
@@ -793,6 +1571,7 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     const feedback = threadFeedback();
     renderDetails(feedback);
     renderStatus(feedback);
+    renderPriority(feedback);
     renderReplies();
     replyForm.hidden = role === null || !can(role, "reply.create");
   }
@@ -913,6 +1692,10 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     replyError.textContent = "";
     replyRetry.hidden = true;
     statusError.textContent = "";
+    priorityError.textContent = "";
+    actionError.textContent = "";
+    discardEdit();
+    closeHistory?.();
   }
 
   function openThread(id: string, fromList: boolean): void {
@@ -923,7 +1706,9 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
       resetReplyForm();
       thread = { id, feedback: null, replies: null, load: "loading", error: "" };
       detailsKey = "";
+      repliesKey = "";
       statusBox.replaceChildren();
+      priorityBox.replaceChildren();
     }
     listView.hidden = true;
     threadView.hidden = false;
@@ -938,6 +1723,7 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     threadSession++;
     thread = null;
     detailsKey = "";
+    repliesKey = "";
     resetReplyForm();
     threadView.hidden = true;
     listView.hidden = false;
@@ -954,8 +1740,10 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     void api.getMyRole().then(
       (result) => {
         if (destroyed) return;
-        if (result.ok) role = result.data;
-        else roleRequested = false; // asked again on the next open
+        if (result.ok) {
+          role = result.data.role;
+          userId = result.data.userId;
+        } else roleRequested = false; // asked again on the next open
         renderList();
         renderThread();
       },
@@ -1020,6 +1808,8 @@ function createView(mount: InPagePanelMount, shared: Shared): View {
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      activeDialog?.settle();
+      closeHistory?.();
       unsubscribeMarkup?.();
       stopPolling();
       listeners.abort();

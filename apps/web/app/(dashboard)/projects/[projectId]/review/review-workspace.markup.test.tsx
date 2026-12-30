@@ -9,6 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveRegionProvider } from "@/components/ui-state";
 import { ReviewWorkspace } from "./review-workspace";
 
+// The workspace updates the URL with the router (feedback-improvements Req 4.12).
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+
 const PID = "11111111-1111-4111-8111-111111111111";
 const SITE = "https://site.test";
 const TOKEN = { reviewToken: "header.payload.signature", expiresAt: "2026-01-01T01:00:00.000Z" };
@@ -43,6 +46,11 @@ const item = (id: string, title: string, createdAt: string): FeedbackDTO => ({
   anchor,
   createdAt,
   resolvedAt: null,
+  priority: "None",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
   area: null,
   group: null,
   markupVersion: 1,

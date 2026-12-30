@@ -183,6 +183,8 @@ describe("GET /feedback/:feedbackId/replies", () => {
         feedbackId,
         authorId: userId,
         body: "third",
+        contentVersion: 1,
+        editedAt: null,
         createdAt: t2,
         author: { name: "R" },
       },
@@ -191,6 +193,8 @@ describe("GET /feedback/:feedbackId/replies", () => {
         feedbackId,
         authorId: otherUser,
         body: "second",
+        contentVersion: 1,
+        editedAt: null,
         createdAt: t1,
         author: { name: "O" },
       },
@@ -199,6 +203,8 @@ describe("GET /feedback/:feedbackId/replies", () => {
         feedbackId,
         authorId: userId,
         body: "first",
+        contentVersion: 1,
+        editedAt: null,
         createdAt: t1,
         author: { name: "R" },
       },
@@ -207,6 +213,8 @@ describe("GET /feedback/:feedbackId/replies", () => {
         feedbackId: foreignFeedbackId,
         authorId: userId,
         body: "other thread",
+        contentVersion: 1,
+        editedAt: null,
         createdAt: now,
         author: { name: "R" },
       },
@@ -222,6 +230,8 @@ describe("GET /feedback/:feedbackId/replies", () => {
       authorId: otherUser,
       authorName: "O",
       body: "second",
+      contentVersion: 1,
+      editedAt: null,
       createdAt: t1.toISOString(),
     });
   });
@@ -266,8 +276,26 @@ describe("orderThread", () => {
     const { repo } = setup();
     const t = new Date("2026-01-01T00:00:00Z");
     repo.replies.push(
-      { id: "2", feedbackId, authorId: userId, body: "b", createdAt: t, author: { name: "R" } },
-      { id: "1", feedbackId, authorId: userId, body: "a", createdAt: t, author: { name: "R" } },
+      {
+        id: "2",
+        feedbackId,
+        authorId: userId,
+        body: "b",
+        contentVersion: 1,
+        editedAt: null,
+        createdAt: t,
+        author: { name: "R" },
+      },
+      {
+        id: "1",
+        feedbackId,
+        authorId: userId,
+        body: "a",
+        contentVersion: 1,
+        editedAt: null,
+        createdAt: t,
+        author: { name: "R" },
+      },
     );
     expect((await listReplies(repo, feedbackId)).map((r) => r.id)).toEqual(["1", "2"]);
   });

@@ -80,6 +80,11 @@ function feedback(id: string, title: string, status: Status = "Open"): FeedbackD
     anchor: {},
     createdAt: "2024-01-01T00:00:00.000Z",
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
   };
 }
 
@@ -140,7 +145,9 @@ describe("pinPosition and pinLabel", () => {
   });
 
   it("names the number, title and Status", () => {
-    expect(pinLabel(3, "Broken link", IN_PROGRESS)).toBe(`Pin 3: Broken link, ${IN_PROGRESS}`);
+    expect(pinLabel(3, "Broken link", IN_PROGRESS, "Urgent")).toBe(
+      `Pin 3: Broken link, ${IN_PROGRESS}, Priority Urgent`,
+    );
   });
 });
 
@@ -173,7 +180,7 @@ describe("PinRenderer", () => {
     expect(pin.tagName).toBe("BUTTON");
     expect(pin.type).toBe("button");
     expect(pin.tabIndex).toBe(0);
-    expect(pin.getAttribute("aria-label")).toBe("Pin 1: First, Open");
+    expect(pin.getAttribute("aria-label")).toBe("Pin 1: First, Open, Priority None");
     expect(pin.textContent).toBe("1");
     // Not inside an aria-hidden ancestor, so assistive technology can reach it.
     expect(pin.closest("[aria-hidden='true']")).toBeNull();
@@ -220,7 +227,7 @@ describe("PinRenderer", () => {
     expect(pinButtons(ui)).toEqual([pin]);
     expect(pin.classList.contains(PIN_RESOLVED_CLASS)).toBe(true);
     expect(pin.getAttribute("data-status")).toBe("Resolved");
-    expect(pin.getAttribute("aria-label")).toBe("Pin 4: A, Resolved");
+    expect(pin.getAttribute("aria-label")).toBe("Pin 4: A, Resolved, Priority None");
     expect(pin.textContent).toBe(`4${PIN_CHECK_GLYPH}`);
     expect(pin.style.transform).toBe(transform);
     expect(frames.size).toBe(0);
@@ -228,7 +235,7 @@ describe("PinRenderer", () => {
     pins.render([item(feedback("a", "A", IN_PROGRESS), 4, a, at)]);
     expect(pin.classList.contains(PIN_RESOLVED_CLASS)).toBe(false);
     expect(pin.textContent).toBe("4");
-    expect(pin.getAttribute("aria-label")).toBe(`Pin 4: A, ${IN_PROGRESS}`);
+    expect(pin.getAttribute("aria-label")).toBe(`Pin 4: A, ${IN_PROGRESS}, Priority None`);
   });
 
   it("opens the thread on click, Enter and Space, once per activation", () => {
@@ -247,7 +254,9 @@ describe("PinRenderer", () => {
     pins.render([item(feedback("a", "A"), 1, a), item(feedback("b", "B"), 2, a)]);
     expect(pinButtons(ui)).toHaveLength(2);
     pins.render([item(feedback("a", "A"), 1, null), item(feedback("b", "B"), 2, a)]);
-    expect(pinButtons(ui).map((b) => b.getAttribute("aria-label"))).toEqual(["Pin 2: B, Open"]);
+    expect(pinButtons(ui).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Pin 2: B, Open, Priority None",
+    ]);
   });
 
   it("adds window listeners only while Pins exist and removes everything on destroy", () => {

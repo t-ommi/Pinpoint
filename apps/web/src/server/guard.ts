@@ -12,8 +12,8 @@
 // every request, Review_Token requests included, so removals and Role changes apply at once
 // (Req 8.5). Resources are read only after the Membership check passes, so a non-member causes
 // no read of Page, Feedback, Reply or Invite data (Req 6.4, 6.5).
-import { UuidSchema, roleMeets } from "@pinpoint/shared";
-import type { Operation, Role } from "@pinpoint/shared";
+import { ITEM_RULES, UuidSchema, can, canOnItem, roleMeets } from "@pinpoint/shared";
+import type { ItemOperation, Operation, Role } from "@pinpoint/shared";
 import { appDb } from "./db-source";
 import type { DbSource } from "./db-source";
 import { fromDbRole } from "./enum-map";
@@ -82,6 +82,52 @@ export function accessError(decision: Exclude<AccessDecision, "allowed">): ApiEr
     case "project_archived":
       return new ProjectArchived();
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pure decision for one Feedback or Reply (feedback-improvements Req 16.2, 16.3)
+
+/** What the guard knows about a request on one Feedback or Reply. */
+export type ItemFacts = {
+  /** A valid Session or Review_Token was presented. */
+  authenticated: boolean;
+  /** The User's current Role in the path Project; null for no Membership or no Project. */
+  role: Role | null;
+  /** The item exists in the path Project (and, for a Reply, under the Feedback in the path). */
+  exists: boolean;
+  /** The item is a Deleted_Item; a Reply whose Feedback is deleted counts as deleted. */
+  deleted: boolean;
+  /** The requesting User is the stored Item_Author. */
+  isAuthor: boolean;
+  /** The operation writes data that an archived Project keeps read-only. Defaults to false. */
+  write?: boolean;
+  /** The path Project is archived. Defaults to false. */
+  archived?: boolean;
+};
+
+function isItemOperation(op: ItemOperation | Operation): op is ItemOperation {
+  return Object.prototype.hasOwnProperty.call(ITEM_RULES, op);
+}
+
+/**
+ * Applies the checks in the order 401, Not_Found_Response, 403, 409 and returns the first
+ * failure, or "allowed" (Req 16.3). A Deleted_Item is a missing resource, except for an Owner
+ * when `ownerReadsDeleted` is true (`GET feedback/:id`, both history endpoints, the deleted
+ * list; Req 15). The Role and Item_Author rules form the 403 check (Req 16.1, 16.2).
+ */
+export function decideItemAccess(
+  facts: ItemFacts,
+  op: ItemOperation | Operation,
+  ownerReadsDeleted: boolean,
+): AccessDecision {
+  if (!facts.authenticated) return "unauthorized";
+  const role = facts.role;
+  if (role === null || !facts.exists) return "not_found";
+  if (facts.deleted && !(role === "Owner" && ownerReadsDeleted)) return "not_found";
+  const permitted = isItemOperation(op) ? canOnItem(role, op, facts.isAuthor) : can(role, op);
+  if (!permitted) return "forbidden";
+  if (facts.write === true && facts.archived === true) return "project_archived";
+  return "allowed";
 }
 
 /**
@@ -168,6 +214,54 @@ export function createPrismaResourceReader(db: DbSource): ResourceReader {
 }
 
 export const prismaResourceReader: ResourceReader = createPrismaResourceReader(appDb);
+
+export type ItemKind = "feedback" | "reply";
+
+/** The path IDs of a Feedback, or of a Reply and the Feedback it belongs to. */
+export type ItemIds = { feedbackId: string; replyId?: string };
+
+/**
+ * The stored facts of one item. For a Reply, `deletedAt` is the Reply's deleted timestamp or,
+ * when the Reply is visible, its Feedback's, so a Reply under a deleted Feedback reads as deleted.
+ */
+export type ItemRow = { authorId: string; deletedAt: Date | null };
+
+/**
+ * Reads one Feedback of `projectId`, or one Reply of the Feedback in the path, in a single read.
+ * Returns null when the item is missing or in another Project. The default reads through Prisma.
+ */
+export type ItemReader = (
+  projectId: string,
+  kind: ItemKind,
+  ids: ItemIds,
+) => Promise<ItemRow | null>;
+
+/** The Prisma item reader on the client from `db`; database tests pass a test client. */
+export function createPrismaItemReader(db: DbSource): ItemReader {
+  return async (projectId, kind, ids) => {
+    const uuids = [projectId, ids.feedbackId, ...(kind === "reply" ? [ids.replyId] : [])];
+    if (!uuids.every((id) => UuidSchema.safeParse(id).success)) return null;
+    const prisma = await db();
+    if (kind === "feedback") {
+      return prisma.feedback.findFirst({
+        where: { id: ids.feedbackId, page: { projectId } },
+        select: { authorId: true, deletedAt: true },
+      });
+    }
+    const reply = await prisma.reply.findFirst({
+      where: {
+        id: ids.replyId as string,
+        feedbackId: ids.feedbackId,
+        feedback: { page: { projectId } },
+      },
+      select: { authorId: true, deletedAt: true, feedback: { select: { deletedAt: true } } },
+    });
+    if (reply === null) return null;
+    return { authorId: reply.authorId, deletedAt: reply.deletedAt ?? reply.feedback.deletedAt };
+  };
+}
+
+export const prismaItemReader: ItemReader = createPrismaItemReader(appDb);
 
 // ---------------------------------------------------------------------------------------------
 // Authentication
@@ -263,6 +357,69 @@ export async function authorize(
   });
   if (decision !== "allowed") throw accessError(decision);
   return { projectId, role: role as Role, archived };
+}
+
+export type ItemCheck = {
+  /** True only for `GET feedback/:id` and both history endpoints (Req 15.6, 12.6). */
+  ownerReadsDeleted?: boolean;
+  /** Reject with 409 when the Project is archived (Req 13.11, 14.9). */
+  write?: boolean;
+};
+
+export type ItemReaders = {
+  readMembership: MembershipReader;
+  readItem: ItemReader;
+};
+
+const prismaItemReaders: ItemReaders = {
+  readMembership: prismaMembershipReader,
+  readItem: prismaItemReader,
+};
+
+export type ItemContext = MemberContext & {
+  /** The requesting User is the stored Item_Author. */
+  isAuthor: boolean;
+  /** The item is a Deleted_Item (reachable only by an Owner with `ownerReadsDeleted`). */
+  deleted: boolean;
+};
+
+/**
+ * Runs the guard for an operation on one Feedback or Reply (Req 16.2, 16.3, 16.5). Membership
+ * and the item's `authorId` and `deletedAt` are read at request time, the item once and only
+ * for members; then `decideItemAccess` gives the first failure in the order 401,
+ * Not_Found_Response, 403, 409. Review_Token principals get the same rules as Sessions.
+ */
+export async function requireItem(
+  principal: Principal,
+  projectId: string,
+  kind: ItemKind,
+  ids: ItemIds,
+  op: ItemOperation | Operation,
+  check: ItemCheck = {},
+  readers: ItemReaders = prismaItemReaders,
+): Promise<ItemContext> {
+  assertTokenProject(principal, projectId);
+  const membership = await readers.readMembership(projectId, principal.userId);
+  const role = membership === null ? null : fromDbRole(membership.role);
+  const item = role === null ? null : await readers.readItem(projectId, kind, ids);
+  const archived = membership !== null && membership.project.archivedAt !== null;
+  const isAuthor = item !== null && item.authorId === principal.userId;
+  const deleted = item !== null && item.deletedAt !== null;
+  const decision = decideItemAccess(
+    {
+      authenticated: true,
+      role,
+      exists: item !== null,
+      deleted,
+      isAuthor,
+      write: check.write === true,
+      archived,
+    },
+    op,
+    check.ownerReadsDeleted === true,
+  );
+  if (decision !== "allowed") throw accessError(decision);
+  return { projectId, role: role as Role, archived, isAuthor, deleted };
 }
 
 /**

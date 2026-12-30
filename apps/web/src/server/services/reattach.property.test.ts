@@ -13,7 +13,7 @@ import { CATEGORIES, STATUSES, parseAnchorValue, type FeedbackDTO } from "@pinpo
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { anchorArb } from "../../../../../packages/shared/test/arbitraries/anchor";
-import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
+import { memoryFeedbackItemReader, memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import { toDbCategory, toDbStatus } from "../enum-map";
 import type { RouteDeps } from "../http";
 import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
@@ -57,7 +57,12 @@ const feedbackRowArb: fc.Arbitrary<FeedbackRow> = fc
     body: f.body,
     category: toDbCategory(f.category),
     status: toDbStatus(f.status),
+    priority: "NONE",
     anchor: f.anchor,
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
     createdAt: f.createdAt,
     resolvedAt: f.status === "Resolved" ? f.resolvedAt : null,
     area: null,
@@ -125,6 +130,7 @@ describe("Property 37: Reattach changes only the Anchor", () => {
           readResource: async (pid, kind, id) =>
             kind === "feedback" &&
             repo.feedback.some((f) => f.id === id && f.page.projectId === pid),
+          readItem: memoryFeedbackItemReader(repo),
           logError: () => undefined,
         };
         const { PATCH } = feedbackItemRoutes(repo, deps);

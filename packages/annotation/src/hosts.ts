@@ -6,12 +6,16 @@
 // unchanged (annotation-tools Req 11.2).
 import type {
   Anchor,
+  ContentEditInput,
   AreaV1,
   CreateFeedbackInput,
+  EditReplyInput,
   FeedbackDTO,
   GroupV1,
   ReplyDTO,
+  RevisionDTO,
   Role,
+  SelectablePriority,
   Status,
 } from "@pinpoint/shared";
 
@@ -64,6 +68,25 @@ export type MarkupStateItem = {
   groupItemsLocated?: boolean[];
 };
 
+/**
+ * A Content_Edit refused because `expectedVersion` was stale (HTTP 409 `version_conflict`).
+ * Nothing was saved; `current` is the item as currently stored, so the caller can keep the
+ * entered text and show the latest content (Req 9.12). It is not an `ApiErrorKind`, so code that
+ * maps error kinds to messages must handle it first.
+ */
+export type VersionConflictResult<T> = {
+  ok: false;
+  kind: "version_conflict";
+  message: string;
+  current: T;
+};
+
+/** Result of a Content_Edit: an `ApiResult` or a typed version conflict. */
+export type EditResult<T> = ApiResult<T> | VersionConflictResult<T>;
+
+/** The caller's Role in the Project and their User ID, for `canOnItem` (Req 16.5). */
+export type MyRole = { role: Role; userId: string };
+
 /** A Feedback item with its Replies, ordered by `(createdAt, id)` ascending. */
 export type ThreadDTO = { feedback: FeedbackDTO; replies: ReplyDTO[] };
 
@@ -98,7 +121,22 @@ export interface ApiClient {
   getThread(feedbackId: string): Promise<ApiResult<ThreadDTO>>;
   createReply(feedbackId: string, body: string): Promise<ApiResult<ReplyDTO>>;
   setStatus(feedbackId: string, status: Status): Promise<ApiResult<FeedbackDTO>>;
-  getMyRole(): Promise<ApiResult<Role>>;
+  setPriority(feedbackId: string, priority: SelectablePriority): Promise<ApiResult<FeedbackDTO>>;
+  editFeedback(feedbackId: string, edit: ContentEditInput): Promise<EditResult<FeedbackDTO>>;
+  /** Soft delete; the server answers 204. */
+  deleteFeedback(feedbackId: string): Promise<ApiResult<void>>;
+  editReply(
+    feedbackId: string,
+    replyId: string,
+    edit: EditReplyInput,
+  ): Promise<EditResult<ReplyDTO>>;
+  /** Soft delete; the server answers 204. */
+  deleteReply(feedbackId: string, replyId: string): Promise<ApiResult<void>>;
+  /** Revisions ordered by `version` ascending. */
+  getFeedbackHistory(feedbackId: string): Promise<ApiResult<RevisionDTO[]>>;
+  /** Revisions ordered by `version` ascending. */
+  getReplyHistory(feedbackId: string, replyId: string): Promise<ApiResult<RevisionDTO[]>>;
+  getMyRole(): Promise<ApiResult<MyRole>>;
   /**
    * Replaces the Markup with a version check. A stale `expectedMarkupVersion` fails with
    * `kind: "conflict"` and `current`. Without this member, "Edit markup" and "Repaint" are hidden.
@@ -122,6 +160,13 @@ export interface PanelHost {
   /** `reattachFeedbackId` is set while Review_Mode is in reattach mode for that Feedback. */
   notifyReviewMode(on: boolean, reattachFeedbackId?: string): void;
   notifyFeedbackChanged(ev: FeedbackChangeEvent): void;
+  /**
+   * Bridge only: `scroll.to` from the Review_Workspace in Recreate_Mode (Req 4.6). PanelHosts
+   * without a workspace omit it.
+   */
+  onScrollRequested?(cb: (request: ScrollRequest) => void): Unsubscribe;
+  /** Bridge only: sends `scroll.applied` once a scroll request has been applied (Req 4.6). */
+  notifyScrollApplied?(feedbackId: string): void;
   /** Moved and per-item located state of the Page's Markup (annotation-tools Req 19.7). */
   notifyMarkupState?(items: MarkupStateItem[]): void;
   /** A Markup_Edit was saved for this Feedback (annotation-tools Req 17.11). */
@@ -131,3 +176,5 @@ export interface PanelHost {
   /** The panel asks to reattach one Group_Item; `itemIndex` is 1 or higher (Req 16.12). */
   onItemReattachRequested?(cb: (feedbackId: string, itemIndex: number) => void): Unsubscribe;
 }
+/** A request to scroll the Page to a Feedback's captured scroll position, in CSS pixels. */
+export type ScrollRequest = { feedbackId: string; scrollX: number; scrollY: number };

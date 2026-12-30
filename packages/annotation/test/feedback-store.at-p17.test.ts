@@ -227,6 +227,12 @@ function toDto(id: string, c: FeedbackCase): FeedbackDTO {
     anchor: c.anchor,
     createdAt: c.createdAt,
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    // Stored Pin number: ids are `f0`, `f1`, ..., so the Page is numbered 1 to n.
+    pinNumber: Number(id.slice(1)) + 1,
+    contentVersion: 1,
+    editedAt: null,
     ...(c.area.raw === undefined ? {} : { area: c.area.raw }),
     ...(c.group.raw === undefined ? {} : { group: c.group.raw }),
     markupVersion: 1,

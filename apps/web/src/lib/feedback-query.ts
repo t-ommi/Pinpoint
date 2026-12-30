@@ -1,24 +1,26 @@
 // Pure helpers for the Dashboard feedback page (design "Dashboard and Review_Workspace pages";
 // Req 21.3, 21.7, 24.4, 24.5). No React, no DOM, no server code: the Server Component page, the
 // Client Components and the property tests (Properties 39 and 44) all import these.
-import { CategorySchema, StatusSchema, UuidSchema } from "@pinpoint/shared";
-import type { Category, Status } from "@pinpoint/shared";
+import { CategorySchema, PrioritySchema, StatusSchema, UuidSchema } from "@pinpoint/shared";
+import type { Category, Priority, Status } from "@pinpoint/shared";
 
 /** The list-mode filters of `GET /api/projects/:projectId/feedback`. A missing key is cleared. */
 export type FeedbackFilters = {
   status?: Status;
   category?: Category;
+  priority?: Priority;
   authorId?: string;
   pageId?: string;
 };
 
 /** Filter keys in query-string order. Each is also the API query parameter name (Req 21.3). */
-export const FILTER_KEYS = ["status", "category", "authorId", "pageId"] as const;
+export const FILTER_KEYS = ["status", "category", "priority", "authorId", "pageId"] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
 const FILTER_SCHEMAS = {
   status: StatusSchema,
   category: CategorySchema,
+  priority: PrioritySchema,
   authorId: UuidSchema,
   pageId: UuidSchema,
 } as const;

@@ -17,15 +17,10 @@
 //   one opens the thread and marks all of them active (Req 7.4, 7.5, 16.9).
 //
 // Without `markup` the renderer behaves exactly as in the mvp: one Pin per Feedback at its Anchor.
-import type { Anchor, AreaV1, FeedbackDTO, Status } from "@pinpoint/shared";
+import type { Anchor, AreaV1, FeedbackDTO, Priority, Status } from "@pinpoint/shared";
 import { domRectOf } from "./area/reference";
 import { el } from "./dom";
-import {
-  assignPinNumbers,
-  type FeedbackStoreGroupItem,
-  type FeedbackStoreItem,
-  type PinSortKey,
-} from "./feedback-store";
+import type { FeedbackStoreGroupItem, FeedbackStoreItem } from "./feedback-store";
 import type { PanelHost } from "./hosts";
 import { createPositionLoop } from "./position-loop";
 import type { AreaHighlightRenderer, ViewportSize } from "./render/area-highlight";
@@ -61,17 +56,18 @@ export function pinPosition(
 export const PIN_MOVED_SUFFIX = ", may have moved";
 
 /**
- * `aria-label` of a Pin: number, title and Status (Req 18.6). `pin` is the visible label, such as
- * `3` or `3.2` for a Group_Item (annotation-tools Req 16.8); `moved` adds ", may have moved"
- * (Req 19.5).
+ * `aria-label` of a Pin: number, title, Status and Priority (MVP Req 18.6, Req 6.9). `pin` is the
+ * visible label, such as `3` or `3.2` for a Group_Item (annotation-tools Req 16.8); `moved` adds
+ * ", may have moved" (Req 19.5).
  */
 export function pinLabel(
   pin: number | string,
   title: string,
   status: Status,
+  priority: Priority,
   moved = false,
 ): string {
-  return `Pin ${pin}: ${title}, ${status}${moved ? PIN_MOVED_SUFFIX : ""}`;
+  return `Pin ${pin}: ${title}, ${status}, Priority ${priority}${moved ? PIN_MOVED_SUFFIX : ""}`;
 }
 
 /** The check-mark glyph shown on Resolved Pins as a non-color indicator (Req 18.7). */
@@ -95,19 +91,22 @@ export function pinItemLabels(pinNumber: number, itemCount: number): string[] {
   return Array.from({ length: count }, (_, i) => pinItemLabel(pinNumber, i, count));
 }
 
-/** One Feedback of a Page as the label rule reads it: its sort key and stored item count. */
-export type PinLabelInput = PinSortKey & { readonly itemCount: number };
+/** One Feedback of a Page as the label rule reads it: its stored Pin number and item count. */
+export type PinLabelInput = {
+  readonly id: string;
+  readonly pinNumber: number;
+  readonly itemCount: number;
+};
 
 /**
- * The Pin labels of a whole Page, by Feedback id and item index (Req 16.8). Pin numbers come
- * from `assignPinNumbers`, unchanged; a repeated id keeps its first entry. Pure.
+ * The Pin labels of a whole Page, by Feedback id and item index (Req 16.8). Pin numbers are the
+ * stored ones (Req 13.8), unchanged; a repeated id keeps its first entry. Pure.
  */
 export function pagePinLabels(feedback: readonly PinLabelInput[]): Map<string, string[]> {
-  const numbers = assignPinNumbers(feedback);
   const labels = new Map<string, string[]>();
   for (const f of feedback) {
     if (labels.has(f.id)) continue;
-    labels.set(f.id, pinItemLabels(numbers.get(f.id) ?? 0, f.itemCount));
+    labels.set(f.id, pinItemLabels(f.pinNumber, f.itemCount));
   }
   return labels;
 }
@@ -226,7 +225,13 @@ interface Pin {
 }
 
 function contentKey(pin: Pin): string {
-  return JSON.stringify([pin.label, pin.feedback.title, pin.feedback.status, pin.moved]);
+  return JSON.stringify([
+    pin.label,
+    pin.feedback.title,
+    pin.feedback.status,
+    pin.feedback.priority,
+    pin.moved,
+  ]);
 }
 
 function sameTargets(a: readonly (Element | null)[], b: readonly (Element | null)[]): boolean {
@@ -441,7 +446,7 @@ export function createPinRenderer(options: PinRendererOptions): PinRenderer {
     pin.number.textContent = pin.label;
     pin.button.setAttribute(
       "aria-label",
-      pinLabel(pin.label, feedback.title, feedback.status, pin.moved),
+      pinLabel(pin.label, feedback.title, feedback.status, feedback.priority, pin.moved),
     );
     pin.button.setAttribute("data-status", feedback.status);
     pin.button.classList.toggle(PIN_RESOLVED_CLASS, resolved);

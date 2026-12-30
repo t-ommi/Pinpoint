@@ -88,6 +88,8 @@ async function submitComposer(page: Page, projectId: string, title: string): Pro
   await composer
     .getByLabel("Feedback", { exact: true })
     .fill(`${title}\nCreated by the annotation-tools layers acceptance test.`);
+  // Priority is required and never None (feedback-improvements Req 5.6).
+  await composer.getByLabel("Priority").selectOption("Medium");
   const created = page.waitForResponse(
     (r) =>
       r.request().method() === "POST" && r.url().endsWith(`/api/projects/${projectId}/feedback`),

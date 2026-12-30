@@ -58,6 +58,7 @@ test("Feedback on the hero CTA is saved and its Pin is inside the CTA after relo
   await composer
     .getByLabel("Feedback", { exact: true })
     .fill(`${title}\nCreated by the widget slice end-to-end test.`);
+  await composer.getByLabel("Priority").selectOption("Low");
 
   const created = page.waitForResponse(
     (r) =>
@@ -86,9 +87,9 @@ test("Feedback on the hero CTA is saved and its Pin is inside the CTA after relo
   ).toBe(true);
 
   await page.reload();
-  const pin = page
-    .locator("pinpoint-root")
-    .getByRole("button", { name: new RegExp(`^Pin \\d+: ${escapeRegExp(title)}, Open$`) });
+  const pin = page.locator("pinpoint-root").getByRole("button", {
+    name: new RegExp(`^Pin \\d+: ${escapeRegExp(title)}, Open, Priority Low$`),
+  });
   await expect(pin).toBeVisible();
 
   await expect

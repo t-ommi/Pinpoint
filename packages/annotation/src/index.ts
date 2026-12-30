@@ -4,18 +4,21 @@ export type {
   ApiErrorKind,
   ApiResult,
   AuthProvider,
+  EditResult,
   FeedbackChangeEvent,
+  MyRole,
   MarkupPatch,
   MarkupStateItem,
   PanelFeedbackItem,
   PanelHost,
+  ScrollRequest,
   SignInResult,
   Storage,
   ThreadDTO,
   Unsubscribe,
+  VersionConflictResult,
 } from "./hosts";
 export {
-  assignPinNumbers,
   createFeedbackStore,
   type FeedbackLoadState,
   type FeedbackMarkup,
@@ -34,6 +37,7 @@ export {
 export { REATTACH_TIMEOUT_MS } from "./reattach";
 export {
   AnnotationInitError,
+  clampScroll,
   initAnnotation,
   type AnnotationArgument,
   type AnnotationHandle,

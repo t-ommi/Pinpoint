@@ -1,5 +1,5 @@
-// FeedbackStore: the Feedback of the current Page, their Pin numbers and which of them resolve
-// to an element (Req 7.11, 7.12, 14.9, 18.2). It reaches the DOM only through the injected
+// FeedbackStore: the Feedback of the current Page, their stored Pin numbers (Req 13.8) and which
+// of them resolve to an element (Req 7.11, 7.12, 14.9). It reaches the DOM only through the injected
 // `resolve` function, so it can be tested with plain objects as targets.
 //
 // With the `markup` option (annotation-tools), each entry also carries its parsed Markup and one
@@ -19,7 +19,7 @@ import {
 } from "@pinpoint/shared";
 import type { ApiClient, ApiErrorKind, Unsubscribe } from "./hosts";
 
-/** The fields `assignPinNumbers` orders by. */
+/** The fields `comparePinOrder` orders by. */
 export type PinSortKey = { readonly id: string; readonly createdAt: string };
 
 function timeOf(createdAt: string): number {
@@ -35,18 +35,6 @@ export function comparePinOrder(a: PinSortKey, b: PinSortKey): number {
   if (ta !== tb) return ta < tb ? -1 : 1;
   if (a.id === b.id) return 0;
   return a.id < b.id ? -1 : 1;
-}
-
-/**
- * Numbers Feedback from 1 by ascending `(createdAt, id)` (Req 18.2). Pure: the result depends
- * only on the ids and timestamps, not on input order or located state.
- */
-export function assignPinNumbers(feedback: readonly PinSortKey[]): Map<string, number> {
-  const numbers = new Map<string, number>();
-  for (const f of [...feedback].sort(comparePinOrder)) {
-    if (!numbers.has(f.id)) numbers.set(f.id, numbers.size + 1);
-  }
-  return numbers;
 }
 
 export type FeedbackLoadState =
@@ -125,8 +113,8 @@ export interface FeedbackStore<T> {
    */
   setPageUrl(rawUrl: string): boolean;
   /**
-   * Adds a newly created Feedback of the current Page, resolves its Anchor and renumbers the
-   * Pins (Req 16.5, 18.2). Ignores duplicates, Feedback of another Page and calls after destroy.
+   * Adds a newly created Feedback of the current Page, resolves its Anchor and shows its
+   * stored Pin number (Req 16.5, 13.8). Ignores duplicates, Feedback of another Page and calls after destroy.
    * Returns true when it was added.
    */
   add(feedback: FeedbackDTO): boolean;
@@ -245,7 +233,6 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
   let canonicalUrl: CanonicalUrl | null = null;
   let loadState: FeedbackLoadState = { kind: "idle" };
   let entries: Entry<T>[] = [];
-  let numbers = new Map<string, number>();
   let located = new Map<string, T>();
   // Incremented on every Page change and on destroy, so stale responses are dropped.
   let generation = 0;
@@ -352,7 +339,6 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
       entries.push(entry);
       if (entry.target !== null) located.set(feedback.id, entry.target);
     }
-    numbers = assignPinNumbers(entries.map((e) => e.feedback));
   };
 
   /** Replaces a stored Feedback with a fresh entry for `feedback`; the Pin number is kept. */
@@ -408,7 +394,7 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
         .map(({ feedback, anchor, target }) => ({
           feedback,
           anchor,
-          pinNumber: numbers.get(feedback.id) ?? 0,
+          pinNumber: feedback.pinNumber,
           target,
         }))
         .sort((a, b) => a.pinNumber - b.pinNumber);
@@ -420,7 +406,6 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
       canonicalUrl = result.value;
       generation++;
       entries = [];
-      numbers = new Map();
       located = new Map();
       loadState = { kind: "loading" };
       notify();
@@ -434,7 +419,6 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
       const entry = toEntry(feedback);
       entries = [...entries, entry];
       if (entry.target !== null) located = new Map(located).set(feedback.id, entry.target);
-      numbers = assignPinNumbers(entries.map((e) => e.feedback));
       notify();
       return true;
     },
@@ -499,7 +483,6 @@ export function createFeedbackStore<T>(options: FeedbackStoreOptions<T>): Feedba
       generation++;
       listeners.clear();
       entries = [];
-      numbers = new Map();
       located = new Map();
     },
   };

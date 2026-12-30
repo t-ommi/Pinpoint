@@ -18,6 +18,7 @@ export const API_ERROR_CODES = [
   "forbidden",
   "project_archived",
   "status_conflict",
+  "version_conflict",
   "markup_conflict",
   "registration_failed",
   "project_not_created",
@@ -137,6 +138,17 @@ export class ProjectArchived extends ApiError {
 export class StatusConflict extends ApiError {
   constructor() {
     super(409, "status_conflict", "The status was changed by someone else. Reload and try again.");
+  }
+}
+
+/**
+ * A Content_Edit whose `expectedVersion` is not the stored Content_Version, so nothing was saved
+ * (Req 9.10). The response body carries the current item DTO under `current`, so the client can
+ * show the latest saved content (Req 9.12).
+ */
+export class VersionConflict extends ApiError {
+  constructor(readonly current: unknown) {
+    super(409, "version_conflict", "This item was changed elsewhere. Review it and try again.");
   }
 }
 

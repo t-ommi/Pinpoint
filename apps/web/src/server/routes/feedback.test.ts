@@ -1,9 +1,9 @@
 // Unit tests for the first Feedback endpoints and services/feedback.ts (Req 6.9, 7.9, 7.10, 14.7,
 // 14.8, 17.1 to 17.3, 17.6, 17.7). Requests run through the real `defineRoute` pipeline with a
 // real Review_Token; Memberships and Feedback come from in-memory stores.
-import type { Anchor } from "@pinpoint/shared";
+import type { Anchor, EnvironmentSnapshot } from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
-import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
+import { memoryFeedbackItemReader, memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import type { MembershipRow } from "../guard";
 import type { RouteDeps } from "../http";
 import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
@@ -43,7 +43,28 @@ const validBody = {
   title: "  Button text clipped ",
   body: "The label is cut off.",
   category: "Bug",
+  priority: "High" as const,
   anchor,
+};
+
+const environment: EnvironmentSnapshot = {
+  version: 1,
+  browserName: "Chrome",
+  browserVersion: "126.0.0.0",
+  osName: "Windows",
+  osVersion: "10",
+  userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0",
+  viewportWidth: 1280,
+  viewportHeight: 800,
+  screenWidth: 1920,
+  screenHeight: 1080,
+  devicePixelRatio: 1.5,
+  scrollX: 0,
+  scrollY: 640,
+  language: "en-GB",
+  timeZone: "Europe/London",
+  colorScheme: "dark",
+  touchSupport: false,
 };
 
 function setup(role: MembershipRow["role"] | null = "REVIEWER") {
@@ -72,6 +93,7 @@ function setup(role: MembershipRow["role"] | null = "REVIEWER") {
         : null,
     readResource: async (pid, kind, id) =>
       kind === "feedback" && repo.feedback.some((f) => f.id === id && f.page.projectId === pid),
+    readItem: memoryFeedbackItemReader(repo),
     logError: () => undefined,
   };
   return {
@@ -125,7 +147,12 @@ describe("POST /api/projects/:projectId/feedback", () => {
       body: "The label is cut off.",
       category: "Bug",
       status: "Open",
+      priority: "High",
       anchor,
+      environment: null,
+      pinNumber: 1,
+      contentVersion: 1,
+      editedAt: null,
       createdAt: now.toISOString(),
       resolvedAt: null,
     });
@@ -133,6 +160,52 @@ describe("POST /api/projects/:projectId/feedback", () => {
     expect(dto.pageId).toBe(repo.pages[0]?.id);
     expect(repo.pages).toHaveLength(1);
     expect(repo.feedback).toHaveLength(1);
+  });
+
+  it("stores the Environment_Snapshot and returns it (Req 2.3, 2.6)", async () => {
+    const { repo, routes } = setup();
+    const res = await post(routes.POST, { ...validBody, environment });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { environment: unknown }).environment).toEqual(environment);
+    expect(repo.feedback[0]?.environment).toEqual(environment);
+  });
+
+  it("writes Revision 1 with the original content and the author as editor (Req 12.1)", async () => {
+    const { repo, routes } = setup();
+    const dto = (await (await post(routes.POST, validBody)).json()) as { id: string };
+    expect(repo.revisions).toEqual([
+      {
+        feedbackId: dto.id,
+        version: 1,
+        title: "Button text clipped",
+        body: "The label is cut off.",
+        category: "BUG",
+        editorId: userId,
+      },
+    ]);
+  });
+
+  it("numbers Feedback per Page from 1 in creation order (Req 13.8)", async () => {
+    const { routes } = setup();
+    const pins: number[] = [];
+    for (const pageUrl of [validBody.pageUrl, `${site}/other`, validBody.pageUrl]) {
+      const res = await post(routes.POST, { ...validBody, pageUrl });
+      pins.push(((await res.json()) as { pinNumber: number }).pinNumber);
+    }
+    expect(pins).toEqual([1, 1, 2]);
+  });
+
+  it.each([
+    ["a missing priority", { priority: undefined }, ["priority"]],
+    ["priority None", { priority: "None" }, ["priority"]],
+    ["an unknown priority", { priority: "Critical" }, ["priority"]],
+    ["an invalid environment", { environment: { ...environment, version: 2 } }, ["environment"]],
+  ])("rejects %s with 400 naming the field and writes nothing", async (_name, patch, fields) => {
+    const { repo, routes } = setup();
+    const res = await post(routes.POST, { ...validBody, ...patch });
+    expect(res.status).toBe(400);
+    expect(await errorOf(res)).toMatchObject({ code: "validation_failed", fields });
+    expect(repo.transactions).toBe(0);
   });
 
   it("reuses one Page for URLs with the same Canonical_URL", async () => {
@@ -233,7 +306,19 @@ describe("POST /api/projects/:projectId/feedback with Markup (annotation-tools R
     const res = await post(routes.POST, validBody);
     expect(res.status).toBe(201);
     expect(Object.keys(repo.created[0] ?? {}).sort()).toEqual(
-      ["anchor", "authorId", "body", "category", "pageId", "resolvedAt", "status", "title"].sort(),
+      [
+        "anchor",
+        "authorId",
+        "body",
+        "category",
+        "environment",
+        "pageId",
+        "pinNumber",
+        "priority",
+        "resolvedAt",
+        "status",
+        "title",
+      ].sort(),
     );
     expect(await res.json()).toMatchObject({ area: null, group: null });
   });
@@ -296,6 +381,16 @@ describe("createFeedback upsert race", () => {
     await expect(createFeedback(repo, actor, input)).rejects.toMatchObject({ code: "P2002" });
     expect(repo.transactions).toBe(2);
     expect(repo.feedback).toHaveLength(0);
+  });
+
+  it("retries once after a Pin number unique violation and commits one Feedback", async () => {
+    const { repo } = setup();
+    repo.pinNumberFailures.push({ code: "P2002" });
+    const dto = await createFeedback(repo, actor, input);
+    expect(dto.pinNumber).toBe(1);
+    expect(repo.transactions).toBe(2);
+    expect(repo.feedback).toHaveLength(1);
+    expect(repo.revisions).toHaveLength(1);
   });
 
   it("does not retry other errors", async () => {
@@ -502,14 +597,14 @@ describe("GET /api/projects/:projectId/me", () => {
     ["OWNER", "Owner"],
     ["MEMBER", "Member"],
     ["REVIEWER", "Reviewer"],
-  ] as const)("returns { role } for a %s", async (dbRole, role) => {
+  ] as const)("returns { role, userId } for a %s", async (dbRole, role) => {
     const { me } = setup(dbRole);
     const res = await me(
       new Request(`${appUrl}/api/projects/${projectId}/me`, { headers: await headers() }),
       ctx,
     );
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ role });
+    expect(await res.json()).toEqual({ role, userId });
   });
 
   it("returns 404 for a non-member", async () => {

@@ -122,6 +122,12 @@ function feedback(
     anchor: anchor("ref"),
     createdAt,
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    // Stored Pin number: the day of the month of `createdAt`, so creation order gives 1, 2, 3.
+    pinNumber: Number(createdAt.slice(8, 10)),
+    contentVersion: 1,
+    editedAt: null,
     ...extra,
   } as FeedbackDTO;
 }
@@ -207,18 +213,20 @@ describe("Pin labels", () => {
     expect(pinItemLabels(5, 1)).toEqual(["5"]);
   });
 
-  it("numbers a Page with assignPinNumbers and labels each item", () => {
+  it("labels each item of a Page with its stored Pin number", () => {
     const labels = pagePinLabels([
-      { id: "b", createdAt: "2024-01-02T00:00:00.000Z", itemCount: 2 },
-      { id: "a", createdAt: "2024-01-01T00:00:00.000Z", itemCount: 1 },
+      { id: "b", pinNumber: 2, itemCount: 2 },
+      { id: "a", pinNumber: 1, itemCount: 1 },
     ]);
     expect(labels.get("a")).toEqual(["1"]);
     expect(labels.get("b")).toEqual(["2.1", "2.2"]);
   });
 
   it("ends the aria-label of a Moved Pin with ', may have moved' (Req 19.5)", () => {
-    expect(pinLabel("3.2", "Spacing", "Open")).toBe("Pin 3.2: Spacing, Open");
-    expect(pinLabel(4, "Spacing", "Open", true)).toBe("Pin 4: Spacing, Open, may have moved");
+    expect(pinLabel("3.2", "Spacing", "Open", "Low")).toBe("Pin 3.2: Spacing, Open, Priority Low");
+    expect(pinLabel(4, "Spacing", "Open", "Low", true)).toBe(
+      "Pin 4: Spacing, Open, Priority Low, may have moved",
+    );
   });
 });
 
@@ -293,9 +301,11 @@ describe("PinRenderer with markup", () => {
     renderAll();
 
     expect(pinButtons().map((b) => b.textContent)).toEqual(["1", "2.1", "2.2"]);
-    expect(pinOf("first").getAttribute("aria-label")).toBe("Pin 1: Title first, Open");
-    expect(pinOf("g", 0).getAttribute("aria-label")).toBe("Pin 2.1: Title g, Open");
-    expect(pinOf("g", 1).getAttribute("aria-label")).toBe("Pin 2.2: Title g, Open");
+    expect(pinOf("first").getAttribute("aria-label")).toBe(
+      "Pin 1: Title first, Open, Priority None",
+    );
+    expect(pinOf("g", 0).getAttribute("aria-label")).toBe("Pin 2.1: Title g, Open, Priority None");
+    expect(pinOf("g", 1).getAttribute("aria-label")).toBe("Pin 2.2: Title g, Open, Priority None");
     expect(ui.shadow.querySelector(`[data-item="2"]`)).toBeNull();
     expect(centerOf(pinOf("g", 1))).toEqual({ x: 450, y: 125 });
   });
@@ -359,7 +369,9 @@ describe("PinRenderer with markup", () => {
     expect(badge?.textContent).toBe(PIN_MOVED_GLYPH);
     expect(badge?.getAttribute("aria-hidden")).toBe("true");
     expect(pin.textContent).toBe(`1${PIN_MOVED_GLYPH}`);
-    expect(pin.getAttribute("aria-label")).toBe("Pin 1: Title a, Open, may have moved");
+    expect(pin.getAttribute("aria-label")).toBe(
+      "Pin 1: Title a, Open, Priority None, may have moved",
+    );
     expect(centerOf(pin)).toEqual({ x: 150, y: 125 });
 
     // The Content_Anchor appears where the Reference is: no longer moved.
@@ -367,7 +379,7 @@ describe("PinRenderer with markup", () => {
     store.reresolve(() => false);
     renderAll();
     expect(pin.querySelector(`.${PIN_MOVED_CLASS}`)).toBeNull();
-    expect(pin.getAttribute("aria-label")).toBe("Pin 1: Title a, Open");
+    expect(pin.getAttribute("aria-label")).toBe("Pin 1: Title a, Open, Priority None");
   });
 
   it("places Area Pins without an AreaHighlightRenderer", async () => {

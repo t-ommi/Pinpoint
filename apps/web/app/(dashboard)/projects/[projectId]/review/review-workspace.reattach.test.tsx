@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveRegionProvider } from "@/components/ui-state";
 import { ReviewWorkspace } from "./review-workspace";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+
 const PID = "11111111-1111-4111-8111-111111111111";
 const SITE = "https://site.test";
 const TOKEN = { reviewToken: "header.payload.signature", expiresAt: "2026-01-01T01:00:00.000Z" };
@@ -26,6 +28,11 @@ const item = (id: string, title: string, createdAt: string): FeedbackDTO => ({
   anchor: null,
   createdAt,
   resolvedAt: null,
+  priority: "None",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
 });
 const A = item("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Located one", "2026-01-01T00:00:00.000Z");
 const B = item("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Lost one", "2026-01-02T00:00:00.000Z");

@@ -12,7 +12,7 @@ import { ROLES, STATUSES, roleMeets } from "@pinpoint/shared";
 import type { Anchor, Role, Status } from "@pinpoint/shared";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
+import { memoryFeedbackItemReader, memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import { toDbRole, toDbStatus } from "../enum-map";
 import type { RouteDeps } from "../http";
 import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
@@ -95,6 +95,7 @@ describe("Property 36: PATCH minimum Role depends on the Status field", () => {
               title: "Clipped",
               body: "Label cut off",
               category: "Bug",
+              priority: "Medium",
               anchor: baseAnchor,
             },
           );
@@ -118,6 +119,7 @@ describe("Property 36: PATCH minimum Role depends on the Status field", () => {
             readResource: async (pid, kind, id) =>
               kind === "feedback" &&
               repo.feedback.some((f) => f.id === id && f.page.projectId === pid),
+            readItem: memoryFeedbackItemReader(repo),
             logError: () => undefined,
           };
           const { PATCH } = feedbackItemRoutes(repo, deps);

@@ -8,7 +8,7 @@ import { createComposer } from "../src/composer";
 import type { ApiClient } from "../src/hosts";
 import { BASE_STYLES, PANEL_ITEM_CLASS, PANEL_TOGGLE_CLASS, PIN_CLASS } from "../src/styles";
 import { createUiRoot, type UiRoot } from "../src/ui-root";
-import { memoryStorage, testAuth } from "./helpers/hosts";
+import { memoryStorage, testApi, testAuth } from "./helpers/hosts";
 
 const FOCUS_OUTLINE = "outline: var(--pp-focus-ring-width) solid var(--pp-color-focus);";
 const FOCUS_OFFSET = "outline-offset: var(--pp-focus-ring-offset);";
@@ -108,6 +108,11 @@ function feedback(id: string): FeedbackDTO {
     anchor: anchorFor(id),
     createdAt: "2026-01-01T10:00:00.000Z",
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
   };
 }
 
@@ -160,6 +165,7 @@ describe("controls in the shadow root", () => {
     document.body.appendChild(target);
     const items = [feedback("a")];
     const api: ApiClient = {
+      ...testApi(),
       listPageFeedback: () => Promise.resolve({ ok: true, data: items }),
       createFeedback: () => new Promise(() => {}),
       reattach: () => new Promise(() => {}),
@@ -170,7 +176,7 @@ describe("controls in the shadow root", () => {
         }),
       createReply: () => new Promise(() => {}),
       setStatus: () => new Promise(() => {}),
-      getMyRole: () => Promise.resolve({ ok: true, data: "Member" }),
+      getMyRole: () => Promise.resolve({ ok: true, data: { role: "Member", userId: "u-test" } }),
     };
     handle = initAnnotation({
       projectId: PROJECT_ID,

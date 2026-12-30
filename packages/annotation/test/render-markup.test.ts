@@ -246,6 +246,12 @@ function feedback(id: string, createdAt: string, extra: Partial<FeedbackDTO> = {
     anchor: anchor("ref"),
     createdAt,
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    // Stored Pin number: the day of the month of `createdAt`, so creation order gives 1, 2, 3.
+    pinNumber: Number(createdAt.slice(8, 10)),
+    contentVersion: 1,
+    editedAt: null,
     ...extra,
   } as FeedbackDTO;
 }

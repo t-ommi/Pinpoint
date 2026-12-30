@@ -89,6 +89,11 @@ const lateFeedback: FeedbackDTO = {
   anchor: lateAnchor,
   createdAt: "2026-01-01T00:00:00.000Z",
   resolvedAt: null,
+  priority: "None",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
 };
 
 describe("ResolveWatcher through initAnnotation", () => {
@@ -115,15 +120,18 @@ describe("ResolveWatcher through initAnnotation", () => {
       button.id = "late";
       document.body.appendChild(button);
       await vi.waitFor(() => expect(pin()).not.toBeNull());
-      expect(pin()!.getAttribute("aria-label")).toBe("Pin 1: Late, Open");
+      expect(pin()!.getAttribute("aria-label")).toBe("Pin 1: Late, Open, Priority None");
 
       button.remove();
       await vi.waitFor(() => expect(pin()).toBeNull(), { timeout: 1000 });
 
       document.body.appendChild(button);
-      await vi.waitFor(() => expect(pin()!.getAttribute("aria-label")).toBe("Pin 1: Late, Open"), {
-        timeout: 1000,
-      });
+      await vi.waitFor(
+        () => expect(pin()!.getAttribute("aria-label")).toBe("Pin 1: Late, Open, Priority None"),
+        {
+          timeout: 1000,
+        },
+      );
     } finally {
       handle.destroy();
     }

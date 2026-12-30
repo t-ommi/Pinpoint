@@ -23,6 +23,7 @@ export default async function FeedbackThreadPage({
       key={feedback.id}
       projectId={projectId}
       role={role}
+      userId={user.id}
       initialFeedback={feedback}
       initialReplies={replies}
     />

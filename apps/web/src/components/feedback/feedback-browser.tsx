@@ -3,11 +3,12 @@
 // filters from the URL and passes the first page of results. A filter change writes the new
 // query string with `router.replace`, so the page renders again with the API result for the new
 // filters. "Load more" follows `nextCursor` with the same filters.
-import { CATEGORIES, STATUSES } from "@pinpoint/shared";
+import { CATEGORIES, PRIORITIES, STATUSES } from "@pinpoint/shared";
 import type { FeedbackDTO, ListResponse, Role } from "@pinpoint/shared";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { EditedMarker } from "@/components/feedback/edited-marker";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +17,7 @@ import {
   ErrorState,
   FilteredEmptyState,
   LoadingState,
+  PriorityBadge,
   StatusBadge,
   fetchJson,
   useRequest,
@@ -82,6 +84,7 @@ function FilterSelect({
 
 const STATUS_OPTIONS: readonly FilterOption[] = STATUSES.map((s) => ({ id: s, label: s }));
 const CATEGORY_OPTIONS: readonly FilterOption[] = CATEGORIES.map((c) => ({ id: c, label: c }));
+const PRIORITY_OPTIONS: readonly FilterOption[] = PRIORITIES.map((p) => ({ id: p, label: p }));
 
 export function FeedbackBrowser({
   projectId,
@@ -174,9 +177,11 @@ export function FeedbackBrowser({
                   <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                     <CategoryBadge category={item.category} />
                     <StatusBadge status={item.status} />
+                    <PriorityBadge priority={item.priority} />
                     <AnnotationBadges feedback={item} />
                     <Text value={item.authorName} />
                     <time dateTime={item.createdAt}>{formatTimestamp(item.createdAt)}</time>
+                    <EditedMarker contentVersion={item.contentVersion} editedAt={item.editedAt} />
                   </div>
                 </li>
               ))}
@@ -219,6 +224,13 @@ export function FeedbackBrowser({
           value={filters.category}
           options={CATEGORY_OPTIONS}
           onChange={(v) => setFilter("category", v)}
+        />
+        <FilterSelect
+          name="priority"
+          label="Priority"
+          value={filters.priority}
+          options={PRIORITY_OPTIONS}
+          onChange={(v) => setFilter("priority", v)}
         />
         <FilterSelect
           name="authorId"

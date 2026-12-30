@@ -1,4 +1,11 @@
-export { CategoryBadge, StatusBadge, CATEGORY_BADGE_CLASSES, STATUS_BADGE_CLASSES } from "./badges";
+export {
+  CategoryBadge,
+  PriorityBadge,
+  StatusBadge,
+  CATEGORY_BADGE_CLASSES,
+  PRIORITY_BADGE_CLASSES,
+  STATUS_BADGE_CLASSES,
+} from "./badges";
 export { LiveRegionProvider, useAnnounce } from "./live-region";
 export {
   EmptyState,

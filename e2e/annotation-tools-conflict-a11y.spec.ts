@@ -113,6 +113,8 @@ async function submitComposer(page: Page, projectId: string, title: string) {
   await composer
     .getByLabel("Feedback", { exact: true })
     .fill(`${title}\nCreated by the annotation-tools conflict acceptance test.`);
+  // Priority is required and never None (feedback-improvements Req 5.6).
+  await composer.getByLabel("Priority").selectOption("Medium");
   const created = waitForFeedbackPost(page, projectId);
   await composer.getByRole("button", { name: "Add feedback" }).click();
   const response = await created;
@@ -451,6 +453,10 @@ test("keyboard-only area and Arrow Markup, with axe scans of the tool bar and th
   await scan(page, "Composer with Markup", testInfo);
   const title = `Keyboard flow ${shortId()}`;
   await page.keyboard.type(`${title}\nCreated with the keyboard only.`);
+  // Priority is required and never None (feedback-improvements Req 5.6). Its options are its text.
+  await tabTo(page, (f) => f.label.includes("Urgent"), "the Priority select", { max: 5 });
+  await page.keyboard.press("ArrowDown");
+  await expect(composer.getByLabel("Priority")).toHaveValue("Low");
   const posted = waitForFeedbackPost(page, project.id);
   await tabTo(page, byLabel("Add feedback"), '"Add feedback"', { max: 10 });
   await page.keyboard.press("Enter");

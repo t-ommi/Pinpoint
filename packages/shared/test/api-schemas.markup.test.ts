@@ -43,6 +43,7 @@ const feedback = {
   title: "Button overlaps",
   body: "It covers the footer.",
   category: "Bug",
+  priority: "Medium",
   anchor,
 };
 
@@ -59,8 +60,8 @@ describe("PatchFeedbackInput mvp bodies", () => {
       expect(PatchFeedbackInput.parse(body)).toStrictEqual(body);
     }
   });
-  it("still names status and anchor for an empty body", () => {
-    expect(errorFields(PatchFeedbackInput, {})).toEqual(["anchor", "status"]);
+  it("still names status, priority and anchor for an empty body", () => {
+    expect(errorFields(PatchFeedbackInput, {})).toEqual(["anchor", "priority", "status"]);
   });
 });
 
@@ -116,6 +117,7 @@ describe("PatchFeedbackInput Markup bodies", () => {
       "area",
       "expectedMarkupVersion",
       "group",
+      "priority",
       "status",
     ]);
   });
@@ -139,6 +141,13 @@ describe("PatchFeedbackInput Markup bodies", () => {
         expectedMarkupVersion: 1,
       }),
     ).toEqual(["group"]);
+  });
+
+  it("rejects Markup fields combined with a content edit", () => {
+    const contentEdit = { title: "T", body: "B", category: "Bug", expectedVersion: 1 };
+    expect(
+      errorFields(PatchFeedbackInput, { ...contentEdit, area, expectedMarkupVersion: 1 }),
+    ).toEqual(["area", "body", "category", "expectedMarkupVersion", "expectedVersion", "title"]);
   });
 
   it("names unknown keys next to the Markup fields", () => {

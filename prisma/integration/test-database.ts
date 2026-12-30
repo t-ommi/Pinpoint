@@ -32,6 +32,7 @@ export const TABLES = [
   "Page",
   "Feedback",
   "Reply",
+  "Revision",
   "Invite",
   "RateLimitHit",
   "Account",

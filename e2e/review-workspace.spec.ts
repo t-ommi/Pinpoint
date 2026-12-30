@@ -140,7 +140,7 @@ test("the Review_Workspace connects to the framed Widget and syncs threads, Pins
   const frame = await contentFrame(page);
   const frameRoot = frame.locator("pinpoint-root");
   const pin = frameRoot.getByRole("button", {
-    name: new RegExp(`^Pin 1: ${escapeRegExp(located.title)}, Open$`),
+    name: new RegExp(`^Pin 1: ${escapeRegExp(located.title)}, Open, Priority Low$`),
   });
   await expect(pin).toBeVisible();
   const frameCta = frame.locator(CTA);

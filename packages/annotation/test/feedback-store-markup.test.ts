@@ -47,6 +47,12 @@ function dto(id: string, extra: Partial<FeedbackDTO> = {}): FeedbackDTO {
     anchor: anchor(`${id}-primary`),
     createdAt: "2026-01-01T00:00:00.000Z",
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    // Stored Pin number: the day of the month of `createdAt`, so creation order gives 1, 2, 3.
+    pinNumber: Number((extra.createdAt ?? "2026-01-01").slice(8, 10)),
+    contentVersion: 1,
+    editedAt: null,
     area: null,
     group: null,
     markupVersion: 1,

@@ -16,7 +16,7 @@ import {
   PIN_CLASS,
   REATTACH_INDICATOR_CLASS,
 } from "../src/styles";
-import { memoryStorage, testAuth } from "./helpers/hosts";
+import { memoryStorage, testApi, testAuth } from "./helpers/hosts";
 
 const PROJECT_ID = "6f1c1d3e-2a4b-4c5d-8e9f-0a1b2c3d4e5f";
 const PAGE_URL = "https://example.test/";
@@ -65,6 +65,11 @@ function feedback(id: string, overrides: Partial<FeedbackDTO> = {}): FeedbackDTO
     anchor: anchorFor(id),
     createdAt: "2026-01-01T10:00:00.000Z",
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
     ...overrides,
   };
 }
@@ -82,7 +87,7 @@ function setup(reattachImpl: ReattachImpl) {
   // "a" is located (Pin 1); "b" is Unlocated_Feedback (Pin 2); "c" is where "b" gets reattached.
   const items = [
     feedback("a"),
-    feedback("b", { title: HTML_TITLE, createdAt: "2026-01-02T10:00:00.000Z" }),
+    feedback("b", { title: HTML_TITLE, createdAt: "2026-01-02T10:00:00.000Z", pinNumber: 2 }),
   ];
   const api = {
     listPageFeedback: vi.fn(() => Promise.resolve({ ok: true as const, data: items })),
@@ -96,9 +101,14 @@ function setup(reattachImpl: ReattachImpl) {
     ),
     createReply: vi.fn(),
     setStatus: vi.fn(),
-    getMyRole: vi.fn(() => Promise.resolve({ ok: true as const, data: "Member" as const })),
+    getMyRole: vi.fn(() =>
+      Promise.resolve({
+        ok: true as const,
+        data: { role: "Member" as const, userId: "u-test" },
+      }),
+    ),
   };
-  const panel: InPagePanel = createInPagePanel({ api });
+  const panel: InPagePanel = createInPagePanel({ api: { ...testApi(), ...api } });
   const notifyReviewMode = vi.spyOn(panel, "notifyReviewMode");
   const notifyFeedbackChanged = vi.spyOn(panel, "notifyFeedbackChanged");
   handle = initAnnotation({
@@ -226,7 +236,12 @@ describe("confirmed reattach (Req 28.7)", () => {
     const t = setup((id, anchor) =>
       Promise.resolve({
         ok: true,
-        data: feedback(id, { title: HTML_TITLE, createdAt: "2026-01-02T10:00:00.000Z", anchor }),
+        data: feedback(id, {
+          title: HTML_TITLE,
+          createdAt: "2026-01-02T10:00:00.000Z",
+          pinNumber: 2,
+          anchor,
+        }),
       }),
     );
     await startReattach();

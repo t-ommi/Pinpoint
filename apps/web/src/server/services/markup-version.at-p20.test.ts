@@ -10,7 +10,7 @@
 // `patchFeedback`, or through `createReply`, against the in-memory Feedback repository. A model
 // keeps the expected Markup_Version and Status, and predicts which requests are rejected: a
 // request that would write, with an `expectedMarkupVersion` other than the stored one.
-import { PatchFeedbackInput, STATUSES } from "@pinpoint/shared";
+import { isContentEdit, PatchFeedbackInput, STATUSES } from "@pinpoint/shared";
 import type { AreaV1, GroupV1, Status } from "@pinpoint/shared";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -21,7 +21,7 @@ import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import { memoryReplyRepo } from "../../../test/helpers/reply-repo";
 import { MarkupConflict } from "../errors";
 import { patchFeedback } from "./feedback";
-import type { FeedbackRow, PatchFeedbackRequest } from "./feedback";
+import type { FeedbackRow, TriagePatchRequest } from "./feedback";
 import { createReply } from "./replies";
 
 const authorId = "11111111-1111-4111-8111-111111111111";
@@ -30,7 +30,7 @@ const projectId = "22222222-2222-4222-8222-222222222222";
 const pageId = "33333333-3333-4333-8333-333333333333";
 const feedbackId = "55555555-5555-4555-8555-555555555555";
 const site = "https://site.example.test";
-const viewer = { userId: memberId, role: "Member" } as const;
+const viewer = { userId: memberId, role: "Member", archived: false } as const;
 
 /**
  * Which `expectedMarkupVersion` a request sends, resolved against the stored version when it
@@ -56,13 +56,13 @@ type Command =
   | { kind: "reply"; body: string }
   | {
       kind: "reattach";
-      anchor: PatchFeedbackRequest["anchor"];
+      anchor: TriagePatchRequest["anchor"];
       status: Status | undefined;
       version: VersionChoice;
     }
   | {
       kind: "markup";
-      anchor: PatchFeedbackRequest["anchor"];
+      anchor: TriagePatchRequest["anchor"];
       markup: { area?: AreaV1 | null; group?: GroupV1 | null };
       status: Status | undefined;
       version: VersionChoice;
@@ -116,9 +116,10 @@ function resolveVersion(choice: VersionChoice, stored: number): number | undefin
 }
 
 /** The body as JSON, parsed by the same schema as the route. */
-function parsedBody(body: Record<string, unknown>): PatchFeedbackRequest {
+function parsedBody(body: Record<string, unknown>): TriagePatchRequest {
   const result = PatchFeedbackInput.safeParse(JSON.parse(JSON.stringify(body)));
   if (!result.success) throw new Error(`generated body is invalid: ${result.error.message}`);
+  if (isContentEdit(result.data)) throw new Error("generated body is a content edit");
   return result.data;
 }
 
@@ -144,6 +145,11 @@ const startRow: FeedbackRow = {
   },
   createdAt: new Date("2026-05-01T08:00:00Z"),
   resolvedAt: null,
+  priority: "NONE",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
   area: null,
   groupItems: null,
   // The column default of the annotation-tools migration (Req 20.1).

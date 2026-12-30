@@ -38,3 +38,19 @@ export function splitFeedbackText(text: string): FeedbackText {
   if (length(first) <= max) return { title: first, body: rest };
   return { title: cut(first, max), body: rest === "" ? first : `${first}\n${rest}` };
 }
+
+/**
+ * Inverts `splitFeedbackText`: the title alone when the body is empty, otherwise the title, a
+ * blank line and the body. When the title is the cut form of the body's first line, the body
+ * already holds the full text, so it is returned alone.
+ */
+export function joinFeedbackText(title: string, body: string): string {
+  if (body === "") return title;
+  if (title.endsWith(ELLIPSIS)) {
+    const newline = body.indexOf("\n");
+    const first = (newline === -1 ? body : body.slice(0, newline)).trim();
+    const max = LIMITS.feedbackTitle.max;
+    if (length(first) > max && cut(first, max) === title) return body;
+  }
+  return `${title}\n\n${body}`;
+}

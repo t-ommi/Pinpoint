@@ -53,6 +53,11 @@ const base = (id: string, title: string): FeedbackDTO => ({
   anchor,
   createdAt: "2026-01-01T00:00:00.000Z",
   resolvedAt: null,
+  priority: "None",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
 });
 const element = base("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Element item");
 const areaItem: FeedbackDTO = {

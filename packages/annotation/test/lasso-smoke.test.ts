@@ -94,8 +94,10 @@ describe("lasso smoke: former brush shortcuts do nothing (Req 5.1, 5.3)", () => 
 });
 
 describe("lasso smoke: contracts untouched (Req 6.3)", () => {
-  // The commit before the lasso work began.
+  // The commit before the lasso work began, and its last commit. The range is fixed so later
+  // features that change these contracts on purpose (feedback-improvements) do not fail it.
   const BASE = "42e0c54";
+  const END = "a603fb5";
   const PROTECTED = [
     /^prisma\//,
     /^apps\/web\/app\/api\//,
@@ -106,7 +108,7 @@ describe("lasso smoke: contracts untouched (Req 6.3)", () => {
 
   function changedFiles(): string[] | null {
     try {
-      const out = execFileSync("git", ["diff", "--name-only", BASE, "HEAD"], {
+      const out = execFileSync("git", ["diff", "--name-only", BASE, END], {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
       });

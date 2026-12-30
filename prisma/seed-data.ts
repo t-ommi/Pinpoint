@@ -5,10 +5,17 @@
 // (projectId, canonicalUrl)) or the fixed UUIDs below (Project, Feedback), so a second run
 // creates no new rows.
 import { AnchorV1Schema, normalizeEmail, normalizePageUrl, printAnchor } from "@pinpoint/shared";
-import type { Anchor, CanonicalUrl, Category, Role, Status } from "@pinpoint/shared";
+import type {
+  Anchor,
+  CanonicalUrl,
+  Category,
+  Role,
+  SelectablePriority,
+  Status,
+} from "@pinpoint/shared";
 import type { Prisma } from "../apps/web/src/generated/prisma/client";
-import { toDbCategory, toDbRole, toDbStatus } from "../apps/web/src/server/enum-map";
-import type { DbCategory, DbRole, DbStatus } from "../apps/web/src/server/enum-map";
+import { toDbCategory, toDbPriority, toDbRole, toDbStatus } from "../apps/web/src/server/enum-map";
+import type { DbCategory, DbPriority, DbRole, DbStatus } from "../apps/web/src/server/enum-map";
 
 /** Fixed ids, so upserts by id find the same rows on every run. */
 export const SEED_PROJECT_ID = "5eed0000-0000-4000-8000-000000000001";
@@ -43,6 +50,8 @@ export interface SeedFeedback {
   readonly body: string;
   readonly category: DbCategory;
   readonly status: DbStatus;
+  /** Always a Selectable_Priority, never None. */
+  readonly priority: DbPriority;
   readonly anchor: Prisma.InputJsonObject;
   /** Set exactly when `status` is Resolved (CHECK in the init migration, Req 20.4). */
   readonly resolvedAt: Date | null;
@@ -96,6 +105,7 @@ interface FeedbackSpec {
   readonly body: string;
   readonly category: Category;
   readonly status: Status;
+  readonly priority: SelectablePriority;
   readonly anchor: Anchor;
 }
 
@@ -106,6 +116,7 @@ const FEEDBACK_SPECS: readonly FeedbackSpec[] = [
     body: "The button text has low contrast against the hero background.",
     category: "Design",
     status: "Open",
+    priority: "High",
     anchor: {
       version: 1,
       tagName: "a",
@@ -125,6 +136,7 @@ const FEEDBACK_SPECS: readonly FeedbackSpec[] = [
     body: "Consider a headline that names the services offered.",
     category: "Content",
     status: "Open",
+    priority: "Low",
     anchor: {
       version: 1,
       tagName: "h1",
@@ -144,6 +156,7 @@ const FEEDBACK_SPECS: readonly FeedbackSpec[] = [
     body: "The contact heading sits too close to the services section.",
     category: "Design",
     status: "Resolved",
+    priority: "Medium",
     anchor: {
       version: 1,
       tagName: "h2",
@@ -187,6 +200,7 @@ export function buildSeedData(demoUrl: string, now: Date): SeedData {
       body: spec.body,
       category: toDbCategory(spec.category),
       status: toDbStatus(spec.status),
+      priority: toDbPriority(spec.priority),
       anchor: anchorJson(spec.anchor),
       resolvedAt: spec.status === "Resolved" ? now : null,
     })),

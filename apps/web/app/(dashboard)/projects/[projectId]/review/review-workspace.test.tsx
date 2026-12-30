@@ -10,6 +10,8 @@ import { LiveRegionProvider } from "@/components/ui-state";
 import { EMBED_FALLBACK_MS } from "@/lib/review-workspace";
 import { ReviewWorkspace } from "./review-workspace";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+
 const PID = "11111111-1111-4111-8111-111111111111";
 const SITE = "https://site.test";
 const TOKEN = { reviewToken: "header.payload.signature", expiresAt: "2026-01-01T01:00:00.000Z" };
@@ -28,6 +30,11 @@ const item = (id: string, status: FeedbackDTO["status"], createdAt: string): Fee
   anchor: null,
   createdAt,
   resolvedAt: null,
+  priority: "None",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
 });
 const A = item("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Open", "2026-01-01T00:00:00.000Z");
 const B = item("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Resolved", "2026-01-02T00:00:00.000Z");
@@ -111,7 +118,10 @@ describe("ReviewWorkspace", () => {
   it("keeps the iframe column sticky at the large breakpoint", async () => {
     const { frame } = renderWorkspace();
     await flush();
-    const wrapper = frame.parentElement as HTMLElement;
+    // The iframe sits in the Recreate_Mode frame box (feedback-improvements Req 4); the sticky
+    // column is the box's parent.
+    const wrapper = screen.getByTestId("frame-box").parentElement as HTMLElement;
+    expect(wrapper.contains(frame)).toBe(true);
     expect(wrapper.classList.contains("lg:sticky")).toBe(true);
     expect(wrapper.classList.contains("lg:self-start")).toBe(true);
   });

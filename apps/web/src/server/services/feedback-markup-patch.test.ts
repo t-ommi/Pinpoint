@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import { Forbidden, MarkupConflict, NotFound } from "../errors";
 import { operationForPatch, patchFeedback, toFeedbackDTO } from "./feedback";
-import type { FeedbackRow, PatchFeedbackRequest } from "./feedback";
+import type { FeedbackRow, TriagePatchRequest } from "./feedback";
 
 const authorId = "11111111-1111-4111-8111-111111111111";
 const otherId = "44444444-4444-4444-8444-444444444444";
@@ -76,6 +76,11 @@ const storedRow: FeedbackRow = {
   anchor,
   createdAt: new Date("2026-05-01T08:00:00Z"),
   resolvedAt: null,
+  priority: "NONE",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
   area: storedArea,
   groupItems: storedGroup,
   markupVersion: 3,
@@ -93,12 +98,12 @@ function setup() {
 
 function patchAs(
   repo: ReturnType<typeof setup>,
-  input: PatchFeedbackRequest,
+  input: TriagePatchRequest,
   role: Role,
   userId = otherId,
   id = feedbackId,
 ) {
-  return patchFeedback(repo, projectId, id, input, now, { userId, role });
+  return patchFeedback(repo, projectId, id, input, now, { userId, role, archived: false });
 }
 
 describe("operationForPatch with Markup keys", () => {
@@ -214,7 +219,7 @@ describe("patchFeedback Markup writes", () => {
 });
 
 describe("patchFeedback Markup permission", () => {
-  it.each<[string, PatchFeedbackRequest]>([
+  it.each<[string, TriagePatchRequest]>([
     ["a non-null area", { anchor: newAnchor, area: newArea, expectedMarkupVersion: 3 }],
     ["group: null", { anchor: newAnchor, area: null, group: null, expectedMarkupVersion: 3 }],
     ["a group", { anchor: newAnchor, group: newGroup, expectedMarkupVersion: 3 }],

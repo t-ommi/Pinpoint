@@ -20,6 +20,7 @@ import {
   PIN_CLASS,
 } from "../src/styles";
 import { createUiRoot, type UiRoot } from "../src/ui-root";
+import { testApi } from "./helpers/hosts";
 
 const RUNS = { numRuns: 100 };
 /** Set by every script payload; it must stay unset. */
@@ -109,6 +110,11 @@ function feedbackDto(s: Strings, status: FeedbackDTO["status"] = "Open"): Feedba
     anchor,
     createdAt: "2026-01-01T10:00:00.000Z",
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
   };
 }
 
@@ -120,6 +126,8 @@ function replyDto(s: Strings): ReplyDTO {
     authorName: s.replyAuthor,
     body: s.reply,
     createdAt: "2026-01-02T10:00:00.000Z",
+    contentVersion: 1,
+    editedAt: null,
   };
 }
 
@@ -149,9 +157,9 @@ async function renderPanelThread(s: Strings): Promise<{ ui: UiRoot; listStructur
       Promise.resolve({ ok: true, data: { feedback: fb, replies: [replyDto(s)] } }),
     createReply: () => Promise.reject(new Error("unused")),
     setStatus: () => Promise.reject(new Error("unused")),
-    getMyRole: () => Promise.resolve({ ok: true, data: "Member" }),
+    getMyRole: () => Promise.resolve({ ok: true, data: { role: "Member", userId: "u-test" } }),
   };
-  const panel = createInPagePanel({ api });
+  const panel = createInPagePanel({ api: { ...testApi(), ...api } });
   const unmount = mountInPagePanel(panel, {
     ui: root,
     loadState: () => ({ kind: "loaded" }),
@@ -205,7 +213,9 @@ describe("Property 47: User strings render as literal text", () => {
             const pins = ui!.shadow.querySelectorAll<HTMLButtonElement>(`.${PIN_CLASS}`);
             expect(pins).toHaveLength(1);
             const pin = pins[0]!;
-            expect(pin.getAttribute("aria-label")).toBe(`Pin ${pinNumber}: ${title}, ${status}`);
+            expect(pin.getAttribute("aria-label")).toBe(
+              `Pin ${pinNumber}: ${title}, ${status}, Priority None`,
+            );
             // The visible text is only the number and, for Resolved, the check glyph.
             const spans = [...pin.children];
             expect(spans.every((c) => c.tagName === "SPAN" && c.children.length === 0)).toBe(true);

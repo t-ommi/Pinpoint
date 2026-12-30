@@ -190,9 +190,156 @@ describe("widget ApiClient", () => {
     });
   });
 
-  it("parses the Role from /me", async () => {
-    const { api, calls } = setup(() => json({ role: "Member" }));
-    expect(await api.getMyRole()).toEqual({ ok: true, data: "Member" });
+  it("parses the Role and User ID from /me", async () => {
+    const { api, calls } = setup(() => json({ role: "Member", userId: "u1" }));
+    expect(await api.getMyRole()).toEqual({ ok: true, data: { role: "Member", userId: "u1" } });
     expect(calls[0]?.url).toBe("https://app.example.test/api/projects/p1/me");
+  });
+
+  it("rejects a /me response without a User ID", async () => {
+    const { api } = setup(() => json({ role: "Member" }));
+    expect(await api.getMyRole()).toMatchObject({ ok: false, kind: "server" });
+  });
+
+  const reply = { id: "r1", body: "Hi" };
+  const revision = { version: 1, body: "Body", editorName: "Ann", savedAt: "2026-01-01T00:00:00Z" };
+  const edit = { title: "T", body: "B", category: "Bug", expectedVersion: 2 } as const;
+  const noContent = () => new Response(null, { status: 204 });
+
+  it.each([
+    [
+      "setPriority",
+      (api: ReturnType<typeof setup>["api"]) => api.setPriority("f1", "High"),
+      () => json(feedback),
+      "PATCH",
+      "/feedback/f1",
+      { priority: "High" },
+      feedback,
+    ],
+    [
+      "editFeedback",
+      (api: ReturnType<typeof setup>["api"]) => api.editFeedback("f1", edit),
+      () => json(feedback),
+      "PATCH",
+      "/feedback/f1",
+      edit,
+      feedback,
+    ],
+    [
+      "deleteFeedback",
+      (api: ReturnType<typeof setup>["api"]) => api.deleteFeedback("f1"),
+      noContent,
+      "DELETE",
+      "/feedback/f1",
+      undefined,
+      undefined,
+    ],
+    [
+      "editReply",
+      (api: ReturnType<typeof setup>["api"]) =>
+        api.editReply("f1", "r1", { body: "Hi", expectedVersion: 1 }),
+      () => json(reply),
+      "PATCH",
+      "/feedback/f1/replies/r1",
+      { body: "Hi", expectedVersion: 1 },
+      reply,
+    ],
+    [
+      "deleteReply",
+      (api: ReturnType<typeof setup>["api"]) => api.deleteReply("f1", "r1"),
+      noContent,
+      "DELETE",
+      "/feedback/f1/replies/r1",
+      undefined,
+      undefined,
+    ],
+    [
+      "getFeedbackHistory",
+      (api: ReturnType<typeof setup>["api"]) => api.getFeedbackHistory("f1"),
+      () => json({ items: [revision] }),
+      "GET",
+      "/feedback/f1/history",
+      undefined,
+      [revision],
+    ],
+    [
+      "getReplyHistory",
+      (api: ReturnType<typeof setup>["api"]) => api.getReplyHistory("f1", "r1"),
+      () => json({ items: [revision] }),
+      "GET",
+      "/feedback/f1/replies/r1/history",
+      undefined,
+      [revision],
+    ],
+  ] as const)(
+    "%s sends %s with the Bearer token",
+    async (_name, call, response, method, path, body, data) => {
+      const { api, calls } = setup(response);
+      expect(await call(api)).toEqual({ ok: true, data });
+      expect(calls).toHaveLength(1);
+      const [c] = calls;
+      expect(c?.url).toBe(`https://app.example.test/api/projects/p1${path}`);
+      expect(c?.init.method).toBe(method);
+      expect(c?.init.credentials).toBe("omit");
+      expect((c?.init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+      expect(c?.init.body === undefined ? undefined : JSON.parse(String(c.init.body))).toEqual(
+        body,
+      );
+    },
+  );
+
+  it("sends no edit, delete or history request without a stored token", async () => {
+    const { api, calls } = setup(noContent, null);
+    for (const result of [
+      await api.editFeedback("f1", edit),
+      await api.deleteFeedback("f1"),
+      await api.deleteReply("f1", "r1"),
+      await api.getReplyHistory("f1", "r1"),
+    ]) {
+      expect(result).toEqual({ ok: false, kind: "unauthorized", message: NOT_SIGNED_IN_MESSAGE });
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("returns a version_conflict result carrying the current item on a stale edit", async () => {
+    const current = { ...feedback, title: "Newer" };
+    const { api } = setup(() =>
+      json({ error: { code: "version_conflict", message: "Changed elsewhere" }, current }, 409),
+    );
+    expect(await api.editFeedback("f1", edit)).toEqual({
+      ok: false,
+      kind: "version_conflict",
+      message: "Changed elsewhere",
+      current,
+    });
+    const replies = setup(() =>
+      json({ error: { code: "version_conflict", message: "x" }, current: reply }, 409),
+    );
+    expect(await replies.api.editReply("f1", "r1", { body: "Hi", expectedVersion: 1 })).toEqual({
+      ok: false,
+      kind: "version_conflict",
+      message: "x",
+      current: reply,
+    });
+  });
+
+  it("keeps other 409s, such as an archived Project, as a plain conflict", async () => {
+    const { api } = setup(() =>
+      json({ error: { code: "project_archived", message: "Archived" } }, 409),
+    );
+    expect(await api.editFeedback("f1", edit)).toEqual({
+      ok: false,
+      kind: "conflict",
+      message: "Archived",
+    });
+    const malformed = setup(() =>
+      json({ error: { code: "version_conflict", message: "x" }, current: { nope: 1 } }, 409),
+    );
+    expect(await malformed.api.editFeedback("f1", edit)).toMatchObject({ kind: "conflict" });
+  });
+
+  it("maps a 404 on delete to not_found", async () => {
+    const { api } = setup(() => json({ error: { code: "not_found", message: "Not found" } }, 404));
+    expect(await api.deleteFeedback("f1")).toMatchObject({ ok: false, kind: "not_found" });
   });
 });

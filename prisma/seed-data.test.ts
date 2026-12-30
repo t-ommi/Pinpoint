@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ROLES, normalizePageUrl, parseAnchorValue, printAnchor } from "@pinpoint/shared";
+import {
+  ROLES,
+  SELECTABLE_PRIORITIES,
+  normalizePageUrl,
+  parseAnchorValue,
+  printAnchor,
+} from "@pinpoint/shared";
+import { toDbPriority } from "../apps/web/src/server/enum-map";
 import { SEED_FEEDBACK_IDS, SEED_PROJECT_ID, SEED_USERS, buildSeedData } from "./seed-data";
 
 const NOW = new Date("2026-12-26T12:00:00.000Z");
@@ -41,6 +48,13 @@ describe("buildSeedData", () => {
       expect(parsed.ok).toBe(true);
       if (parsed.ok) expect(JSON.stringify(item.anchor)).toBe(printAnchor(parsed.value));
       expect(SEED_USERS.some((u) => u.key === item.authorKey)).toBe(true);
+    }
+  });
+
+  it("gives every Feedback item a Selectable_Priority", () => {
+    const data = buildSeedData("http://localhost:5173", NOW);
+    for (const item of data.feedback) {
+      expect(SELECTABLE_PRIORITIES.map(toDbPriority)).toContain(item.priority);
     }
   });
 

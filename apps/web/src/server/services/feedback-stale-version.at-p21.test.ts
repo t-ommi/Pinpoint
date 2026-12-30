@@ -20,7 +20,7 @@ import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import { fromDbStatus, toDbCategory, toDbStatus } from "../enum-map";
 import { MarkupConflict } from "../errors";
 import { applyStatusChange, patchFeedback, toFeedbackDTO } from "./feedback";
-import type { FeedbackRow, FeedbackViewer, PatchFeedbackRequest } from "./feedback";
+import type { FeedbackRow, PatchActor, TriagePatchRequest } from "./feedback";
 
 const projectId = "22222222-2222-4222-8222-222222222222";
 const pageId = "33333333-3333-4333-8333-333333333333";
@@ -62,6 +62,11 @@ const storedRowArb: fc.Arbitrary<FeedbackRow> = fc
     anchor: f.anchor,
     createdAt: f.createdAt,
     resolvedAt: f.status === "Resolved" ? f.resolvedAt : null,
+    priority: "NONE",
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
     area: f.area,
     groupItems: f.groupItems,
     markupVersion: f.markupVersion,
@@ -71,7 +76,7 @@ const storedRowArb: fc.Arbitrary<FeedbackRow> = fc
   }));
 
 /** Markup `PATCH` bodies without the version: `anchor` with `area`, `group` or both, maybe `status`. */
-const markupBodyArb: fc.Arbitrary<Omit<PatchFeedbackRequest, "expectedMarkupVersion">> = fc
+const markupBodyArb: fc.Arbitrary<Omit<TriagePatchRequest, "expectedMarkupVersion">> = fc
   .record({
     anchor: anchorArb,
     keys: fc.constantFrom("area", "group", "both"),
@@ -87,13 +92,14 @@ const markupBodyArb: fc.Arbitrary<Omit<PatchFeedbackRequest, "expectedMarkupVers
   }));
 
 /** A viewer who may edit the Markup of `row`: an Owner or Member, or the author in any Role. */
-const viewerArb = (row: FeedbackRow): fc.Arbitrary<FeedbackViewer> =>
+const viewerArb = (row: FeedbackRow): fc.Arbitrary<PatchActor> =>
   fc
     .record({ role: fc.constantFrom<Role>(...ROLES), isAuthor: fc.boolean() })
     .filter(({ role, isAuthor }) => canEditMarkup(role, isAuthor))
     .map(({ role, isAuthor }) => ({
       role,
       userId: isAuthor ? row.authorId : "44444444-4444-4444-8444-444444444444",
+      archived: false,
     }));
 
 /** The stored version half the time, any other valid version otherwise. */
@@ -120,7 +126,7 @@ function setup(row: FeedbackRow) {
 }
 
 /** The row the Markup `PATCH` model expects after an applied request. */
-function appliedRow(before: FeedbackRow, input: PatchFeedbackRequest): FeedbackRow {
+function appliedRow(before: FeedbackRow, input: TriagePatchRequest): FeedbackRow {
   const state = { status: fromDbStatus(before.status), resolvedAt: before.resolvedAt };
   const next = input.status === undefined ? state : applyStatusChange(state, input.status, now);
   return {
@@ -140,7 +146,7 @@ describe("Property 21: Stale versions never write", () => {
     await fc.assert(
       fc.asyncProperty(caseArb, async ({ row, viewer, body, expected }) => {
         const repo = setup(row);
-        const input: PatchFeedbackRequest = { ...body, expectedMarkupVersion: expected };
+        const input: TriagePatchRequest = { ...body, expectedMarkupVersion: expected };
 
         const outcome = await patchFeedback(repo, projectId, row.id, input, now, viewer).then(
           (dto) => ({ ok: true as const, dto }),

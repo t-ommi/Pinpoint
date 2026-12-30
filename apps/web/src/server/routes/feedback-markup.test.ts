@@ -6,7 +6,7 @@
 import { parseAreaValue, parseGroupValue } from "@pinpoint/shared";
 import type { Anchor, AreaErrorReason, GroupErrorReason } from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
-import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
+import { memoryFeedbackItemReader, memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { fromDbRole } from "../enum-map";
 import type { MembershipRow } from "../guard";
@@ -82,6 +82,8 @@ const mvpBody = {
   title: "Clipped",
   body: "Label cut off",
   category: "Bug",
+  // Required, never None (feedback-improvements Req 5.6).
+  priority: "High",
   anchor,
 };
 
@@ -148,6 +150,8 @@ async function setup(options: { seed?: Record<string, unknown> } = {}) {
     },
     readResource: async (pid, kind, id) =>
       kind === "feedback" && repo.feedback.some((f) => f.id === id && f.page.projectId === pid),
+    // The item guard of the feedback-improvements routes (Req 16.3).
+    readItem: memoryFeedbackItemReader(repo),
     logError: () => undefined,
   };
   // Seeded through the service as the author: Area_Feedback with a Group by default.
@@ -219,6 +223,12 @@ const MVP_KEYS = [
   "anchor",
   "createdAt",
   "resolvedAt",
+  // feedback-improvements fields (Req 2.6, 5, 11.5, 13.8).
+  "priority",
+  "environment",
+  "pinNumber",
+  "contentVersion",
+  "editedAt",
 ];
 const MARKUP_KEYS = ["area", "group", "markupVersion", "markupEditedAt", "canEditMarkup"];
 

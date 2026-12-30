@@ -163,6 +163,11 @@ function feedback(id: string): FeedbackDTO {
     anchor: {},
     createdAt: "2024-01-01T00:00:00.000Z",
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
   };
 }
 

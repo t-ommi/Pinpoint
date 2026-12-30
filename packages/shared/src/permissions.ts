@@ -17,6 +17,7 @@ export const PERMISSIONS = {
   "membership.remove": "Owner",
   "project.settings": "Owner",
   "project.archive": "Owner",
+  "deleted.view": "Owner",
 } as const satisfies Record<string, Role>;
 
 export type Operation = keyof typeof PERMISSIONS;
@@ -29,6 +30,29 @@ export const roleRank = (role: Role): number => RANK[role];
 export const roleMeets = (role: Role, min: Role): boolean => RANK[role] >= RANK[min];
 
 export const can = (role: Role, op: Operation): boolean => roleMeets(role, PERMISSIONS[op]);
+
+/**
+ * Operations on a single Feedback or Reply that also depend on authorship (Req 16.1).
+ * `minRole: null` means no Role grants the operation on its own, so only the
+ * author may perform it (Req 9.9, 10.7).
+ */
+export const ITEM_RULES = {
+  "feedback.priority": { minRole: "Member", author: true },
+  "feedback.edit": { minRole: null, author: true },
+  "reply.edit": { minRole: null, author: true },
+  "feedback.delete": { minRole: "Owner", author: true },
+  "reply.delete": { minRole: "Owner", author: true },
+  "feedback.history": { minRole: "Owner", author: true },
+  "reply.history": { minRole: "Owner", author: true },
+} as const satisfies Record<string, { minRole: Role | null; author: boolean }>;
+
+export type ItemOperation = keyof typeof ITEM_RULES;
+
+/** Allowed when the Role meets the rule's minimum Role, or the caller is the author and the rule admits authors. */
+export const canOnItem = (role: Role, op: ItemOperation, isAuthor: boolean): boolean => {
+  const rule: { minRole: Role | null; author: boolean } = ITEM_RULES[op];
+  return (rule.minRole !== null && roleMeets(role, rule.minRole)) || (rule.author && isAuthor);
+};
 
 /**
  * Whether a User may change the Markup of a Feedback item: a non-null `area` or any `group` on

@@ -33,6 +33,11 @@
   --pp-color-category-accessibility: #4338ca;
   --pp-color-category-content: #be185d;
   --pp-color-category-other: #4b5563;
+  --pp-color-priority-none: #4b5563;
+  --pp-color-priority-low: #0f766e;
+  --pp-color-priority-medium: #a16207;
+  --pp-color-priority-high: #c2410c;
+  --pp-color-priority-urgent: #991b1b;
   --pp-border-width: 1px;
   --pp-focus-ring-width: 2px;
   --pp-focus-ring-offset: 2px;
@@ -112,6 +117,11 @@
   --color-category-accessibility: var(--pp-color-category-accessibility);
   --color-category-content: var(--pp-color-category-content);
   --color-category-other: var(--pp-color-category-other);
+  --color-priority-none: var(--pp-color-priority-none);
+  --color-priority-low: var(--pp-color-priority-low);
+  --color-priority-medium: var(--pp-color-priority-medium);
+  --color-priority-high: var(--pp-color-priority-high);
+  --color-priority-urgent: var(--pp-color-priority-urgent);
   --text-xs: var(--pp-font-size-xs);
   --text-xs--line-height: 16px;
   --text-sm: var(--pp-font-size-sm);

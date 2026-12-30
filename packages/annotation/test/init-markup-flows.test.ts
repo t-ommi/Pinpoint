@@ -65,6 +65,11 @@ function dto(id: string, extra: Partial<FeedbackDTO> = {}): FeedbackDTO {
     anchor: anchor("card"),
     createdAt: "2026-01-01T00:00:00.000Z",
     resolvedAt: null,
+    priority: "None",
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
     area: AREA,
     group: null,
     markupVersion: 3,
@@ -310,6 +315,7 @@ describe("grouping (Req 16.4, 16.6)", () => {
     actionButton("done").click();
     expect(composer()!.hidden).toBe(false);
     composer()!.querySelector("textarea")!.value = "Spacing is off";
+    composer()!.querySelector<HTMLSelectElement>('[name="priority"]')!.value = "Medium";
     const form = composer()!.matches("form") ? composer()! : composer()!.querySelector("form")!;
     form.dispatchEvent(new Event("submit", { cancelable: true }));
     await flush();

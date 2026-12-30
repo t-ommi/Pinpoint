@@ -4,7 +4,7 @@
 // For any Page Feedback set mixing element, Area and Group_Feedback with random timestamps and
 // located states:
 //
-// - Pin numbers equal `assignPinNumbers` of the set;
+// - labels use the stored Pin number of each Feedback;
 // - Group_Feedback number n with k items gets labels `n.1` to `n.k`, all distinct;
 // - labels do not depend on which items resolved.
 //
@@ -20,7 +20,7 @@ import type { Anchor, AreaV1, FeedbackDTO, Status } from "@pinpoint/shared";
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Rect } from "../src/anchor-generator";
-import { assignPinNumbers, type FeedbackStoreItem } from "../src/feedback-store";
+import type { FeedbackStoreItem } from "../src/feedback-store";
 import {
   createPinRenderer,
   pagePinLabels,
@@ -106,7 +106,7 @@ const countOf = (c: Case): number => c.first.length;
 // ----- Pure functions -----
 
 describe("Property 15: Group Pin labels (pure)", () => {
-  it("pagePinLabels numbers with assignPinNumbers and labels n.1..n.k in any input order", () => {
+  it("pagePinLabels labels n.1..n.k from the stored Pin number in any input order", () => {
     fc.assert(
       fc.property(
         pageArb.chain((cases) =>
@@ -122,12 +122,9 @@ describe("Property 15: Group Pin labels (pure)", () => {
           const numbers = modelNumbers(cases);
           const input = shuffled.map((c) => ({
             id: c.id,
-            createdAt: c.createdAt,
+            pinNumber: numbers.get(c.id)!,
             itemCount: countOf(c),
           }));
-          // Pin numbers equal assignPinNumbers of the set, and both equal the model.
-          const assigned = assignPinNumbers(input);
-          expect(assigned).toEqual(numbers);
           const labels = pagePinLabels(input);
           expect([...labels.keys()].sort()).toEqual(cases.map((c) => c.id).sort());
           for (const c of cases) {
@@ -264,7 +261,7 @@ describe("Property 15: Group Pin labels (PinRenderer with markup)", () => {
             env,
           },
         });
-        const numbers = assignPinNumbers(cases);
+        const numbers = modelNumbers(cases);
         const storeItems = (): FeedbackStoreItem<Element>[] =>
           cases.map((c) => {
             const items = itemsOf(c);

@@ -15,6 +15,8 @@ import {
   CreateInviteInput,
   CreateProjectInput,
   CreateReplyInput,
+  DeletedListQuery,
+  EditReplyInput,
   FeedbackListQuery,
   FeedbackParams,
   InviteParams,
@@ -22,14 +24,18 @@ import {
   MAX_PAGE_URL_LENGTH,
   MembershipParams,
   PatchFeedbackInput,
+  PRIORITIES,
   ProjectParams,
   RegisterInput,
+  ReplyItemParams,
   ROLES,
+  SELECTABLE_PRIORITIES,
   STATUSES,
   UpdateAccountInput,
   UpdateProjectInput,
 } from "../../src/index";
 import { anchorArb, boundedTextArb } from "./anchor";
+import { environmentArb, invalidEnvironmentArb } from "./environment";
 import { invalidOriginArb, invalidPageUrlArb, originArb, pageUrlArb } from "./url";
 
 type Fields = Record<string, unknown>;
@@ -179,6 +185,26 @@ const invalidAnchorArb: fc.Arbitrary<unknown> = fc.oneof(
   anchorArb.map((a) => ({ ...a, extra: true })),
 );
 
+const invalidEnvironmentFieldArb: fc.Arbitrary<unknown> = fc.oneof(
+  nonObjectArb,
+  invalidEnvironmentArb.map(({ value }) => value),
+);
+
+/** Priority values a creator or triager may not set: None and every non-Priority (Req 5.7, 6.3). */
+const invalidSelectablePriorityArb: fc.Arbitrary<unknown> = fc.oneof(
+  fc.constant("None"),
+  invalidEnumArb(PRIORITIES),
+);
+
+/** Anything but a positive safe integer. */
+const invalidExpectedVersionArb: fc.Arbitrary<unknown> = fc.oneof(
+  nonStringArb.filter((v) => !(Number.isSafeInteger(v) && (v as number) >= 1)),
+  fc.integer({ max: 0 }),
+  fc.double({ min: 1.01, max: 1e6, noNaN: true }).filter((v) => !Number.isInteger(v)),
+  fc.constant(Number.MAX_SAFE_INTEGER + 1),
+  fc.nat().map(String),
+);
+
 /** A query parameter repeated in the URL arrives as an array of strings (Req 21.4). */
 const repeatedParamArb: fc.Arbitrary<string[]> = fc.array(fc.string({ maxLength: 8 }), {
   minLength: 2,
@@ -220,6 +246,13 @@ const validAllowedOriginsArb = fc.array(originArb, {
 const categoryArb = fc.constantFrom(...CATEGORIES);
 const statusArb = fc.constantFrom(...STATUSES);
 const roleArb = fc.constantFrom(...ROLES);
+const priorityArb = fc.constantFrom(...PRIORITIES);
+const selectablePriorityArb = fc.constantFrom(...SELECTABLE_PRIORITIES);
+const expectedVersionArb = fc.oneof(
+  fc.constant(1),
+  fc.constant(Number.MAX_SAFE_INTEGER),
+  fc.integer({ min: 1, max: 1000 }),
+);
 const inviteRoleArb = fc.constantFrom(...ROLES.filter((r) => r !== "Owner"));
 
 // ---------------------------------------------------------------------------------------------
@@ -268,29 +301,63 @@ export const requestSpecs: readonly RequestSpec[] = [
   {
     name: "CreateFeedbackInput",
     schema: CreateFeedbackInput,
-    valid: fc.record({
-      pageUrl: pageUrlArb,
-      title: validTrimmedTextArb(LIMITS.feedbackTitle),
-      body: validTrimmedTextArb(LIMITS.feedbackBody),
-      category: categoryArb,
-      anchor: anchorArb,
-    }),
+    valid: fc
+      .record({
+        pageUrl: pageUrlArb,
+        title: validTrimmedTextArb(LIMITS.feedbackTitle),
+        body: validTrimmedTextArb(LIMITS.feedbackBody),
+        category: categoryArb,
+        anchor: anchorArb,
+        priority: selectablePriorityArb,
+        environment: fc.option(environmentArb, { nil: undefined }),
+      })
+      .map(({ environment, ...rest }) =>
+        environment === undefined ? rest : { ...rest, environment },
+      ),
     fields: {
       pageUrl: req(invalidPageUrlFieldArb),
       title: req(invalidTrimmedTextArb(LIMITS.feedbackTitle.max)),
       body: req(invalidBlankableTextArb(LIMITS.feedbackBody.max)),
       category: req(invalidEnumArb(CATEGORIES)),
       anchor: req(invalidAnchorArb),
+      priority: req(invalidSelectablePriorityArb),
+      environment: opt(invalidEnvironmentFieldArb),
     },
     acceptedExtraKeys: authorKeys,
   },
   {
-    name: "PatchFeedbackInput",
+    // Triage patch shape. Adding a content field as an "unknown key" makes a mixed body, which
+    // must name that field (Req 9.11).
+    name: "PatchFeedbackInput (triage)",
     schema: PatchFeedbackInput,
     valid: fc
-      .record({ status: statusArb, anchor: anchorArb }, { requiredKeys: [] })
-      .filter((v) => "status" in v || "anchor" in v),
-    fields: { status: opt(invalidEnumArb(STATUSES)), anchor: opt(invalidAnchorArb) },
+      .record(
+        { status: statusArb, priority: selectablePriorityArb, anchor: anchorArb },
+        { requiredKeys: [] },
+      )
+      .filter((v) => Object.keys(v).length > 0),
+    fields: {
+      status: opt(invalidEnumArb(STATUSES)),
+      priority: opt(invalidSelectablePriorityArb),
+      anchor: opt(invalidAnchorArb),
+    },
+  },
+  {
+    // Content_Edit shape. Adding a triage field makes a mixed body, which must name that field.
+    name: "PatchFeedbackInput (content edit)",
+    schema: PatchFeedbackInput,
+    valid: fc.record({
+      title: validTrimmedTextArb(LIMITS.feedbackTitle),
+      body: validTrimmedTextArb(LIMITS.feedbackBody),
+      category: categoryArb,
+      expectedVersion: expectedVersionArb,
+    }),
+    fields: {
+      title: req(invalidTrimmedTextArb(LIMITS.feedbackTitle.max)),
+      body: req(invalidBlankableTextArb(LIMITS.feedbackBody.max)),
+      category: req(invalidEnumArb(CATEGORIES)),
+      expectedVersion: req(invalidExpectedVersionArb),
+    },
   },
   {
     name: "CreateReplyInput",
@@ -298,6 +365,18 @@ export const requestSpecs: readonly RequestSpec[] = [
     valid: fc.record({ body: validTrimmedTextArb(LIMITS.replyBody) }),
     fields: { body: req(invalidTrimmedTextArb(LIMITS.replyBody.max)) },
     acceptedExtraKeys: authorKeys,
+  },
+  {
+    name: "EditReplyInput",
+    schema: EditReplyInput,
+    valid: fc.record({
+      body: validTrimmedTextArb(LIMITS.replyBody),
+      expectedVersion: expectedVersionArb,
+    }),
+    fields: {
+      body: req(invalidTrimmedTextArb(LIMITS.replyBody.max)),
+      expectedVersion: req(invalidExpectedVersionArb),
+    },
   },
   {
     name: "CreateInviteInput",
@@ -342,6 +421,12 @@ export const requestSpecs: readonly RequestSpec[] = [
     fields: { projectId: uuidField, feedbackId: uuidField },
   },
   {
+    name: "ReplyItemParams",
+    schema: ReplyItemParams,
+    valid: fc.record({ projectId: fc.uuid(), feedbackId: fc.uuid(), replyId: fc.uuid() }),
+    fields: { projectId: uuidField, feedbackId: uuidField, replyId: uuidField },
+  },
+  {
     name: "InviteParams",
     schema: InviteParams,
     valid: fc.record({ projectId: fc.uuid(), inviteId: fc.uuid() }),
@@ -363,6 +448,7 @@ export const requestSpecs: readonly RequestSpec[] = [
         category: categoryArb,
         authorId: fc.uuid(),
         pageId: fc.uuid(),
+        priority: priorityArb,
         cursor: fc.string({ maxLength: 40 }),
       },
       { requiredKeys: [] },
@@ -378,8 +464,15 @@ export const requestSpecs: readonly RequestSpec[] = [
       category: opt(fc.oneof(repeatedParamArb, notInEnumArb(CATEGORIES))),
       authorId: opt(fc.oneof(repeatedParamArb, invalidUuidArb)),
       pageId: opt(fc.oneof(repeatedParamArb, invalidUuidArb)),
+      priority: opt(fc.oneof(repeatedParamArb, notInEnumArb(PRIORITIES))),
       cursor: opt(repeatedParamArb),
     },
+  },
+  {
+    name: "DeletedListQuery",
+    schema: DeletedListQuery,
+    valid: fc.record({ cursor: fc.string({ maxLength: 40 }) }, { requiredKeys: [] }),
+    fields: { cursor: opt(repeatedParamArb) },
   },
 ];
 

@@ -16,6 +16,8 @@
 //  10. Handler (for a rate-limited write, in the rate-limit transaction)
 //
 // Steps 5 to 8 are the Permission_Guard (`authorize` in guard.ts, ordered by `decideAccess`).
+// Routes on one Feedback or Reply use `item` instead, which runs `requireItem` (ordered by
+// `decideItemAccess`): the item replaces the resource, and Item_Author rules join the Role check.
 // The credential comes from `selectCredential`: a cross-origin request is authenticated only by
 // a Bearer Review_Token on a Widget route; a same-origin request (or one without `Origin`) by a
 // Bearer Review_Token on a Widget route when the header is present, otherwise by the Session.
@@ -33,7 +35,7 @@ import {
   isOriginAllowed,
   searchParamsToRecord,
 } from "@pinpoint/shared";
-import type { ErrorResponse, Operation } from "@pinpoint/shared";
+import type { ErrorResponse, ItemOperation, Operation } from "@pinpoint/shared";
 import type { z } from "zod";
 import {
   PREFLIGHT_ALLOW_HEADERS,
@@ -56,15 +58,22 @@ import {
   PayloadTooLarge,
   Unauthorized,
   ValidationFailed,
+  VersionConflict,
 } from "./errors";
 import {
   ARCHIVED_READ_ONLY_OPERATIONS,
   authorize,
+  prismaItemReader,
   prismaMembershipReader,
   prismaResourceReader,
   principalFromBearer,
+  requireItem,
 } from "./guard";
 import type {
+  ItemContext,
+  ItemIds,
+  ItemKind,
+  ItemReader,
   MemberContext,
   MembershipReader,
   Principal,
@@ -93,8 +102,12 @@ export const INTERNAL_ERROR_BODY: Readonly<ErrorResponse> = Object.freeze({
  */
 export function toErrorResponse(err: unknown): Response {
   if (err instanceof ApiError) {
-    const body: ErrorResponse = { error: { code: err.code, message: err.publicMessage } };
+    const body: ErrorResponse & { current?: unknown } = {
+      error: { code: err.code, message: err.publicMessage },
+    };
     if (err.fields !== undefined) body.error.fields = [...err.fields];
+    // A Content_Edit conflict also returns the item as currently stored (Req 9.12).
+    if (err instanceof VersionConflict) body.current = err.current;
     // Only `markup_conflict` carries the current Feedback (annotation-tools Req 20.7).
     if (err instanceof MarkupConflict) body.error.current = err.current;
     return json(body, { status: err.status, headers: err.headers });
@@ -281,7 +294,24 @@ export type OperationSelector<P = unknown, B = unknown> = (input: {
   body: B;
 }) => Operation;
 
-export type RouteContext<P, Q, B, Op, A extends AuthMode> = {
+/**
+ * The item-level guard of a route on one Feedback or Reply (feedback-improvements Req 16.2,
+ * 16.3): `requireItem` with this operation, instead of the Role-only `op` check.
+ */
+export type ItemGuard = {
+  kind: ItemKind;
+  ids: ItemIds;
+  op: ItemOperation | Operation;
+  /** True only for `GET feedback/:id`, both history endpoints and the deleted list (Req 15). */
+  ownerReadsDeleted?: boolean;
+  /** Reject with 409 when the Project is archived (Req 13.11, 14.9). */
+  write?: boolean;
+};
+
+/** Chooses the item guard from the validated path and body. */
+export type ItemSelector<P = unknown, B = unknown> = (input: { params: P; body: B }) => ItemGuard;
+
+export type RouteContext<P, Q, B, Op, A extends AuthMode, It = undefined> = {
   req: Request;
   requestId: string;
   now: Date;
@@ -289,8 +319,14 @@ export type RouteContext<P, Q, B, Op, A extends AuthMode> = {
   query: Q;
   body: B;
   principal: A extends "none" ? null : Principal;
-  /** The principal's current Membership of the path Project; set when `op` is given. */
-  member: [Op] extends [undefined] ? null : MemberContext;
+  /** The principal's current Membership of the path Project; set when `op` or `item` is given. */
+  member: [Op] extends [undefined]
+    ? [It] extends [undefined]
+      ? null
+      : MemberContext
+    : MemberContext;
+  /** The item guard result (Role, Item_Author, deleted); set when `item` is given. */
+  item: [It] extends [undefined] ? null : ItemContext;
 };
 
 export type RouteConfig<
@@ -299,6 +335,7 @@ export type RouteConfig<
   BS extends z.ZodType | undefined,
   Op extends Operation | OperationSelector<Parsed<PS>, Parsed<BS>> | undefined,
   A extends AuthMode,
+  It extends ItemSelector<Parsed<PS>, Parsed<BS>> | undefined = undefined,
 > = {
   /**
    * A Widget route under `/api/projects/:projectId`: accepts a Review_Token for that Project and
@@ -320,6 +357,13 @@ export type RouteConfig<
    */
   resource?: (params: Parsed<PS>) => ResourceRef | null;
   /**
+   * Runs the item guard `requireItem` for one Feedback or Reply instead of `op` (Req 16.2,
+   * 16.3): Membership, item exists and is visible (404), Role and Item_Author rules (403),
+   * archived (409), before the rate limit. Not combined with `op` or `resource`. Annotate the
+   * selector's parameter so `It` is inferred.
+   */
+  item?: It;
+  /**
    * Counts the request against the principal's write limit (Req 31.4): checked after the
    * Permission_Guard, 429 with `Retry-After` when over, and the handler runs inside the
    * rate-limit transaction. Needs authentication.
@@ -329,7 +373,7 @@ export type RouteConfig<
   query?: QS;
   body?: BS;
   handler: (
-    ctx: RouteContext<Parsed<PS>, Parsed<QS>, Parsed<BS>, Op, A>,
+    ctx: RouteContext<Parsed<PS>, Parsed<QS>, Parsed<BS>, Op, A, It>,
   ) => Response | Promise<Response>;
 };
 
@@ -341,6 +385,8 @@ export type RouteDeps = {
   readProjectOrigins: (projectId: string) => Promise<ProjectOrigins | null>;
   readMembership: MembershipReader;
   readResource: ResourceReader;
+  /** Reads one Feedback or Reply for routes with `item`. */
+  readItem: ItemReader;
   /** User ID of an active Session (cookie plus Session row), or null. */
   sessionUserId: (req: Request) => Promise<string | null>;
   /** Write limit for routes with `rateLimit: true`. */
@@ -377,6 +423,7 @@ export const defaultRouteDeps: RouteDeps = {
   readProjectOrigins: prismaProjectOrigins,
   readMembership: prismaMembershipReader,
   readResource: prismaResourceReader,
+  readItem: prismaItemReader,
   sessionUserId: async () => {
     // Imported lazily so tests and pure modules do not load next-auth. `auth()` reads the
     // cookie of the current request through `next/headers`.
@@ -394,12 +441,14 @@ export const defaultRouteDeps: RouteDeps = {
 
 /** How a handler was built, recorded so the route inventory test can audit every route file. */
 export type PipelineRouteInfo =
-  | { kind: "preflight" }
+  | { kind: "preflight"; methods: readonly string[] }
   | {
       kind: "route";
       params: z.ZodType | undefined;
       query: z.ZodType | undefined;
       body: z.ZodType | undefined;
+      /** Whether the route counts toward the write rate limit (MVP Req 31.4). */
+      rateLimit: boolean;
     };
 
 const pipelineHandlers = new WeakMap<RouteHandler, PipelineRouteInfo>();
@@ -446,7 +495,7 @@ export function definePreflight(
     }
     return preflightResponse(decision, methods, { "x-request-id": requestId });
   };
-  pipelineHandlers.set(handler, { kind: "preflight" });
+  pipelineHandlers.set(handler, { kind: "preflight", methods: [...methods] });
   return handler;
 }
 
@@ -484,12 +533,16 @@ export function defineRoute<
   BS extends z.ZodType | undefined = undefined,
   Op extends Operation | OperationSelector<Parsed<PS>, Parsed<BS>> | undefined = undefined,
   A extends AuthMode = "required",
->(config: RouteConfig<PS, QS, BS, Op, A>, deps: Partial<RouteDeps> = {}): RouteHandler {
+  It extends ItemSelector<Parsed<PS>, Parsed<BS>> | undefined = undefined,
+>(config: RouteConfig<PS, QS, BS, Op, A, It>, deps: Partial<RouteDeps> = {}): RouteHandler {
   const d: RouteDeps = { ...defaultRouteDeps, ...deps };
   const widget = config.widget === true;
   const authRequired = config.auth !== "none";
-  if (config.op !== undefined && !authRequired) {
+  if ((config.op !== undefined || config.item !== undefined) && !authRequired) {
     throw new Error("defineRoute: an operation check needs authentication");
+  }
+  if (config.item !== undefined && (config.op !== undefined || config.resource !== undefined)) {
+    throw new Error("defineRoute: an item check replaces the operation and resource checks");
   }
   if (config.resource !== undefined && config.op === undefined) {
     throw new Error("defineRoute: a resource check needs an operation");
@@ -563,6 +616,27 @@ export function defineRoute<
       // 5 to 8. Permission_Guard: Membership (404), resource (404), Role (403), archived (409),
       // with Membership read at request time (Req 5.7, 6.4 to 6.8, 6.13, 8.5).
       let member: MemberContext | null = null;
+      let item: ItemContext | null = null;
+      if (config.item !== undefined && principal !== null) {
+        const projectId = (params as { projectId?: unknown } | undefined)?.projectId;
+        if (typeof projectId !== "string") {
+          throw new Error("defineRoute: an item check needs a projectId path parameter");
+        }
+        const spec = (config.item as ItemSelector<Parsed<PS>, Parsed<BS>>)({
+          params: params as Parsed<PS>,
+          body: body as Parsed<BS>,
+        });
+        item = await requireItem(
+          principal,
+          projectId,
+          spec.kind,
+          spec.ids,
+          spec.op,
+          { ownerReadsDeleted: spec.ownerReadsDeleted === true, write: spec.write === true },
+          { readMembership: d.readMembership, readItem: d.readItem },
+        );
+        member = item;
+      }
       if (config.op !== undefined && principal !== null) {
         const projectId = (params as { projectId?: unknown } | undefined)?.projectId;
         if (typeof projectId !== "string") {
@@ -596,7 +670,8 @@ export function defineRoute<
         body,
         principal,
         member,
-      } as RouteContext<Parsed<PS>, Parsed<QS>, Parsed<BS>, Op, A>;
+        item,
+      } as RouteContext<Parsed<PS>, Parsed<QS>, Parsed<BS>, Op, A, It>;
       // 9 and 10. Rate limit (429), then the handler. A rate-limited handler runs in the
       // rate-limit transaction, so a rejected or failed request writes nothing (Req 31.4, 31.8).
       const run = async () => config.handler(ctx);
@@ -615,6 +690,7 @@ export function defineRoute<
     params: config.params,
     query: config.query,
     body: config.body,
+    rateLimit: config.rateLimit === true,
   });
   return handler;
 }

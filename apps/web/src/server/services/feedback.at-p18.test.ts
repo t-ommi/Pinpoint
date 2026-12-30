@@ -22,15 +22,22 @@ import {
   parseAnchorValue,
   roleMeets,
 } from "@pinpoint/shared";
-import type { Anchor, Category, FeedbackDTO, Role, Status } from "@pinpoint/shared";
+import type {
+  Anchor,
+  Category,
+  FeedbackDTO,
+  Role,
+  SelectablePriority,
+  Status,
+} from "@pinpoint/shared";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { anchorArb } from "../../../../../packages/shared/test/arbitraries/anchor";
 import { areaArb } from "../../../../../packages/shared/test/arbitraries/area";
 import { groupArb } from "../../../../../packages/shared/test/arbitraries/group";
-import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
+import { memoryFeedbackItemReader, memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
-import { toDbCategory, toDbRole, toDbStatus } from "../enum-map";
+import { toDbCategory, toDbPriority, toDbRole, toDbStatus } from "../enum-map";
 import type { RouteDeps } from "../http";
 import { issueReviewToken } from "../review-token";
 import { feedbackCollectionRoutes, feedbackItemRoutes } from "../routes/feedback";
@@ -60,13 +67,22 @@ const MVP_DTO_KEYS = [
   "anchor",
   "createdAt",
   "resolvedAt",
+  // feedback-improvements fields (Req 2.6, 5, 11.5, 13.8).
+  "priority",
+  "environment",
+  "pinNumber",
+  "contentVersion",
+  "editedAt",
 ] as const;
 type MvpFields = Pick<FeedbackDTO, (typeof MVP_DTO_KEYS)[number]>;
 
 /** The fields this spec adds to every Feedback response (Req 6.5, 16.14, 17.10, 20.2). */
 const NEW_DTO_KEYS = ["area", "group", "markupVersion", "markupEditedAt", "canEditMarkup"];
 
-/** The columns of the mvp insert, with no `area` or `groupItems` key (Req 6.2, 16.14). */
+/**
+ * The columns of the insert without Markup, with no `area` or `groupItems` key (Req 6.2, 16.14),
+ * plus the feedback-improvements columns (Priority, Environment_Snapshot, Pin number).
+ */
 const MVP_RECORD_KEYS = [
   "pageId",
   "authorId",
@@ -75,7 +91,10 @@ const MVP_RECORD_KEYS = [
   "category",
   "status",
   "resolvedAt",
+  "priority",
   "anchor",
+  "environment",
+  "pinNumber",
 ];
 
 function mvpFieldsOf(dto: FeedbackDTO): MvpFields {
@@ -108,6 +127,8 @@ function routeDeps(role: Role, repo: ReturnType<typeof memoryFeedbackRepo>): Par
         : null,
     readResource: async (pid, kind, id) =>
       kind === "feedback" && repo.feedback.some((f) => f.id === id && f.page.projectId === pid),
+    // The item guard of the feedback-improvements routes (Req 16.3).
+    readItem: memoryFeedbackItemReader(repo),
     logError: () => undefined,
   };
 }
@@ -156,11 +177,13 @@ const mvpCreateBodyArb = fc.record(
     title: textArb(40),
     body: textArb(80),
     category: fc.constantFrom<Category>(...CATEGORIES),
+    // Required, never None (feedback-improvements Req 5.6).
+    priority: fc.constantFrom<SelectablePriority>("Low", "Medium", "High", "Urgent"),
     anchor: anchorArb,
     authorId: fc.uuid(),
     author: fc.record({ id: fc.uuid(), name: fc.string({ maxLength: 10 }) }),
   },
-  { requiredKeys: ["pageUrl", "title", "body", "category", "anchor"] },
+  { requiredKeys: ["pageUrl", "title", "body", "category", "priority", "anchor"] },
 );
 
 const dateArb = fc.date({
@@ -202,6 +225,11 @@ const storedRowArb: fc.Arbitrary<FeedbackRow> = fc
     anchor: f.anchor,
     createdAt: f.createdAt,
     resolvedAt: f.status === "Resolved" ? f.resolvedAt : null,
+    priority: "NONE",
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
     area: f.area,
     groupItems: f.groupItems,
     markupVersion: f.markupVersion,
@@ -282,7 +310,10 @@ describe("Property 18: Requests without new fields behave as before", () => {
           category: toDbCategory(input.category),
           status: "OPEN",
           resolvedAt: null,
+          priority: toDbPriority(input.priority),
           anchor,
+          environment: null,
+          pinNumber: 1,
         });
 
         // The stored row has the new columns at their migration defaults.
@@ -311,6 +342,11 @@ describe("Property 18: Requests without new fields behave as before", () => {
             anchor,
             createdAt: now.toISOString(),
             resolvedAt: null,
+            priority: input.priority,
+            environment: null,
+            pinNumber: 1,
+            contentVersion: 1,
+            editedAt: null,
           }),
         );
         expect(dto.area).toBeNull();

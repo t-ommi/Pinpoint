@@ -56,6 +56,11 @@ const created = (input: CreateFeedbackInput): FeedbackDTO => ({
   anchor: input.anchor,
   createdAt: "2026-01-01T00:00:00.000Z",
   resolvedAt: null,
+  priority: "None",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
 });
 
 let ui: UiRoot;
@@ -176,6 +181,8 @@ const status = () => q<HTMLElement>('[role="dialog"] [role="status"]');
 
 async function send(value = "Same spacing issue"): Promise<void> {
   text().value = value;
+  // Priority is required and never None (feedback-improvements Req 5.6).
+  q<HTMLSelectElement>('[name="priority"]').value = "Medium";
   submit().click();
   await settle();
 }
@@ -375,6 +382,7 @@ describe("submitting the Group", () => {
     respond = (input) => Promise.resolve({ ok: true, data: created(input) });
     group.element.querySelector<HTMLButtonElement>('[aria-label="Remove item 3"]')!.click();
     expect(composer.isOpen).toBe(true);
+    q<HTMLSelectElement>('[name="priority"]').value = "Medium";
     submit().click();
     await settle();
     expect(calls).toHaveLength(2);

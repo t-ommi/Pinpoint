@@ -19,7 +19,7 @@ import { describe, expect, it } from "vitest";
 import { anchorArb } from "../../../../../packages/shared/test/arbitraries/anchor";
 import { areaArb } from "../../../../../packages/shared/test/arbitraries/area";
 import { groupItemArb } from "../../../../../packages/shared/test/arbitraries/group";
-import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
+import { memoryFeedbackItemReader, memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { toDbRole } from "../enum-map";
 import type { RouteDeps } from "../http";
@@ -107,6 +107,11 @@ function storedRow(stored: Stored, isAuthor: boolean): FeedbackRow {
     anchor: stored.anchor,
     createdAt: new Date("2026-05-01T08:00:00Z"),
     resolvedAt: null,
+    priority: "NONE",
+    environment: null,
+    pinNumber: 1,
+    contentVersion: 1,
+    editedAt: null,
     area: stored.area,
     groupItems: stored.groupItems,
     markupVersion: stored.markupVersion,
@@ -133,6 +138,8 @@ function setup(row: FeedbackRow, role: Role) {
         : null,
     readResource: async (pid, kind, id) =>
       kind === "feedback" && repo.feedback.some((f) => f.id === id && f.page.projectId === pid),
+    // The item guard of the feedback-improvements routes (Req 16.3).
+    readItem: memoryFeedbackItemReader(repo),
     logError: () => undefined,
   };
   return { repo, routes: feedbackItemRoutes(repo, deps) };

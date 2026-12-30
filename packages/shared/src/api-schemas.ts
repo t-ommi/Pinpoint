@@ -4,7 +4,17 @@ import * as z from "zod";
 import { type Anchor, parseAnchorValue } from "./anchor";
 import { AreaFieldSchema } from "./area";
 import { EmailSchema } from "./email";
-import { type Category, CategorySchema, RoleSchema, type Status, StatusSchema } from "./enums";
+import {
+  type Category,
+  CategorySchema,
+  type Priority,
+  PrioritySchema,
+  RoleSchema,
+  SelectablePrioritySchema,
+  type Status,
+  StatusSchema,
+} from "./enums";
+import { EnvironmentSchema } from "./environment";
 import { GroupFieldSchema } from "./group";
 import { MAX_PAGE_URL_LENGTH, normalizeOrigin, originOf } from "./url";
 
@@ -68,6 +78,12 @@ export const AnchorFieldSchema = z.unknown().transform((value, ctx): Anchor => {
   return z.NEVER;
 });
 
+/** An Environment_Snapshot in a Feedback creation body (Req 2.3, 2.4). */
+export const EnvironmentFieldSchema = EnvironmentSchema;
+
+/** The Content_Version the client last saw; a Content_Edit is rejected when stale (Req 9.10). */
+export const ExpectedVersionSchema = z.number().int().min(1);
+
 export const UuidSchema = z.uuid();
 
 /** Invite Roles: every Role except Owner (Req 22.10). */
@@ -128,6 +144,10 @@ export const CreateFeedbackInput = z
     body: FeedbackBodySchema,
     category: CategorySchema,
     anchor: AnchorFieldSchema,
+    /** Required, and never None (Req 5.6, 5.7). */
+    priority: SelectablePrioritySchema,
+    /** Optional; without it the Feedback has no Environment_Snapshot (Req 2.3 to 2.5). */
+    environment: EnvironmentFieldSchema.optional(),
     area: AreaFieldSchema.optional(),
     group: GroupFieldSchema.optional(),
     ...ignoredAuthorKeys,
@@ -135,14 +155,19 @@ export const CreateFeedbackInput = z
   .transform(omitAuthor);
 export type CreateFeedbackInput = z.output<typeof CreateFeedbackInput>;
 
+const TRIAGE_KEYS = ["status", "priority", "anchor"] as const;
+const MARKUP_KEYS = ["area", "group", "expectedMarkupVersion"] as const;
+const CONTENT_KEYS = ["title", "body", "category", "expectedVersion"] as const;
+
 /**
- * `status`, `anchor`, or both (Req 20.1, 20.7, 28.5). `area` and `group` (each may be `null`) are
- * accepted only together with `anchor` and `expectedMarkupVersion` (annotation-tools Req 6.3,
- * 20.5). A present key counts, so `area: null` without `anchor` is rejected too. Each failure
- * names its field, so `fieldErrors` gives the usual `validation_failed` body (Req 6.4).
+ * Fields of a triage patch: `status`, `priority`, `anchor` and the Markup fields. `area` and
+ * `group` (each may be `null`) are accepted only together with `anchor` and
+ * `expectedMarkupVersion` (annotation-tools Req 6.3, 20.5). The cross-field rules are in
+ * `refinePatchFeedback`.
  */
 export const PatchFeedbackFieldsSchema = z.strictObject({
   status: StatusSchema.optional(),
+  priority: SelectablePrioritySchema.optional(),
   anchor: AnchorFieldSchema.optional(),
   area: AreaFieldSchema.nullable().optional(),
   group: GroupFieldSchema.nullable().optional(),
@@ -150,13 +175,16 @@ export const PatchFeedbackFieldsSchema = z.strictObject({
 });
 
 /**
- * The cross-field rules of `PatchFeedbackInput`. Exported so the API can apply the same rules to
- * a body schema that leaves `area` and `group` unvalidated and reports them as `invalid_area` and
- * `invalid_group` (annotation-tools design, "API errors added").
+ * The cross-field rules of a triage patch: at least one of `status`, `priority` and `anchor`
+ * (Req 6.1, 20.1, 28.5), and `area` or `group` only with `anchor` and `expectedMarkupVersion`.
+ * A present key counts, so `area: null` without `anchor` is rejected too. Exported so the API
+ * can apply the same rules to a body schema that leaves `area` and `group` unvalidated and
+ * reports them as `invalid_area` and `invalid_group` (annotation-tools design, "API errors added").
  */
 export function refinePatchFeedback(
   value: {
     status?: unknown;
+    priority?: unknown;
     anchor?: unknown;
     area?: unknown;
     group?: unknown;
@@ -164,9 +192,9 @@ export function refinePatchFeedback(
   },
   ctx: z.RefinementCtx,
 ): void {
-  if (value.status === undefined && value.anchor === undefined) {
-    for (const key of ["status", "anchor"] as const) {
-      ctx.addIssue({ code: "custom", message: "Provide status or anchor", path: [key] });
+  if (TRIAGE_KEYS.every((key) => value[key] === undefined)) {
+    for (const key of TRIAGE_KEYS) {
+      ctx.addIssue({ code: "custom", message: "Provide status, priority or anchor", path: [key] });
     }
   }
   const markupKeys = (["area", "group"] as const).filter((key) => value[key] !== undefined);
@@ -184,13 +212,84 @@ export function refinePatchFeedback(
   }
 }
 
-export const PatchFeedbackInput = PatchFeedbackFieldsSchema.superRefine(refinePatchFeedback);
+/** Triage patch: `status`, `priority`, `anchor` and Markup fields (Req 6.1, 20.1, 28.5). */
+export const TriagePatchInput = PatchFeedbackFieldsSchema.superRefine(refinePatchFeedback);
+export type TriagePatchInput = z.output<typeof TriagePatchInput>;
+
+/** Content_Edit of a Feedback: every field is required (Req 9.5, 9.11). */
+export const ContentEditInput = z.strictObject({
+  title: FeedbackTitleSchema,
+  body: FeedbackBodySchema,
+  category: CategorySchema,
+  expectedVersion: ExpectedVersionSchema,
+});
+export type ContentEditInput = z.output<typeof ContentEditInput>;
+
+function hasOwn(value: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(value, key);
+}
+
+/**
+ * Builds the `PATCH feedback` body schema around a triage schema. A body with any of `title`,
+ * `body`, `category` or `expectedVersion` is a Content_Edit; any other body is a triage patch.
+ * Both shapes are strict, so `environment` fails as an unrecognized key (Req 2.7). A body that
+ * mixes content fields with triage or Markup fields fails with every mixed field named, in
+ * addition to any other invalid field. The API passes a triage schema that leaves `area` and
+ * `group` to their own parsers. Use `isContentEdit` to tell the two outputs apart.
+ */
+export function makePatchFeedbackInput<T extends z.ZodType>(triage: T) {
+  return z.unknown().transform((value, ctx): z.output<T> | ContentEditInput => {
+    const isObject = typeof value === "object" && value !== null && !Array.isArray(value);
+    const content = isObject ? CONTENT_KEYS.filter((key) => hasOwn(value, key)) : [];
+    const mixed = isObject
+      ? [...TRIAGE_KEYS, ...MARKUP_KEYS].filter((key) => hasOwn(value, key))
+      : [];
+
+    let input = value;
+    if (content.length > 0 && mixed.length > 0) {
+      for (const key of [...mixed, ...content]) {
+        ctx.addIssue({
+          code: "custom",
+          message: "A content edit cannot be combined with status, priority, anchor or Markup",
+          path: [key],
+        });
+      }
+      // Validate the content part on its own, so missing and invalid content fields are named too.
+      const rest: Record<string, unknown> = { ...(value as Record<string, unknown>) };
+      for (const key of mixed) delete rest[key];
+      input = rest;
+    }
+
+    const result = (content.length > 0 ? ContentEditInput : triage).safeParse(input);
+    if (result.success && content.length > 0 && mixed.length > 0) return z.NEVER;
+    if (result.success) return result.data as z.output<T> | ContentEditInput;
+    for (const issue of result.error.issues) ctx.addIssue({ ...issue });
+    return z.NEVER;
+  });
+}
+
+/** A triage patch or a Content_Edit (see `makePatchFeedbackInput`). */
+export const PatchFeedbackInput = makePatchFeedbackInput(TriagePatchInput);
 export type PatchFeedbackInput = z.output<typeof PatchFeedbackInput>;
+
+/** True when a parsed PATCH body is a Content_Edit rather than a triage patch. */
+export function isContentEdit<T extends object>(
+  input: T | ContentEditInput,
+): input is ContentEditInput {
+  return "expectedVersion" in input;
+}
 
 export const CreateReplyInput = z
   .strictObject({ body: ReplyBodySchema, ...ignoredAuthorKeys })
   .transform(omitAuthor);
 export type CreateReplyInput = z.output<typeof CreateReplyInput>;
+
+/** Content_Edit of a Reply (Req 10.4, 10.9). */
+export const EditReplyInput = z.strictObject({
+  body: ReplyBodySchema,
+  expectedVersion: ExpectedVersionSchema,
+});
+export type EditReplyInput = z.output<typeof EditReplyInput>;
 
 export const CreateInviteInput = z.strictObject({
   email: EmailSchema,
@@ -214,6 +313,11 @@ export type ComposerInput = z.infer<typeof ComposerInputSchema>;
 
 export const ProjectParams = z.strictObject({ projectId: UuidSchema });
 export const FeedbackParams = z.strictObject({ projectId: UuidSchema, feedbackId: UuidSchema });
+export const ReplyItemParams = z.strictObject({
+  projectId: UuidSchema,
+  feedbackId: UuidSchema,
+  replyId: UuidSchema,
+});
 export const InviteParams = z.strictObject({ projectId: UuidSchema, inviteId: UuidSchema });
 export const MembershipParams = z.strictObject({
   projectId: UuidSchema,
@@ -256,9 +360,15 @@ export const FeedbackListQuery = z.strictObject({
   category: CategorySchema.optional(),
   authorId: UuidSchema.optional(),
   pageId: UuidSchema.optional(),
+  /** Any Priority, including None for legacy Feedback (Req 7.1, 7.2). */
+  priority: PrioritySchema.optional(),
   cursor: z.string().optional(),
 });
 export type FeedbackListQuery = z.infer<typeof FeedbackListQuery>;
+
+/** Query of `GET /api/projects/:projectId/deleted` (Req 15.1). */
+export const DeletedListQuery = z.strictObject({ cursor: z.string().optional() });
+export type DeletedListQuery = z.infer<typeof DeletedListQuery>;
 
 /**
  * Query of `GET /api/projects`. Without `archived`, or with `archived=false`, only active
@@ -306,14 +416,27 @@ export type FeedbackDTO = {
   body: string;
   category: Category;
   status: Status;
+  priority: Priority;
   /** Parsed client-side with `parseAnchorValue` (Req 14.9). */
   anchor: unknown;
+  /** Environment_Snapshot or null; parsed client-side with `parseEnvironmentValue` (Req 2.6, 2.9). */
+  environment: unknown;
+  /** Stable Pin number on its Page (Req 13.8). */
+  pinNumber: number;
+  /** Starts at 1 and increases with every saved Content_Edit (Req 11.5). */
+  contentVersion: number;
+  /** Time of the latest Content_Edit, or null when never edited (Req 11.5). */
+  editedAt: string | null;
   createdAt: string;
   resolvedAt: string | null;
   replyCount?: number;
-  // The fields below are optional so existing implementers of this type still compile. The API
-  // always sends all five; a client that gets none of them treats every Feedback as element
-  // Feedback (annotation-tools Req 11.4).
+  /** Present only in Owner reads of a Deleted_Item (Req 15.6). */
+  deletedAt?: string;
+  /** Present only in Owner reads of a Deleted_Item (Req 15.6). */
+  deletedByName?: string;
+  // The Markup fields below are optional so existing implementers of this type still compile.
+  // The API always sends all five; a client that gets none of them treats every Feedback as
+  // element Feedback (annotation-tools Req 11.4).
   /** Area of the Primary_Item or `null`; parsed client-side with `parseAreaValue` (Req 6.5). */
   area?: unknown | null;
   /** Group_Items 2..n or `null`; parsed client-side with `parseGroupValue` (Req 16.13). */
@@ -332,8 +455,48 @@ export type ReplyDTO = {
   authorId: string;
   authorName: string;
   body: string;
+  /** Starts at 1 and increases with every saved Content_Edit (Req 11.5). */
+  contentVersion: number;
+  /** Time of the latest Content_Edit, or null when never edited (Req 11.5). */
+  editedAt: string | null;
   createdAt: string;
 };
+
+/**
+ * One entry of a Revision_History (Req 12.3, 12.4). `title` and `category` are present for
+ * Feedback Revisions and absent for Reply Revisions.
+ */
+export type RevisionDTO = {
+  version: number;
+  title?: string;
+  body: string;
+  category?: Category;
+  editorName: string;
+  savedAt: string;
+};
+
+/** Deletion facts shared by both kinds of Deleted_View entry (Req 15.1). */
+type DeletionFacts = {
+  deletedAt: string;
+  deletedByName: string;
+  canonicalUrl: string;
+};
+
+/**
+ * One entry of `GET /api/projects/:projectId/deleted` (Req 15.1, 15.8). A deleted Feedback
+ * carries its Visible_Replies; a Reply deleted on its own carries the title of its Feedback.
+ */
+export type DeletedItemDTO =
+  | (DeletionFacts & {
+      type: "Feedback";
+      feedback: FeedbackDTO;
+      replies: ReplyDTO[];
+    })
+  | (DeletionFacts & {
+      type: "Reply";
+      reply: ReplyDTO;
+      feedbackTitle: string;
+    });
 
 export type ListResponse<T> = { items: T[]; nextCursor?: string };
 

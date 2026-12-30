@@ -5,7 +5,7 @@
 import { ROLES } from "@pinpoint/shared";
 import type { Anchor, FeedbackDTO, Role } from "@pinpoint/shared";
 import { describe, expect, it } from "vitest";
-import { memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
+import { memoryFeedbackItemReader, memoryFeedbackRepo } from "../../../test/helpers/feedback-repo";
 import { unlimitedRateLimiter } from "../../../test/helpers/rate-limiter";
 import { toDbRole } from "../enum-map";
 import { InvalidAreaError, InvalidGroupError, MarkupConflict, StatusConflict } from "../errors";
@@ -58,6 +58,11 @@ const mvpRow: FeedbackRow = {
   anchor,
   createdAt: new Date("2026-05-01T08:00:00Z"),
   resolvedAt: null,
+  priority: "NONE",
+  environment: null,
+  pinNumber: 1,
+  contentVersion: 1,
+  editedAt: null,
   area: null,
   groupItems: null,
   markupVersion: 1,
@@ -91,6 +96,11 @@ describe("toFeedbackDTO", () => {
       anchor,
       createdAt: "2026-05-01T08:00:00.000Z",
       resolvedAt: null,
+      priority: "None",
+      environment: null,
+      pinNumber: 1,
+      contentVersion: 1,
+      editedAt: null,
       area: null,
       group: null,
       markupVersion: 1,
@@ -143,6 +153,8 @@ describe("GET /feedback/:feedbackId computes canEditMarkup for the principal", (
           : null,
       readResource: async (pid, kind, id) =>
         kind === "feedback" && repo.feedback.some((f) => f.id === id && f.page.projectId === pid),
+      // The item guard of the feedback-improvements routes (Req 16.3).
+      readItem: memoryFeedbackItemReader(repo),
       logError: () => undefined,
     };
     const { GET } = feedbackItemRoutes(repo, deps);

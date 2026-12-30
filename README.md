@@ -82,6 +82,48 @@ Some websites forbid being shown inside another page (through `X-Frame-Options` 
 site and offers to open it in a new tab instead. Review there with the widget as described
 above.
 
+### 6. Set a Priority
+
+When you submit feedback, choose a Priority: Low, Medium, High or Urgent. The Composer starts
+with None selected and will not submit until you pick one of the four. Owners, Members and the
+author of an item can change its Priority later during triage.
+
+### 7. Edit feedback and view its history
+
+The author of a feedback item (and nobody else, including Owners) can edit its text and
+category, in the Review_Workspace sidebar or on the Dashboard thread page.
+
+1. Choose the edit control on your feedback and change the text or category.
+2. Choose save and confirm the dialog. The change is recorded in the Revision_History and the
+   item shows an edited marker.
+3. If someone else changed the item since you opened the form, the save is rejected with a
+   message and your text stays in the form. Review the latest content and save again.
+
+The author and Owners can open the history of an item to see its earlier versions.
+
+### 8. Delete feedback and use the Deleted_View
+
+The author of a feedback item, or an Owner, can delete it with the delete control. A
+confirmation dialog shows the title and states that the feedback and its replies will be
+hidden. Deleting does not erase data. The feedback, its replies and all revisions stay stored.
+The item disappears from lists, counts and the Pin on the page, and the other Pins keep their
+numbers.
+
+Owners can open the Deleted_View from a link on the Dashboard feedback page
+(`/projects/:id/feedback/deleted`). It lists deleted feedback and replies, newest first, with who
+deleted each item and when, and a view history control for each. Members and Reviewers see a
+notice that only Owners can view deleted items. Use **Back to Feedback** to return.
+
+### 9. Recreate the reviewer's view
+
+Every feedback thread has a Recreate_Action, on the Dashboard thread page and in the
+Review_Workspace sidebar. It opens the Review_Workspace on the page the reviewer used, with the
+frame sized to the reviewer's viewport and scrolled to where they were, and highlights the
+element. If the viewport is larger than the available space, the frame is scaled down and the
+toolbar shows the scale. A notice lists captured browser, operating system, pixel ratio and
+color scheme values that differ from yours, because those cannot be reproduced inside the
+frame. Choose the exit control or a viewport preset to leave Recreate_Mode.
+
 ## Local development
 
 ### Prerequisites

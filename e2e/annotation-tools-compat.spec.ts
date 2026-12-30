@@ -175,17 +175,19 @@ test("the previous Widget build shows Area and Group Feedback as one element Pin
   page.on("pageerror", (error) => pageErrors.push(error));
   await prepareDemo(page, owner, project.id);
   const loaded = page.waitForResponse((r) => new URL(r.url()).pathname === LEGACY_WIDGET_PATH);
+  // Registered before the navigation: a signed-in Widget lists the Page's Feedback as soon as it
+  // loads, before Review_Mode starts, so waiting after the launcher click misses the request.
+  const listed = page.waitForResponse(
+    (r) =>
+      r.request().method() === "GET" &&
+      new URL(r.url()).pathname === `/api/projects/${project.id}/feedback`,
+  );
   await page.goto(LEGACY_PAGE_URL);
   expect((await loaded).status()).toBe(200);
   expect(page.url()).toBe(LEGACY_PAGE_URL);
   // Only the previous build is on the page.
   await expect(page.locator("script[data-project-id]")).toHaveAttribute("src", LEGACY_WIDGET_PATH);
 
-  const listed = page.waitForResponse(
-    (r) =>
-      r.request().method() === "GET" &&
-      new URL(r.url()).pathname === `/api/projects/${project.id}/feedback`,
-  );
   const launcher = page.locator("pinpoint-launcher").getByRole("button");
   await expect(launcher).toHaveText("Start review");
   await launcher.click();
